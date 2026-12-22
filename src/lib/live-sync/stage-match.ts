@@ -63,8 +63,18 @@ export class StageMatcher {
   private nextScan = 0;
   private misses = 0;
   private silent = 0;
+  // Forget the old clock and partial fingerprint, keeping the prepared
+  // references available when Core Audio resumes after a signal loss.
+  resetCapture() {
+    this.match = this.candidate = null;
+    this.low = [];
+    this.high = [];
+    this.sumLow = this.sumHigh = this.count = this.misses = this.silent = 0;
+    this.last = -Infinity;
+    this.nextScan = -Infinity;
+  }
   load(refs: ShowReference[]) {
-    this.candidate = this.match = null;
+    this.resetCapture();
     this.index = refs.map((ref) => {
       const low = new Int32Array(ref.low.length),
         high = new Int32Array(ref.high.length);
@@ -120,11 +130,7 @@ export class StageMatcher {
       for (let i = missing; i > 0; i--) this.push(time - i / 100, bass, high);
     }
     if (missing > 14 || time <= this.last) {
-      this.match = this.candidate = null;
-      this.low = [];
-      this.high = [];
-      this.sumLow = this.sumHigh = this.count = this.misses = this.silent = 0;
-      this.nextScan = time;
+      this.resetCapture();
     }
     this.last = time;
     this.silent = bass < 0.0001 && high < 0.0001 ? this.silent + 1 : 0;

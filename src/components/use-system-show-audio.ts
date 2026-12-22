@@ -42,7 +42,7 @@ export function useSystemShowAudio() {
     const capture = window.wompSystemAudio;
     if (!enabled || !capture) return;
     let rhythm = new SystemRhythm();
-    let matcher = new StageMatcher();
+    const matcher = new StageMatcher();
     const abort = new AbortController();
     // Only the active Mac input needs the local rehearsal index. A missing
     // cache or offline USB must never block the real-time audio path.
@@ -64,7 +64,7 @@ export function useSystemShowAudio() {
       audible = false;
       epoch = Infinity;
       rhythm = new SystemRhythm();
-      matcher = new StageMatcher();
+      matcher.resetCapture();
       scanLift = 0;
       published = null;
       setDetected(null);

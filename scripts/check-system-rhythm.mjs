@@ -159,5 +159,15 @@ for (let tick = 1; tick <= 1300; tick++) {
   const loc = packets.push(tick / 100, a.low[index] / 255, a.high[index] / 255);
   if (tick > 600) assert(loc && Math.abs(loc.start) < 0.01);
 }
-assert.equal(packets.push(14, 0.4, 0.5), null);
+// A watchdog reset can occur even when the next packet's native clock
+// is contiguous. It must release stale cues and preserve the loaded index.
+packets.resetCapture();
+for (let tick = 1; tick <= 700; tick++) {
+  const index = Math.floor((tick - 1) / 4);
+  const loc = packets.push(13 + tick / 100, a.low[index] / 255, a.high[index] / 255);
+  if (tick <= 380) assert.equal(loc, null, "wait for a fresh fingerprint");
+  if (tick > 600) assert(loc?.ref === a && Math.abs(loc.start - 13) < 0.01);
+}
+console.log("PASS: capture reset releases stale cues and reacquires without a second fetch.");
+assert.equal(packets.push(21, 0.4, 0.5), null);
 console.log("PASS: missing capture ticks keep position, long gaps release the song.");
