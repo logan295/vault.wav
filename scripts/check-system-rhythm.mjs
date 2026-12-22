@@ -125,3 +125,16 @@ assert.equal(matcher.push(0.01, 0.1, 0.1), null, "capture clock restarted");
 matcher.load([a, { ...a }]);
 assert(!stream(a, 0, 9, 0.5).matched, "ambiguous recordings must use live analysis");
 console.log("PASS: prepared cues, eight-bar ramp, mid-track start, gapless handoff and ambiguous matches.");
+
+// Lost native samples must not shift the envelope timeline. A larger
+// interruption must cancel the show instead of coasting across the gap.
+const packets = new StageMatcher();
+packets.load([a]);
+for (let tick = 1; tick <= 1300; tick++) {
+  if (tick % 97 === 0 || (tick >= 810 && tick < 820)) continue;
+  const index = Math.floor((tick - 1) / 4);
+  const loc = packets.push(tick / 100, a.low[index] / 255, a.high[index] / 255);
+  if (tick > 600) assert(loc && Math.abs(loc.start) < 0.01);
+}
+assert.equal(packets.push(14, 0.4, 0.5), null);
+console.log("PASS: missing capture ticks keep position, long gaps release the song.");
