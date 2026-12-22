@@ -96,7 +96,7 @@ export class SystemRhythm {
   private previous = [0, 0, 0, 0];
   private flux = 0;
   private bassPeak = 0;
-  private history: { time: number; bass: number; energy: number; mid: number }[] = [];
+  private history: { time: number; bass: number; energy: number; mid: number; high: number }[] = [];
   private lastMatch: StageLocation | null = null;
   private lastCue = 0;
   private resumeDetectionAt = -Infinity;
@@ -266,7 +266,7 @@ export class SystemRhythm {
       this.lastCue = cueOrdinal;
       this.build = nextDropAt === null ? 0 : unit(1 - ((nextDropAt - time) * bpm) / 1920);
     } else if (playing && time >= this.resumeDetectionAt) {
-      release = this.detectDrop(time, bass, energy, mid, bpm, dt);
+      release = this.detectDrop(time, bass, energy, mid, high, bpm, dt);
     }
     if (release !== null && (this.impactAt === null || release - this.impactAt > 0.25)) {
       this.finishSurge();
@@ -276,7 +276,7 @@ export class SystemRhythm {
       this.hit = 1;
       this.build = 0;
     }
-    this.history.push({ time, bass, energy, mid });
+    this.history.push({ time, bass, energy, mid, high });
     while (this.history.length && time - this.history[0].time > 4.5) this.history.shift();
     this.bassPeak = Math.max(bass, this.bassPeak * Math.exp(-dt / 5));
     return {
@@ -297,7 +297,7 @@ export class SystemRhythm {
     };
   }
 
-  private detectDrop(time: number, bass: number, energy: number, mid: number, bpm: number, dt: number) {
+  private detectDrop(time: number, bass: number, energy: number, mid: number, high: number, bpm: number, dt: number) {
     if (time - this.start < 3 || this.history.length < 100) return null;
     const interval = 60 / bpm;
     let prior = 0,
@@ -317,6 +317,7 @@ export class SystemRhythm {
       loud = energy,
       samples = 1,
       middle = mid,
+      treble = high,
       edge = 0,
       edgeCount = 0;
     const lookback = Math.max(1.25, interval * 3);
@@ -328,6 +329,7 @@ export class SystemRhythm {
         body += h.bass;
         loud += h.energy;
         middle += h.mid;
+        treble += h.high;
         samples++;
         continue;
       }
@@ -363,24 +365,48 @@ export class SystemRhythm {
     const quiet = unit(1.25 - (prior / Math.max(0.01, this.bassPeak)) * 2);
     this.build += (quiet * unit(energy / mean - 0.4) - this.build) * (1 - Math.exp(-dt * 2));
     if (this.impactAt !== null && onset.time - this.impactAt < 5.5) return null;
+    // A sharp stop can lead into a predominantly sub-bass release. A
+    // treble transient and a strong return across the full band distinguish
+    // it from the next kick of an ongoing groove.
+    const subRelease =
+      cut < body * 0.09 && recent < loud * 0.28 && mean < loud * 0.48 &&
+      prior > body * 0.14 && prior < body * 0.27 && older / olderCount > body * 0.48 &&
+      treble / samples > loud * 0.08 && middle / samples < loud * 0.37 &&
+      middle / samples > loud * 0.29 && edge / edgeCount < body * 0.18;
     // Allow a release under a vocal or riser. Require a sharper bass edge
     // and stronger contrast over several beats to reject ordinary fills.
     if (
       body < Math.max(0.016, loud * 0.65, cut * 2.45, prior * 2.85, maxBass * 0.62) ||
-      loud < Math.max(mean * 1.53, recent * 1.4, maxEnergy / 1.16) ||
-      onset.bass < body * 0.7 ||
+      loud < Math.max(mean * 1.53, recent * 1.4, maxEnergy / (subRelease ? 1.3 : 1.16)) ||
+      onset.bass < body * 0.74 ||
       bass < body * 0.5
     )
       return null;
     // Sparse kicks have low average bass. Reject repeated peaks unless
     // there was a substantial cut or a bass-light breakdown.
-    if (peak > body * 1.17 || (peak > body * 0.8 && (prior > mean * 0.47 || cut > body * 0.23))) return null;
-    if (prior > mean * 0.285 && prior > (older / olderCount) * 0.66) return null;
+    if (peak > body * 1.17 || (!subRelease && peak > body * 0.8 && (prior > mean * 0.47 || cut > body * 0.23))) return null;
+    if (prior > mean * 0.31 && prior > (older / olderCount) * 0.72) return null;
     if (maxBass > body * 1.34 && cut > body * 0.215) return null;
     // Require a clear attack in the mids as well as sub-bass. After a
     // deep breakdown even a sparse kick can carry the release.
     const minMidRatio = mean > loud * 0.28 ? 0.37 : 0.31;
-    if (middle / samples < loud * minMidRatio || edge / edgeCount > body * 0.31) return null;
+    if ((!subRelease && middle / samples < loud * minMidRatio) || edge / edgeCount > body * 0.31) return null;
+    // Isolated bass notes often have no attack above the low band. Keep
+    // dark but mid-rich attacks. Require a clean break during startup and
+    // reject loops where most of the recent bars were already heavy.
+    if (prior > body * 0.04 && treble / samples < loud * 0.08 && (middle + treble) / samples < body * 0.9) return null;
+    if (time - this.start < 10 && recent > loud * 0.43 && peak > body * 0.22) return null;
+    let heavy = 0;
+    let active = 0;
+    for (let i = this.history.length - 4; i >= 0; i--) {
+      const h = this.history[i];
+      const age = onset.time - h.time;
+      if (age > 4) break;
+      if (age < 0.04) continue;
+      active++;
+      if (h.bass > body * 0.35) heavy++;
+    }
+    if (heavy > active * 0.73) return null;
     return onset.time;
   }
 }

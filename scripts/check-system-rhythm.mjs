@@ -80,6 +80,22 @@ for (const gain of [1, 0.1]) {
   assert.equal(frame.impactAt, onset);
 }
 
+// A sub-heavy release can be darker than the preceding groove. A deep
+// stop and an attack above the bass distinguish it from an isolated sub.
+for (const attack of [false, true]) {
+  const tracker = new SystemRhythm();
+  let frame;
+  for (let tick = 1; tick <= 1204; tick++) {
+    const bands = tick <= 1050 ? [0.8, 0.44, 0.36, 0.16]
+      : tick <= 1165 ? [0.3, 0.16, 0.17, 0.06]
+      : tick <= 1200 ? [0.08, 0.01, 0.06, 0.02]
+      : [0.66, 0.6, 0.21, attack ? 0.07 : 0.01];
+    frame = tracker.push(tick / 100, ...bands, 120);
+  }
+  assert.equal(frame.impacts, Number(attack));
+  if (attack) assert.equal(frame.impactAt, 12.01);
+}
+
 const flat = new SystemRhythm();
 for (let n = 0; n < 1600; n++) {
   const result = flat.push(n / 100, 0.15, 0.045, 0.08, 0.03);
