@@ -113,7 +113,13 @@ export class StageMatcher {
     return found;
   }
   push(time: number, bass: number, high: number) {
-    if (time - this.last > 0.15 || time <= this.last) {
+    // Core Audio may omit an occasional 10 ms tick. Keep every following
+    // bin aligned with the capture clock even when a packet was skipped.
+    const missing = Math.round((time - this.last) * 100) - 1;
+    if (missing > 0 && missing <= 14) {
+      for (let i = missing; i > 0; i--) this.push(time - i / 100, bass, high);
+    }
+    if (missing > 14 || time <= this.last) {
       this.match = this.candidate = null;
       this.low = [];
       this.high = [];
@@ -143,6 +149,7 @@ export class StageMatcher {
       const agrees =
         short >= 0.28 ||
         this.score(ref, end, 32) >= 0.24 ||
+        (this.score(ref, end, 48) > 0.22 && this.score(ref, end, 96) > 0.5) ||
         (adjacent !== end && this.score(ref, adjacent, 32) > 0.47);
       if (end > ref.low.length || !agrees) this.misses++;
       else this.misses = 0;

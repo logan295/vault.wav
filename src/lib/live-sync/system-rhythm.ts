@@ -101,6 +101,7 @@ export class SystemRhythm {
   private candidateDrop: number | null = null;
   private lastMatch: StageLocation | null = null;
   private lastCue = 0;
+  private resumeDetectionAt = -Infinity;
   private build = 0;
   private start = 0;
   private hit = 0;
@@ -196,6 +197,7 @@ export class SystemRhythm {
       this.coast = 140;
       this.lastEstimate = this.confirmed = -Infinity;
       this.lastMatch = null;
+      this.resumeDetectionAt = -Infinity;
       this.build = this.lastCue = 0;
       this.history = [];
       this.candidateDrop = null;
@@ -242,6 +244,9 @@ export class SystemRhythm {
       this.candidateDrop = null;
       this.lastCue = this.build = 0;
     }
+    // On a switch, discard pending cues immediately. Give identification
+    // one fresh window before letting a repetitive fill fire a raw impact.
+    if (match) this.resumeDetectionAt = time + 4.4;
     this.lastMatch = match;
     let nextDropAt: number | null = null;
     let cueOrdinal = 0;
@@ -272,7 +277,7 @@ export class SystemRhythm {
       }
       this.lastCue = cueOrdinal;
       this.build = nextDropAt === null ? 0 : unit(1 - ((nextDropAt - time) * bpm) / 1920);
-    } else if (playing) {
+    } else if (playing && time >= this.resumeDetectionAt) {
       release = this.detectDrop(time, bass, energy, bpm, dt);
     }
     if (release !== null && (this.impactAt === null || release - this.impactAt > 0.25)) {
