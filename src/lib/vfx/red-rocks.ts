@@ -80,7 +80,7 @@ export function rocksPairGain(lane:number,floor:boolean,beat:number,age:number|n
  if(age!==null){
   const hit=Math.exp(-age*3);
   const answer=.5+.5*Math.cos(clock*Math.PI/4+(floor?Math.PI:0));
-  return hit+(1-hit)*(.16+.84*answer)*(.22+.78*sweep*sweep);
+  return hit+(1-hit)*(.32+.68*answer)*(.30+.70*sweep*sweep);
  }
  const pair=lane%3;
  const strength=build>0?.32+.68*build:.56;

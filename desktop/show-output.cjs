@@ -25,7 +25,7 @@ function encodeStage(values,look) {
   const base=encode(values);
   if(!base||!Array.isArray(look)||![3,23,31].includes(look.length)||!look.every(Number.isFinite))return base;
   const packet=Buffer.concat([look.length===3?stageHeader:look.length===31?directionHeader:venueHeader,base.subarray(header.length),Buffer.alloc(4*look.length)]);
-  look.forEach((v,i)=>packet.writeFloatBE(i<3?Math.min(i===2?1:9,Math.max(0,v)):Math.max(i===29&&Number.isInteger(v)&&v<=-10&&v>=-25?-25:-1,Math.min(100,v)),packet.length-4*look.length+4*i));
+  look.forEach((v,i)=>packet.writeFloatBE(i<3?Math.min(i===2?1:9,Math.max(0,v)):Math.max(i===29&&Number.isInteger(v)&&v<=-10&&v>=-33?-33:-1,Math.min(100,v)),packet.length-4*look.length+4*i));
   return packet;
 }
 const {spawn} = require('node:child_process');

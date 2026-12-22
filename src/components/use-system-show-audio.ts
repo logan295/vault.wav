@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LiveShowKey } from "@/lib/vfx/song-direction";
 import { StageMatcher, type ShowReference } from "@/lib/live-sync/stage-match";
+import { LiveHold } from "@/lib/local-audio/drop-hold";
 import { SystemRhythm } from "@/lib/live-sync/system-rhythm";
 import type { PlaybackSample } from "./local-playback-provider";
 
@@ -25,6 +26,7 @@ export type SystemShowFrame = ReturnType<SystemRhythm["push"]> & {
   highs: number;
   automatic: boolean;
   scanLift: number;
+  holdBars?: number;
   showKey?: string;
 };
 
@@ -47,6 +49,7 @@ export function useSystemShowAudio() {
   useEffect(() => {
     const capture = window.wompSystemAudio;
     if (!enabled || !capture) return;
+    let hold = new LiveHold();
     let rhythm = new SystemRhythm();
     const matcher = new StageMatcher();
     const abort = new AbortController();
@@ -74,6 +77,7 @@ export function useSystemShowAudio() {
       latest.current = { time: 0, sampledAt: 0, advancing: false };
       audible = false;
       epoch = Infinity;
+      hold = new LiveHold();
       rhythm = new SystemRhythm();
       matcher.resetCapture();
       lastRef = null;
@@ -117,6 +121,7 @@ export function useSystemShowAudio() {
           manual.current,
           location,
         );
+        hold.push(time, frame, windows[i+1], windows[i+2]);
         showKey = identity.push(frame.playing,windows[i + 2],windows[i + 4],location?.ref);
         // Integrate the final two bars once per audio window. Keeping the
         // integral after the release avoids a scanner phase jump on the hit.
@@ -158,6 +163,7 @@ export function useSystemShowAudio() {
           ...frame,
           showKey,
           scanLift,
+          holdBars: hold.bars,
           automatic: manual.current === null,
           energy: levels[0],
           bass: levels[1],

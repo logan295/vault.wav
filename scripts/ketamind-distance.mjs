@@ -1,11 +1,11 @@
-// Build a 4x4 distance atlas. Each mark gets its own padded field; no
+// Build a 4x6 distance atlas. Each mark gets its own padded field; no
 // neighbouring print can leak into the animated bevel or shadow.
 import sharp from 'sharp';
 import {copyFile} from 'node:fs/promises';
 import {marks,markSvg} from './ketamind-marks.mjs';
 const w=2048,h=1152,count=w*h;
-if(marks.length!==16)throw Error('Expected sixteen vector masters');
-const atlas=Buffer.alloc(count*16);
+if(marks.length!==24)throw Error('Expected 24 vector masters');
+const atlas=Buffer.alloc(count*marks.length);
 for(let tile=0;tile<marks.length;tile++){
 const mask=await sharp(Buffer.from(markSvg(tile,w))).flatten().extractChannel('red').raw().toBuffer();
 if(mask.length!==count)throw Error('Expected a single-channel ink mask');
@@ -32,5 +32,5 @@ for(let y=0;y<h;y++){
 }
 }
 const out='public/vfx/ketamind-field.png';
-await sharp(atlas,{raw:{width:w*4,height:h*4,channels:1}}).toColourspace('b-w').png().toFile(out);
+await sharp(atlas,{raw:{width:w*4,height:h*6,channels:1}}).toColourspace('b-w').png().toFile(out);
 await copyFile(out,'desktop/stage/ketamind-field.png');

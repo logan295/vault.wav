@@ -4,7 +4,7 @@ export const TRIPPY_FRAGMENT=`
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D uLogo,uKeta;
-uniform float uRise,uLogoReveal;
+uniform float uRise,uLogoReveal,uLogoPrevious;
 uniform vec4 uVenue,uLogoMusic;
 uniform vec3 uTints;
 uniform vec4 uRig,uWindow,uPreviousA,uPreviousB,uPreviousC;
@@ -65,7 +65,7 @@ vec3 renderScene(vec2 p,vec4 a,vec4 b,vec4 c){
 void main(){
  vec2 p=vUv*uWindow.zw+uWindow.xy-.5;
  if(uDiamond>.5)p=vec2(p.x-p.y,p.x+p.y)*.5;
- if(uVenue.z<=-10. && uVenue.z>=-25.){
+ if(uVenue.z<=-10. && uVenue.z>=-33.){
   // Keep text legible on mirrored or panoramic walls.
   vec2 logoSpace=p*2.*vec2(uAspect,1.)*max(1.,1.777778/max(.01,uAspect));
   float id=-10.-uVenue.z;
@@ -75,7 +75,7 @@ void main(){
    // The lettering stays centred as the previous background peels outwards.
    float radius=clamp(length(logoSpace*vec2(.43,.82)),0.,1.);
    float mask=smoothstep(.58*radius,.58*radius+.42,uLogoReveal);
-   brand=mix(kmShow(logoSpace,mod(id+15.,16.),uPhase,push,uLogoMusic),brand,mask);
+   brand=mix(kmShow(logoSpace,uLogoPrevious,uPhase,push,uLogoMusic),brand,mask);
   }
   brand=mix(vec3(dot(brand,vec3(.2126,.7152,.0722))),brand,uSaturation);
   gl_FragColor=vec4(max(vec3(0.),brand)*uPower,1.);

@@ -9,7 +9,7 @@ export function lightBeamGeometry(radius:number,length:number){
 export const OPTICAL_VERTEX=`
 attribute float aRay;
 uniform float optic,clock,zoom,beamRadius,beamLength;
-varying vec2 vUv;varying vec3 vNormal,vView;varying float vEnabled,vCount;varying vec3 wPos;
+varying vec2 vUv;varying vec3 vView,wPos;varying float vEnabled,vCount,vAcross;
 void main(){
  vUv=uv;float count=1.;float radius=1.;vec2 offset=vec2(0.);float spin=clock*.18;
  if(optic<.5)radius=.045;
@@ -35,61 +35,97 @@ void main(){
  vCount=count;vEnabled=1.-step(count-.5,aRay);
  vec3 p=position;float distanceAlong=1.-uv.y;
  float farRadius=optic<.5?beamLength*.016:optic<1.5?beamLength*.13:beamLength*.008*(radius/.095);
- p.xz=normalize(position.xz)*mix(farRadius*zoom,.1,uv.y)+offset*beamLength*.085*distanceAlong*zoom;
- if(optic>12.5&&optic<13.5)p.z*=.18;
+ vec2 unit=normalize(position.xz);
+ vec2 axisOffset=offset*beamLength*.085*zoom;
+ vec2 slit=vec2(1.,optic>12.5&&optic<13.5?.18:1.);
+ p.xz=(unit*mix(farRadius*zoom,.1,uv.y)+axisOffset*distanceAlong)*slit;
  p=mix(vec3(0.,beamLength*.5,0.),p,vEnabled);
- wPos=(modelMatrix*vec4(p,1.)).xyz;vec4 viewPosition=modelViewMatrix*vec4(p,1.);vNormal=normalMatrix*normal;vView=-viewPosition.xyz;gl_Position=projectionMatrix*viewPosition;
+
+ // Project perpendicular to each prism's own optical axis. A single normal
+ // from the undeformed cone would darken tilted or split shafts unevenly.
+ vec3 lens=(modelViewMatrix*vec4(0.,beamLength*.5,0.,1.)).xyz;
+ vec3 axis=mat3(modelViewMatrix)*vec3(axisOffset.x,-beamLength,axisOffset.y*slit.y);
+ vec3 lateral=cross(lens,axis);
+ vec2 width=vec2(dot(lateral,modelViewMatrix[0].xyz),dot(lateral,modelViewMatrix[2].xyz))*slit;
+ vAcross=dot(unit,width)*inversesqrt(max(1.e-10,dot(width,width)));
+ wPos=(modelMatrix*vec4(p,1.)).xyz;
+ vec4 viewPosition=modelViewMatrix*vec4(p,1.);
+ vView=-viewPosition.xyz;
+ gl_Position=projectionMatrix*viewPosition;
 }`;
 export const OPTICAL_FRAGMENT=`
-uniform vec3 tint;uniform float power,focus,clock;varying vec2 vUv;varying vec3 vNormal,vView;varying float vEnabled,vCount;varying vec3 wPos;
-void main(){if(vEnabled<.5||power<.001)discard;
+uniform vec3 tint;uniform float power,focus,clock;
+varying vec2 vUv;varying vec3 vView,wPos;varying float vEnabled,vCount,vAcross;
+void main(){
+ if(vEnabled<.5||power<.001)discard;
  float s=1.-vUv.y;
- float chord=clamp(abs(dot(normalize(vNormal),normalize(vView))),0.,1.);
- float core=pow(chord,4.+focus*9.);
- float frost=pow(chord,.58+focus*.48);
- float scatter=.8+.12*sin(wPos.x*.53+wPos.z*.3+clock*.092)*cos(wPos.y+clock*.07)
-                   +.08*sin(wPos.z*2.+wPos.x+sin(wPos.y*.7-clock*.17));
- float travel=(1.-smoothstep(.68,1.,s))*(.24+1.14/(1.+5.*s));
- float distanceFade=exp(-length(vView)*.013)*smoothstep(.15,1.4,length(vView));
+ float chord=max(0.,1.-vAcross*vAcross);
+ float lensFocus=clamp(focus,0.,1.);
+ float core=exp2(-vAcross*vAcross*(3.+8.*lensFocus));
+ float frost=sqrt(chord)*mix(1.,chord,lensFocus);
+ float scatter=.82+.12*sin(wPos.x*.53+wPos.z*.3+clock*.092)*cos(wPos.y+clock*.07)
+                   +.06*sin(wPos.z*2.+wPos.x+sin(wPos.y*.7-clock*.17));
+ float travel=(1.-smoothstep(.63,1.,s))*(.21+1.04/(1.+4.6*s));
+ float range=length(vView);
+ float distanceFade=exp(-range*.013)*smoothstep(.15,1.4,range);
  float nearGlass=exp(-31.*s);
- vec3 light=mix(tint,vec3(1.),.055+.43*nearGlass+.09*core);
- float energy=(.42*frost+1.44*core+nearGlass)*power*travel*scatter*distanceFade;
- gl_FragColor=vec4(light,min(.92,energy/pow(vCount,.49)));
-#include <colorspace_fragment>
+ vec3 light=mix(tint,vec3(1.),.013+.39*nearGlass+.053*core);
+ float energy=(.39*frost+1.23*core+nearGlass)*power*travel*scatter*distanceFade;
+ // The transparent shaft contributes once at each surface. Roll off both
+ // passes at the common lens, where all the split beams meet.
+ float density=energy*inversesqrt(vCount);
+ gl_FragColor=vec4(light,density/(1.+density*(1.3+nearGlass*.39*vCount)));
+ #include <colorspace_fragment>
 }`;
-/** Soft optical core with haze-dependent scattering. It never changes scanner targets. */
+/** Signed distance across the projected tube, independent of scan direction. */
 export const LASER_VERTEX=`
 uniform float fixedWeight;
-varying vec2 vUv;varying vec3 vTint,vNormal,vView,vWorld;
-void main(){vUv=uv;vTint=vec3(1.);
-#ifdef USE_INSTANCING_COLOR
-vTint=instanceColor;
-#endif
-vec4 p=vec4(position,1.);vec3 n=normal;
-#ifdef USE_INSTANCING
-// Scale the two ends independently so projected core width stays constant
-// as the scanner turns toward the camera. The CPU uses a 16-unit reference.
-vec4 axis=modelViewMatrix*instanceMatrix*vec4(0.,p.y,0.,1.);
-p.xz*=mix(mix(.8,1.22,uv.y),max(.01,-axis.z/16.),fixedWeight);
-#endif
-#ifdef USE_INSTANCING
-mat3 im=mat3(instanceMatrix);n/=vec3(dot(im[0],im[0]),dot(im[1],im[1]),dot(im[2],im[2]))+vec3(.000001);n=im*n;p=instanceMatrix*p;
-#endif
-vWorld=(modelMatrix*p).xyz;vec4 view=modelViewMatrix*p;vView=-view.xyz;vNormal=normalMatrix*n;gl_Position=projectionMatrix*view;
+varying vec2 vUv;varying vec3 vTint,vView,vWorld;varying float vAcross;
+void main(){
+ vUv=uv;vTint=vec3(1.);
+ #ifdef USE_INSTANCING_COLOR
+ vTint=instanceColor;
+ #endif
+ vec4 p=vec4(position,1.);
+ mat4 beam=modelViewMatrix;
+ #ifdef USE_INSTANCING
+ beam*=instanceMatrix;
+ vec4 axis=beam*vec4(0.,p.y,0.,1.);
+ p.xz*=mix(mix(.8,1.22,uv.y),max(.01,-axis.z/16.),fixedWeight);
+ p=instanceMatrix*p;
+ #endif
+ // A viewer looking down the shaft should see the same hot core as a
+ // side view. Measure against the plane through the camera and the ray.
+ vec3 side=cross(beam[1].xyz,beam[3].xyz);
+ vec2 width=vec2(dot(side,beam[0].xyz),dot(side,beam[2].xyz));
+ vAcross=dot(position.xz,width)*inversesqrt(max(1.e-14,dot(width,width)));
+ vWorld=(modelMatrix*p).xyz;
+ vec4 view=modelViewMatrix*p;
+ vView=-view.xyz;gl_Position=projectionMatrix*view;
 }`;
 export const LASER_FRAGMENT=`
-uniform float haze,clock,halo;varying vec2 vUv;varying vec3 vTint,vNormal,vView,vWorld;
-void main(){float edge=pow(abs(dot(normalize(vNormal),normalize(vView))),halo>.5?1.4:.7);
- float air=.85+.1*sin(vWorld.x*.53+clock*.1)*sin(vWorld.z*.31-clock*.08)
-    +.05*sin(2.*vWorld.y+vWorld.z+.7*sin(vWorld.x+clock*.39));
- float ends=smoothstep(0.,.012,vUv.y)*(1.-smoothstep(.94,1.,vUv.y));
- float falloff=exp(-length(vView)*.009)*(1.-vUv.y*.22);
- float scatter=halo>.5?(.022+.085*haze):(.55+.77*haze);
+uniform float haze,clock,halo;
+varying vec2 vUv;varying vec3 vTint,vView,vWorld;varying float vAcross;
+void main(){
+ // Integrate a Gaussian spot over the pixel footprint. Using the gradient
+ // length keeps horizontal and diagonal strokes at the same apparent weight.
+ vec2 grad=vec2(dFdx(vAcross),dFdy(vAcross));
+ float sigma=mix(.37,.33,halo);
+ float variance=sigma*sigma+min(4.,dot(grad,grad))/12.;
+ float spot=exp(-.5*vAcross*vAcross/variance)*sigma*inversesqrt(variance);
+ float air=.9+.065*sin(vWorld.x*.53+clock*.1)*sin(vWorld.z*.31-clock*.08)
+    +.035*sin(2.*vWorld.y+vWorld.z+.7*sin(vWorld.x+clock*.39));
+ float ends=smoothstep(0.,.005,vUv.y)*(1.-smoothstep(.91,1.,vUv.y));
+ float falloff=exp(-length(vView)*.008)*(1.-vUv.y*.18);
+ float scatter=mix(.86+.48*haze,.015+.061*haze,halo);
  float peak=max(vTint.r,max(vTint.g,vTint.b));
- float flare=exp(-vUv.y*48.);
- vec3 color=halo>.5?vTint*.85:mix(vTint,vec3(peak),.11+.52*flare)*1.15;
- gl_FragColor=vec4(color,edge*air*ends*falloff*scatter*(1.+flare*1.2));
-#include <colorspace_fragment>
+ float flare=exp(-vUv.y*52.);
+ vec3 hue=vTint/max(.0001,peak);
+ vec3 color=mix(hue,vec3(1.),(.036*spot+.36*flare)*(1.-halo));
+ float density=peak*scatter*air*ends*falloff*(1.+flare*1.25);
+ float level=density/(.58+density*(.84+.45*halo));
+ gl_FragColor=vec4(color,min(.96,level)*spot);
+ #include <colorspace_fragment>
 }`;
 
 export type ScanMode="auto"|"fans"|"rays";
@@ -133,19 +169,27 @@ export const FAN_FRAGMENT=`
 uniform float haze,clock;varying vec3 rgb,world;varying vec2 ray;
 void main(){
  float d=ray.y,u=ray.x/max(.0001,d);
- float blur=clamp(fwidth(u)*1.35,.001,.16);
- float edge=smoothstep(0.,blur,min(u,1.-u));
- float feather=pow(max(0.,1.-abs(2.*u-1.)),.23);
- float sweep=.5+.5*sin(u*122.52+.86*sin(clock*2.7));
- float grooves=mix(pow(sweep,5.),.23,smoothstep(.012,.044,blur));
+ // The angular line spacing collapses close to the projector. Integrate
+ // to a steady sheet there instead of letting the spokes strobe as they move.
+ vec2 grad=vec2(dFdx(u),dFdy(u));
+ float blur=clamp(length(grad),.0002,.22);
+ float margin=min(u,1.-u);
+ float edge=smoothstep(0.,blur,margin);
+ float feather=pow(max(0.,1.-abs(2.*u-1.)),.27);
+ float phase=u*113.09734+.72*sin(clock*2.3);
+ float sweep=.5+.5*cos(phase);
+ float grooves=mix(pow(sweep,9.),.18547,smoothstep(.006,.04,blur));
+ float streak=pow(.5+.5*cos(u*6.2831853-clock*1.84),10.);
  vec3 p=world*vec3(.83,1.1,.72);
- float air=.77+.15*sin(p.x+.6*sin(p.z+clock*.31)+clock*.62)*cos(p.y*.81-clock*.31)
-              +.08*sin(2.7*p.z+p.y+sin(2.3*p.x+clock));
- float fade=(1.-smoothstep(.72,1.,d))*smoothstep(.24,2.3,distance(world,cameraPosition));
- float beam=(.17+.76*grooves+.16*feather)*edge*fade*air/(.34+2.4*d);
+ float air=.8+.13*sin(p.x+.6*sin(p.z+clock*.31)+clock*.62)*cos(p.y*.81-clock*.31)
+              +.07*sin(2.7*p.z+p.y+sin(2.3*p.x+clock));
+ float range=distance(world,cameraPosition);
+ float fade=(1.-smoothstep(.7,1.,d))*smoothstep(.24,2.3,range)*exp(-range*.008);
+ float beam=(.105+.83*grooves+.105*feather+.13*streak)*edge*fade*air/(.37+2.28*d);
  float peak=max(rgb.r,max(rgb.g,rgb.b));
  vec3 hue=rgb/max(peak,.0001);
- gl_FragColor=vec4(mix(hue,vec3(1.),.035),min(.58,beam*haze*peak));
+ float energy=beam*haze*peak;
+ gl_FragColor=vec4(mix(hue,vec3(1.),.014*grooves),energy/(.84+1.82*energy));
  #include <colorspace_fragment>
 }`;
 

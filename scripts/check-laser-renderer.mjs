@@ -35,8 +35,8 @@ function concert(width,scanMode="auto"){
  const camera=new THREE.PerspectiveCamera(45,16/9);camera.position.set(0,4.6,20);
  mesh.userData.sheet=tree.props.children[2].props.geometry;
  const tick=frames[0];
- return (age,pattern,level)=>{
-  Object.assign(frame.current,{time:age/2+30,beat:age+60,dropBeat:age,direction:{print:22,laser:pattern},laserLevel:level});
+ return (age,pattern,level,print=22)=>{
+  Object.assign(frame.current,{time:age/2+30,beat:age+60,dropBeat:age,direction:{print,laser:pattern},laserLevel:level});
   tick({camera,size:{width:1280,height:720}},1/60);
   return mesh;
  };
@@ -81,3 +81,24 @@ assert.equal(sheetRig(2,1,0).userData.sheet.drawRange.count,0);
 assert.equal(concert(.59,"rays")(5,1,1).userData.sheet.drawRange.count,0);
 assert(small(5,2,1).userData.sheet.drawRange.count>0);
 console.log('PASS: finite fan geometry, projector origins, release, automatic and rays-only modes.');
+
+// Exercise the moving banks across a logo, a Neon Wilds chapter and a rock wall.
+const rotating=concert(.59);
+for(let i=0;i<1024;i++){
+ const age=i/16,print=[-10,-30,22][Math.floor(age/8)%3];
+ const mesh=rotating(age,Math.floor(age/4)%8,1,print);
+ let peak=0;
+ for(let j=0;j<mesh.count;j+=7){
+  const tint=new THREE.Color();
+  mesh.getColorAt(j,tint);
+  peak=Math.max(peak,tint.r,tint.g,tint.b);
+  const left=endpoint(mesh,j);
+  assert(left.end.every(Number.isFinite));
+  if(j%84<42){
+   const right=endpoint(mesh,j+42);
+   assert(Math.abs(left.end[0]+right.end[0])<1e-4 && Math.abs(left.end[1]-right.end[1])<1e-4);
+  }
+ }
+ assert(peak>.08,'no missing bank at '+age);
+}
+console.log("PASS: 1,024 concert frames across logo, Neon Wilds and rock chapters.");

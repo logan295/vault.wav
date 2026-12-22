@@ -931,10 +931,10 @@ vec3 venueField(vec2 p,float mode,float t,vec3 cold,vec3 hot,float kick,vec4 cue
 }
 
 float kmField(float id,vec2 p){
- // Four by four signed distance atlas. Both renderers flip the PNG vertically.
- vec2 tile=vec2(mod(id,4.),3.-floor(id*.25));
+ // Four by six signed distance atlas. Both renderers flip the PNG vertically.
+ vec2 tile=vec2(mod(id,4.),5.-floor(id*.25));
  vec2 v=p*vec2(.28125,.5)+.5;
- float code=texture(uKeta,.25*(tile+clamp(v,vec2(.002),vec2(.998)))).r*255.-128.;
+ float code=texture(uKeta,vec2(.25,1./6.)*(tile+clamp(v,vec2(.002),vec2(.998)))).r*255.-128.;
  return sign(code)*(min(abs(code),64.)*.125+max(abs(code)-64.,0.)/.875);
 }
 float kmHash(vec2 p){return fract(sin(dot(p,vec2(12.83,78.71)))*43758.5453);}
@@ -943,10 +943,62 @@ vec3 kmSpectrum(float x){return .54+.46*cos(x+vec3(.0,2.1,4.2));}
 vec2 kmRot(vec2 p,float a){return vec2(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a));}
 float kmDashes(float x,float k){return kmLine(fract(x)-.5,k);}
 // Positive-inside fields. Keep scene coordinates in units of half the wall height.
+// Eight independent kinetic silhouettes, phase-locked to the main 128-beat score.
+float kmNeonForm(vec2 z,float id,float t,float h){
+ float r=length(z),a=atan(z.y,z.x+.00001),x=z.x,y=z.y;
+ float f=0.;
+ if(id<16.5){
+  vec2 tile=z*4.3;
+  float hop=sin(length(floor(tile)+.5)*1.62-t*3.);
+  vec2 uv=abs(fract(tile)-.5);
+  float square=max(uv.x,uv.y);
+  f=.23*(.105+.06*h-abs(square-.24-.135*hop));
+ }else if(id<17.5){
+  float coil=r*12.-3.*a+2.*t+.73*sin(a*4.+t);
+  f=.085*(sin(coil)-.18+.33*cos(7.*a+2.*t));
+  f=max(f,.092-r);
+ }else if(id<18.5){
+  vec2 wing=vec2(abs(x)-.11,y);
+  float v=wing.y+.23*cos(wing.x*3.+t);
+  float vane=abs(sin(14.*v+wing.x*6.+t*2.));
+  f=min(.11*(.69-vane),.55-length(vec2((wing.x-.56)*.67,v)));
+  f=max(f,.05-abs(length(z*vec2(1.6,.85))-.31));
+ }else if(id<19.5){
+  vec2 ship=kmRot(z,.23*sin(t));
+  float wave=ship.y+.09*sin(ship.x*4.+t);
+  float bubble=length(vec2(ship.x,wave*2.3));
+  f=max(.067-abs(bubble-.77),.12-abs(bubble-.42));
+  f=max(f,.047-abs(mod(wave*.91+.13*sin(t),.26)-.13)-.28*max(0.,abs(ship.x)-.55));
+ }else if(id<20.5){
+  float scale=.42+.16*sin(3.*a+t);
+  f=.061-abs(r-scale-.18*cos(2.*a-2.*t));
+  f=max(f,.084-abs(r-.83-.14*cos(4.*a-t)));
+  f+=.035*sin(a*32.+r*9.+t*2.);
+ }else if(id<21.5){
+  vec2 u=z*vec2(2.72,1.8);
+  u.y+=sin(floor(u.x)*1.24+t)*.55;
+  vec2 cell=fract(u)-.5;
+  float iris=length(cell*vec2(.84,1.36));
+  f=.47*max(.072-abs(iris-.29),.119-length(cell+.08*vec2(cos(t),sin(t))));
+ }else if(id<22.5){
+  float tentacle=sin(4.*a+2.4*sin(r*4.-t)+t);
+  f=.091-abs(tentacle)*r*.51;
+  f=max(f,.13-r);
+  f+=.017*cos(r*32.-t*4.);
+ }else{
+  vec2 u=z*vec2(1.8,1.66);
+  u+=.16*sin(u.yx*3.+vec2(t,-t));
+  vec2 v=fract(u)-.5;
+  float cap=max(length(vec2(v.x,(v.y+.036)*1.31))-.41,-v.y-.04);
+  f=.52*max(-cap,min(.12+.046*cos(v.y*12.+t)-abs(v.x),v.y+.36));
+ }
+ return clamp(f*216.,-74.,74.);
+}
 float kmSculpt(vec2 p,float id,float t,float h){
  vec2 z=kmRot(p,.09*sin(t+id))*(1.-.048*h);
  float r=length(z),a=atan(z.y,z.x+.000001),x=z.x,y=z.y;
  float f=0.;
+ if(id>15.5)return kmNeonForm(z,id,t,h);
  if(id<.5){
   // Gallium: droplets merge into a continuous ribbon.
   float pool=0.;
@@ -1097,6 +1149,12 @@ vec3 kmShow(vec2 p,float id,float t,float amp,vec4 music){
  }else if(id<14.5){
   q.y+=.19*sin(x*2.4-2.*t)+.066*sin(x*5.+t);
   q.x*=1.06+.19*q.y+.085*sin(2.*t);
+ }else if(id>15.5){
+  float bob=.062*sin(2.*t+id);
+  q.y+=bob+.063*sin(3.*x+t*2.);
+  q=kmRot(q,.084*sin(t+id));
+  q.x*=1.+.048*cos(4.*y+t*2.);
+  q.y*=1.-.074*h+.037*sway;
  }else{
   q=kmRot(q,.12*sway);
   float slice=floor(x*6.+y*4.);
@@ -1338,7 +1396,7 @@ vec3 kmShow(vec2 p,float id,float t,float amp,vec4 music){
   bg=mix(bg,vec3(.07,.02,.18)+vec3(.16,.53,1.)*grid,smoothstep(.04,.08,road));
   face=mix(vec3(1.,.41,.06),vec3(1.,.99,.8),smoothstep(-.3,.25,y));
   rim=vec3(.15,.01,.23);
- }else{
+ }else if(id<15.5){
   vec2 shard=kmRot(p,.54*sin(t))*5.;
   shard.x+=.7*sin(shard.y+t);
   float cut=fract(shard.x+abs(shard.y));
@@ -1346,6 +1404,61 @@ vec3 kmShow(vec2 p,float id,float t,float amp,vec4 music){
   bg+=vec3(.23,.56,.92)*ice*(.25+.55*r);
   face=vec3(.47,.92,1.)*(.58+.4*light)+vec3(.7)*ice;
   rim=vec3(.83,1.,1.);
+ }else if(mod(id,2.)<.5){
+  // Phosphor, etched traces and fragments of binary rain in four different spaces.
+  vec2 board=p;
+  vec3 jewel=vec3(.025,1.,.42);
+  if(id<16.5){
+   board.y+=.19*sin(3.*x+t);board*=vec2(15.,9.);
+  }else if(id<18.5){
+   board=vec2(a*6.36619772,log(.13+r)*8.-t*1.9098593);
+   jewel=vec3(.04,.93,.94);
+  }else if(id<20.5){
+   board=vec2(x+.17*cos(6.*y+t),y+.18*sin(4.*x-t))*11.;
+   jewel=vec3(.76,1.,.025);
+  }else{
+   board=vec2(a*8.9126768+2.*sin(6.*r-t),r*12.-t*1.9098593);
+   jewel=vec3(.26,.46,1.);
+  }
+  float seed=kmHash(vec2(floor(board.x),3.));
+  board.y+=seed*9.+t*3.8197186;
+  vec2 cell=fract(board)-.5;
+  float code=kmHash(mod(floor(board),vec2(96.,24.)));
+  float pixels=step(.59,code)*smoothstep(.13,.17,.5-max(abs(cell.x),abs(cell.y)));
+  float trace=kmLine(abs(cell.x)-.34,34.)*smoothstep(.41,.62,seed);
+  float sweep=.5+.5*cos(5.*r-t*2.+seed*3.);
+  bg=vec3(.003,.014,.018)+jewel*(.045+.55*sweep)*(pixels+trace*.55);
+  bg+=jewel*(.37+.26*h)*kmLine(d+16.+5.*sin(t+4.*a),.48);
+  bg+=jewel.zxy*.38*kmLine(d+27.+6.*cos(3.*a-t),.6);
+  float reflected=.5+.5*cos(7.*y+2.*n.x+4.*n.y+t+stripe);
+  face=jewel*(.47+.47*reflected)+vec3(.63,1.,.88)*(.17+.44*pow(max(0.,spec),6.));
+  rim=mix(jewel,vec3(.93,1.,.85),.64);
+ }else{
+  // Four screen prints: snail candy, saucer rays, living cactus dunes and twin spores.
+  float liquid=0.;
+  vec3 lime=vec3(.79,1.,.04),berry=vec3(.95,.05,.58),milk=vec3(1.,.96,.64);
+  if(id<17.5){
+   liquid=sin(14.*r-4.*a+t*2.+.98*cos(5.*x+t))+.37*cos(9.*y-t);
+   berry=vec3(1.,.21,.03);
+  }else if(id<19.5){
+   liquid=sin(11.*a+t+sin(10.*r-t))+.56*cos(11.*r+2.*t);
+   lime=vec3(.025,.91,1.);milk=vec3(.83,1.,.11);
+  }else if(id<21.5){
+   liquid=cos(y*13.+sin(x*4.+t)*2.8-t)+.47*sin(x*10.+y*3.+t);
+   berry=vec3(.54,.055,1.);milk=vec3(1.,.72,.16);
+  }else{
+   vec2 foldP=vec2(abs(x),y);
+   for(int k=1;k<5;k++){float j=float(k);foldP+=.21*sin(foldP.yx*4.*j+t+j)/j;}
+   liquid=sin(9.*foldP.x+t)+cos(8.*foldP.y-t);
+   lime=vec3(.34,1.,.69);berry=vec3(1.,.085,.55);milk=vec3(1.,.975,.79);
+  }
+  bg=mix(vec3(.018,.009,.046),berry,smoothstep(-.52,-.41,liquid));
+  bg=mix(bg,lime,smoothstep(.24,.31,liquid));
+  bg+=.3*kmLine(liquid-.89,22.);
+  bg*=.69+.31*smoothstep(.12,.23,length(fract(p*104.)-.5));
+  bg*=1.-smoothstep(-14.,-9.,d);
+  face=mix(milk,mix(berry,milk,.42),.42*smoothstep(.4,.72,stripe)*morph);
+  rim=vec3(.03,.008,.04);
  }
  // Traveling secondary contours and a tight highlight on the moving silhouette.
  float echo=fract(d*.043+.318309886*t+.12*sin(5.*x+2.*t));
@@ -1393,7 +1506,7 @@ vec3 kmShow(vec2 p,float id,float t,float amp,vec4 music){
 void fragment(){
  vec2 q=(UV-.5)*vec2(2.64,-1.)*2.;
  float t=clock*.392699;
- if(direction.z<=-10. && direction.z>=-25.){
+ if(direction.z<=-10. && direction.z>=-33.){
   vec3 logoCol=kmShow(q,-10.-direction.z,t,hit+.45*bloom,vec4(bass,song_rise,direction.w,direction.y));
   ALBEDO=max(vec3(0.),mix(vec3(dot(logoCol,vec3(.213,.715,.072))),logoCol,saturation))*power;
  }else{

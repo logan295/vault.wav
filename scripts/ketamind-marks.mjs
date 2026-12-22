@@ -76,7 +76,61 @@ export const marks=[
  // Alpine origami fox.
  mirror(path('M-211 -203L-172 -12 -95 -78Z M-189 -177L-85 -89 -36 -156Z M-225 59L-105 -54 -144 83Z M-85 -61L-149 -8 -55 24 -13 129 -9 -124Z M-140 22L-78 52 -43 119Z')+
  path('M-106 -8L-38 3 -49 28Z',B)+star(258,-80,42))+
- path('M-31 125H31L0 156Z')+type(198,330,10,'KETAMIND',41)
+ path('M-31 125H31L0 156Z')+type(198,330,10,'KETAMIND',41),
+ // Circuit prince. A three-eyed tree frog perches on a microchip.
+ mirror(line('M-128 10H-223L-266 -33H-334M-155 42H-251L-285 76H-333M-130 -25H-193L-268 -100H-303',8)+
+ circle(-332,-33,14)+circle(-333,76,11)+circle(-303,-100,11)+
+ path('M-90 60Q-222 7 -208 115L-128 113 -168 130 -70 130Z'))+
+ path('M-155 -25Q-142 -123 0 -100Q146 -127 158 -9Q216 84 0 101Q-216 84 -155 -25Z')+
+ mirror(circle(-107,-70,69)+circle(-107,-70,52,B)+circle(-107,-70,35)+circle(-107,-70,23,B)+circle(-119,-81,10)+
+ line('M-84 76L-68 146M-68 146L-96 161M-68 146L-42 158',14)+circle(-94,160,11)+circle(-42,159,11))+
+ line('M-107 26Q0 100 107 26',13,B)+path('M-53 -125L-83 -199 -26 -164 0 -223 26 -164 83 -199 53 -125Z')+
+ circle(0,-51,43,B)+group(eye(35),'translate(0 -51)')+type(206,322,12,'KETAMIND',34),
+ // A spiral-shell courier with an amanita growing from its shell.
+ path('M-292 101Q-194 73 -137 69L62 59Q145 68 161 -38Q174 -100 241 -78Q314 -28 237 62Q185 139 -40 133Q-228 137 -292 101Z')+
+ circle(-53,-8,123)+line('M42 30C76 -113 -131 -155 -150 -4C-158 110 8 117 -1 9C-5 -54 -98 -51 -88 14Q-80 39 -54 21',17,B)+
+ line('M182 -45L155 -123M224 -49L265 -135',14)+circle(152,-125,29)+circle(151,-125,13,B)+circle(264,-137,33)+circle(264,-137,16,B)+
+ line('M209 -2Q228 15 256 -5',10,B)+
+ group(path('M-99 -27Q0 -147 99 -27Q124 11 20 5L24 62H-24L-20 5Q-130 14 -99 -27Z')+circle(-51,-29,12,B)+circle(0,-58,16,B)+circle(55,-28,11,B),'translate(-118 -145) rotate(-13)')+
+ star(-262,5,42)+star(44,-166,31)+star(337,4,27)+type(199,421,15,'KETAMIND',54,'round',-10),
+ // Scarab satellite with a data core and notched metallic wings.
+ mirror(path('M-36 -34Q-117 -148 -324 -150L-243 -67 -143 -39 -243 -38 -194 12 -119 17 -170 36 -128 68 -61 29Z')+
+ line('M-76 -36L-160 -96 -237 -115M-78 2L-164 -20',10,B)+
+ line('M-38 43L-119 97 -120 139M-77 65L-186 101 -243 93',9)+circle(-120,139,10)+circle(-245,93,11)+
+ line('M-13 -92L-59 -134 -113 -149',10))+
+ circle(0,-174,40)+circle(0,-174,28,B)+star(0,-174,22)+
+ path('M0 -108C-128 -100 -119 83 0 145C119 84 128 -100 0 -108Z')+
+ path('M0 -86C-96 -70 -95 72 0 121C95 72 96 -70 0 -86Z',B)+
+ group(eye(69),'translate(0 -14)')+mirror(line('M-17 38L-17 65 -4 88',8))+type(193,432,10,'KETAMIND',42,'miter'),
+ // Abduction. A saucer beams up a tiny mushroom.
+ path('M-133 -80C-105 -261 105 -261 133 -80Z')+circle(0,-132,49,B)+group(eye(41),'translate(0 -132)')+
+ path('M-290 -31Q-238 -105 0 -101Q238 -105 290 -31Q175 22 0 12Q-175 22 -290 -31Z')+
+ [-194,-99,0,99,194].map(x=>circle(x,-44,19,B)).join('')+
+ mirror(path('M-68 17L-186 143 -116 139Z M-93 15L-242 112 -204 73Z')+star(-283,-136,45)+star(-308,72,26))+
+ group(path('M-78 -5Q0 -130 78 -5Q92 16 22 13L34 55Q1 77 -34 55L-22 13Q-92 16 -78 -5Z')+circle(0,-36,14,B)+circle(-43,-13,8,B)+circle(43,-13,8,B)+mirror(circle(-12,34,6,B)),'translate(0 83) rotate(17)')+
+ type(195,412,14,'KETAMIND',49,'round',-14),
+ // Twin horned serpent mask.
+ mirror(path('M-23 -102Q-146 -120 -171 -222Q-205 -112 -124 -66L-258 -98 -176 -14 -232 8 -123 55 -92 111 -39 139 -14 59Z')+
+ path('M-177 -52L-38 -7 -53 43 -91 36Z',B)+path('M-135 -25L-57 2 -74 23Z')+
+ path('M-89 61L-59 145 -101 101Z',B)+line('M-58 67Q-140 -2 -227 93Q-286 136 -330 44',10)+
+ line('M-114 -63L-74 -49 -60 -68',8,B)+circle(-330,44,13))+
+ path('M0 -184L49 -76 0 59 -49 -76Z')+circle(0,-75,32,B)+star(0,-75,23)+path('M0 77L33 53 0 138 -33 53Z')+type(197,411,13,'KETAMIND',41,'miter'),
+ // Dancing saguaro choir. One eye per voice.
+ group(path('M-38 73V-5Q-120 24 -120 -67Q-97 -93 -82 -64Q-79 -31 -38 -43V-121Q0 -179 38 -121V-6Q77 5 77 -48Q96 -83 117 -48Q124 35 38 32V73Z')+
+ circle(0,-90,28,B)+circle(0,-90,14)+line('M-15 -36Q-2 -17 15 -36',9,B)+line('M-14 56V114L-37 110M13 53V98L36 94',13),'rotate(8) translate(0 -17)')+
+ mirror(group(path('M-42 82V-31Q0 -89 42 -31V82Z')+circle(0,-4,27,B)+circle(0,-4,13)+line('M-15 38L0 50 15 38',8,B)+line('M-14 81V105L-35 106M16 78V118L37 109M-32 48L-78 11M40 35L74 -17',11),'translate(-194 1) rotate(-16)')+star(-269,-125,42)+star(-125,113,20))+
+ star(0,-201,23)+type(182,502,17,'KETAMIND',59,'round',6),
+ // Deep sea oracle. A squid with a diamond crown and ribbon arms.
+ mirror(line('M-64 -12C-90 99 -263 -63 -300 50C-324 119 -217 131 -237 65M-50 14C-42 94 -188 38 -161 124Q-152 157 -103 131M-11 33C-3 88 -94 101 -43 148',20)+
+ line('M-80 -22C-138 10 -210 -124 -282 -67',12)+circle(-282,-67,15)+circle(-238,65,13)+
+ path('M-104 -58Q-159 -106 -102 -146L-22 -159Z'))+
+ path('M0 -227C-173 -90 -132 40 0 61C132 40 173 -90 0 -227Z')+
+ circle(0,-48,61,B)+group(eye(53),'translate(0 -48)')+path('M0 -178L19 -135 0 -118 -19 -135Z',B)+type(202,386,12,'KETAMIND',41),
+ // Two opposite caps with crescent eyes, sharing a single spore.
+ mirror(group(path('M-129 -62C-79 -199 69 -184 127 -56Q154 -8 51 -22Q20 -10 75 76Q30 135 -54 91Q-25 15 -51 -17Q-161 -7 -129 -62Z')+
+ circle(-55,-87,20,B)+circle(8,-125,16,B)+circle(63,-76,23,B)+line('M-101 -45Q0 -72 99 -45',9,B)+
+ path('M-24 9Q3 23 19 6Q6 47 -24 9Z',B)+line('M-9 53Q9 69 30 48',8,B)+line('M-37 37L-94 64M43 56L94 36',12),'translate(-147 -6) rotate(-15)')+star(306,34,42)+star(258,-170,28))+
+ group(eye(48),'translate(0 -95)')+star(0,36,34)+type(191,469,16,'KETAMIND',56,'round',-6)
 ];
 export function markSvg(i,width=2048){
  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+width*9/16+'" viewBox="-500 -281.25 1000 562.5"><rect x="-500" y="-282" width="1000" height="564" fill="black"/>'+marks[i]+'</svg>';

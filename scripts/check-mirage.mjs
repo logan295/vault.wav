@@ -20,7 +20,7 @@ for(let i=0;i<INFINITE_COUNT;i++){
  assert.deepEqual(infiniteAt(0,i),slot);
  if(slot.logo>=0)logos.push(slot.logo);else scenes.push(slot.mirage);
 }
-assert.deepEqual(logos,LOGO_LOOKS.map((_,i)=>i));
+assert.deepEqual(logos.slice().sort((a,b)=>a-b),LOGO_LOOKS.map((_,i)=>i));
 assert.deepEqual(scenes,MIRAGE.map((_,i)=>i));
 for(let i=0;i<8;i++){
  const id=MIRAGE_AUTO+1+i;
@@ -33,11 +33,11 @@ assert.equal(mirageIndex(MIRAGE_AUTO,1024),0);
 assert(houseGain(null,0,true)<houseGain(null,0,false));
 assert(houseGain(null,1,false)<houseGain(null,0,false));
 assert(houseGain(0,0,false)>houseGain(5,0,false));
-console.log("PASS: 8 held scenes, 24 chapter handoffs, 50 cycles, dimmer dynamics, ID and poster checks.");
-for(const n of [1,2,3,4,23,24]){
+console.log("PASS: 8 held scenes, 32 chapter handoffs, 50 cycles, dimmer dynamics, ID and poster checks.");
+for(let n=1;n<=INFINITE_COUNT;n++){
  const start=n*MIRAGE_BEATS;
- const incoming=n%3===0?1:0;
- const outgoing=n%3===1?1:0;
+ const incoming=n%4===0?1:0;
+ const outgoing=n%4===1?1:0;
  assert.equal(mirageOpacity(start,null,n),outgoing);
  assert.equal(mirageOpacity(start+1,null,n),(incoming+outgoing)/2);
  assert.equal(mirageOpacity(start+2,null,n),incoming);

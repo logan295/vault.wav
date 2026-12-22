@@ -3,14 +3,14 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import sharp from 'sharp';
 import {marks,markSvg} from './ketamind-marks.mjs';
-import {LOGO_FIRST,LOGO_LOOKS,LOGO_BEATS} from '../src/lib/vfx/ketamind-logos.ts';
+import {logoId,LOGO_LOOKS,LOGO_BEATS} from '../src/lib/vfx/ketamind-logos.ts';
 
 assert.equal(LOGO_BEATS,128);
 assert.equal(marks.length,LOGO_LOOKS.length);
 const texture=await readFile('public/vfx/ketamind-field.png');
 assert(texture.equals(await readFile('desktop/stage/ketamind-field.png')));
 const {data,info}=await sharp(texture).greyscale().raw().toBuffer({resolveWithObject:true});
-assert.deepEqual([info.width,info.height],[8192,4608]);
+assert.deepEqual([info.width,info.height],[8192,6912]);
 const posters=new Set(),identities=new Set();
 for(let i=0;i<marks.length;i++){
  const svg=markSvg(i);
@@ -24,11 +24,11 @@ for(let i=0;i<marks.length;i++){
  }
  assert(ink>4000&&errors===0,LOGO_LOOKS[i]+' field mismatch');
  identities.add(createHash('sha256').update(mask).digest('hex'));
- const poster=await readFile('public/vfx/showcase/motif-'+(LOGO_FIRST+i)+'.jpg');
+ const poster=await readFile('public/vfx/showcase/motif-'+logoId(i)+'.jpg');
  posters.add(createHash('sha256').update(poster).digest('hex'));
 }
-assert.equal(posters.size,16);
-assert.equal(identities.size,16);
+assert.equal(posters.size,24);
+assert.equal(identities.size,24);
 const shared=(await readFile('src/lib/vfx/ketamind-logo-art.ts','utf8')).split('\x60')[1];
 assert((await readFile('desktop/stage/portal.gdshader','utf8')).includes(shared));
-console.log('PASS: sixteen unique vector masks match the atlas, unique posters and synchronized native art.');
+console.log('PASS: 24 unique vector masks match the atlas, unique posters and synchronized native art.');

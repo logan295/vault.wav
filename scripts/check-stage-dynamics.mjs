@@ -14,15 +14,15 @@ for (const beat of [0,32,64,96,127.99]){
   assert.equal(logoTransition(beat,null,LOGO_BEATS),1);
   assert.equal(logoPrint(59,beat),-10);
 }
-for(let i=1;i<=16;i++){
+for(let i=1;i<=24;i++){
  const beat=i*LOGO_BEATS;
- assert.equal(logoPrint(59,beat),-10-i%16);
+ assert.equal(logoPrint(59,beat),-10-i%24);
  assert.equal(logoTransition(beat,null,LOGO_BEATS),0);
  assert.equal(logoTransition(beat,0,LOGO_BEATS),1);
  assert.equal(logoTransition(beat+.27,.27,LOGO_BEATS),1);
  assert.equal(logoTransition(beat+.85,null,LOGO_BEATS),1);
 }
-console.log('PASS: frame-rate independent decay, blackout, cut and 16 phrase changes.');
+console.log('PASS: frame-rate independent decay, blackout, cut and 24 phrase changes.');
 
 import {LOGO_LIGHTS,LOGO_LOOKS} from '../src/lib/vfx/ketamind-logos.ts';
 import {createSculpture} from '../src/lib/vfx/rocks-sculpture.ts';
@@ -42,4 +42,4 @@ for(const alternate of [false,true])for(let i=0;i<6;i++)for(const beat of [0,16.
  }
 }
 extra.dispose();rig.dispose();
-console.log('PASS: 12 depth scenes, long-session transforms and 16 lighting palettes.');
+console.log('PASS: 12 depth scenes, long-session transforms and 24 lighting palettes.');

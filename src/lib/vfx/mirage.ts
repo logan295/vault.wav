@@ -19,11 +19,12 @@ export function mirageIndex(id:number,beat:number){
 }
 
 export const INFINITE_AUTO=79;
-export const INFINITE_COUNT=MIRAGE.length*3;
+export const INFINITE_COUNT=MIRAGE.length*4;
 export function infiniteAt(beat:number,offset=0){
  const chapter=(offset+Math.floor(Math.max(0,beat)/MIRAGE_BEATS))%INFINITE_COUNT;
- const trio=Math.floor(chapter/3);
- return {chapter,mirage:chapter%3===0?trio:-1,logo:chapter%3===0?-1:trio*2+chapter%3-1};
+ // Each sculpture leads into a new Neon Wilds scene, then two legacy prints.
+ const group=Math.floor(chapter/4),part=chapter%4;
+ return {chapter,mirage:part===0?group:-1,logo:part===0?-1:part===1?16+group:group*2+part-2};
 }
 
 // Safety cuts, blackout, and the flash pad are applied separately. Pull the
@@ -39,5 +40,5 @@ export function mirageOpacity(beat:number,age:number|null,chapter:number) {
  const pos=Math.max(0,beat)%MIRAGE_BEATS;
  const x=beat<MIRAGE_BEATS || (age!==null&&age<=pos+.02)?1:Math.min(1,pos/2);
  const fade=x*x*(3-2*x);
- return chapter%3===0?fade:chapter%3===1?1-fade:0;
+ return chapter%4===0?fade:chapter%4===1?1-fade:0;
 }

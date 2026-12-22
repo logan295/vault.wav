@@ -138,6 +138,24 @@ export function ArenaMovingHead({ position, side, row, color, power, haze, movem
       yaw = yaw * motion.aperture + side * motion.sweep * .28 * movement;
       tilt -= (.32 * motion.lift + .09 * stagger * motion.sweep) * movement;
     }
+    // Fly the outer heads in, hold the centre, then peel back out in rows.
+    // A pickup moves the lights without opening any laser shutters.
+    let chase=1;
+    if(pattern==="Music sync" && activePlaying && mode!=="Off"){
+      if(dropBeat!==null){
+        const swing=dropBeat*Math.PI/4*speed-row*.54;
+        const lift=dropBeat*Math.PI/8*speed+row*.42;
+        const open=Math.exp(-dropBeat*2.8);
+        yaw=yaw*.72+side*movement*(.49*Math.sin(swing)+.27*Math.sin(lift)+open*.48);
+        tilt=tilt*.76-.19+movement*(.33*Math.cos(swing)-.18*Math.sin(lift)-open*.32);
+        chase=1+.37*Math.cos(swing*2)+.35*open;
+      }else if(build>0){
+        const approach=beat*Math.PI*.5*speed-row*.65;
+        yaw=yaw*(1-.82*build)+side*movement*build*(.18+.28*Math.sin(approach));
+        tilt=tilt*(1-build)+build*(-.94+.24*Math.cos(approach)*movement);
+        chase=1+build*.42*Math.cos(approach*2);
+      }
+    }
     const ease = motion?.opening && motion.opening>.7 ? 1 : 1 - Math.exp(-delta * 18);
     pan.current.rotation.y = THREE.MathUtils.lerp(pan.current.rotation.y, yaw, ease);
     head.current.rotation.x = THREE.MathUtils.lerp(head.current.rotation.x, tilt, ease);
@@ -157,6 +175,7 @@ export function ArenaMovingHead({ position, side, row, color, power, haze, movem
     if(mode==="House wave chase")active=.25+.65*Math.pow(.5+.5*Math.sin(beat*Math.PI/2-slot*.6),2);
     if(mode==="House warm pulse")active=.3+.55*Math.exp(-(beat%1)*3);
     if (mode === "Off") active = 0;
+    if(pattern==="Music sync")active*=chase;
     if(pattern==="Music sync")active*=frame.current.showStyle==="peak"?1.15:frame.current.showStyle==="cinematic"?.8:1;
     if(pattern==="Music sync" && dropBeat!==null && dropBeat<.125)active=Math.max(active,.95);
     active*=frame.current.lightGain??1;
@@ -430,9 +449,10 @@ export function ArenaLasers({ scanMode="auto", concertRig=false, flash, frame, p
     mesh.worldToLocal(observer);
     const air=Math.min(1.5,(frame.current.haze??.55)+(frame.current.smokeDensity??0)*.6);
     for(const material of [laserMaterial.current,haloMaterial.current,sheet.current])if(material){material.uniforms.haze.value=air;material.uniforms.clock.value=frame.current.time;}
-    const concertRocks=concertRig && (frame.current.direction?.print??0)>=ROCKS_PRINT;
+    const concertRocks=concertRig && ((frame.current.direction?.print??0)>=ROCKS_PRINT ||
+      (!!frame.current.direction && frame.current.dropBeat!==null && !frame.current.laserManual));
     for(const material of [laserMaterial.current,haloMaterial.current]){
-      if(material)material.uniforms.fixedWeight.value=Number(concertRocks);
+      if(material)material.uniforms.fixedWeight.value=Number(concertRig);
     }
     const spread=frame.current.laserCue?.spread??baseSpread;
     const { time, bpm, cue: programmed, attackIndex, beat: currentBeat, hit: beatHit, attack, dropBeat } = frame.current;
@@ -469,7 +489,7 @@ export function ArenaLasers({ scanMode="auto", concertRig=false, flash, frame, p
       const dropLook = dropLookAt(dropBeat,auto);
       const look = frame.current.laserCue ? (frame.current.laserCue.pattern??auto) : (flash ? 1 : (center ? master : banks[bank] ?? master) ?? (frame.current.ketamindLook ?? (drop ? dropLook : auto)));
       const rocks=frame.current.direction;
-      const useRocks=rocks && (rocks.print??0)>=ROCKS_PRINT && !eye && !flash &&
+      const useRocks=rocks && (concertRocks || (rocks.print??0)>=ROCKS_PRINT) && !eye && !flash &&
         master===null && banks[bank]===null && !frame.current.laserCue;
       const fanOverride=(scanMode==="fans" || (scanMode==="auto" && concertRocks && dropBeat!==null && (Math.floor(dropBeat/4)%4===1 || Math.floor(dropBeat/4)%4===3))) && !frame.current.laserCue && !flash && master===null && banks[bank]===null && !eye;
       const planar=fanOverride || (useRocks ? ![2,5].includes(rocks.laser) :
@@ -489,7 +509,7 @@ export function ArenaLasers({ scanMode="auto", concertRig=false, flash, frame, p
       const open = (dropBeat!==null && dropBeat<.125) || frame.current.laserManual || flash || (preview ? pair === 1 && row % 2 === 0 : (drop
         ? dropGate
         : !phraseRest && (accent || shutter(gate, currentBeat, bank, lane, row))));
-      const programEnabled = frame.current.ketamindLook!==undefined || frame.current.laserManual || preview || flash || !programmed || (drop && dropBeat!<.5) || (eye && drop) || programmed.lasers === "all"
+      const programEnabled = frame.current.ketamindLook!==undefined || frame.current.laserManual || preview || flash || !programmed || drop || programmed.lasers === "all"
         || programmed.lasers === (center ? "center" : bank);
       const paired=concertRocks && useRocks;
       const pairGain=paired && !frame.current.laserManual
@@ -497,8 +517,17 @@ export function ArenaLasers({ scanMode="auto", concertRig=false, flash, frame, p
       // Separate the bright fans spatially. A bank of 24 overlapping sheets
       // loses the shape of each projector, particularly in a front view.
       const sheetBank=fanOverride && concertRig;
-      const mainFan=lane===(floor?1:2) || lane===(floor?5:4);
-      const fanPower=mainFan ? 1 : .032;
+      const flow=dropBeat??0;
+      const flight=flow*Math.PI/4+(floor?Math.PI:0);
+      const lead=.5+.5*Math.cos(flight-lane*Math.PI/3);
+      const fanPower=drop && !frame.current.laserManual
+        ? .046+.954*lead**5 : (lane===(floor?1:2) || lane===(floor?5:4))?1:.032;
+      // Offset the upper and lower planes by half a cycle. They trade centre
+      // every two bars, with a slower sweep across the width of the stage.
+      const travel=paired && drop ? motion*(1-Math.exp(-flow*3)) : 0;
+      const cross=travel*(3.7*Math.sin(flight-lane*.33)+2.1*Math.sin(flight*.25));
+      const bankLift=travel*(1.65*Math.cos(flight-lane*.36)+.58*Math.sin(flight*2+lane*.24));
+      const bankRoll=travel*Math.sin(flight*.5+lane*.28)*(floor?1:-1);
       const rawLevel = sheetBank ? (pair<Math.ceil(density*3)?intensity*frame.current.laserLevel*fanPower:0)
         : paired ? (pair<Math.ceil(density*3)?intensity*frame.current.laserLevel*pairGain:0)
         : (!eyesOnly || eye) && programEnabled && open && Math.min(lane, 5 - lane) < Math.ceil(density * 3) ? intensity * frame.current.laserLevel * (.72 + beatHit * .28) : 0;
@@ -507,7 +536,7 @@ export function ArenaLasers({ scanMode="auto", concertRig=false, flash, frame, p
       const autoConcert=concertRig && frame.current.direction?.auto && dropBeat!==null
         && !fanOverride && !flash && master===null && banks[bank]===null && !frame.current.laserManual;
       const response=autoConcert ? .5+.5*Math.cos(dropBeat*Math.PI/2-pair*2.094+(floor?Math.PI:0)) : 1;
-      const balance=autoConcert ? .48+.52*Math.max(response,frame.current.concert?.opening??0) : 1;
+      const balance=autoConcert && !paired ? .48+.52*Math.max(response,frame.current.concert?.opening??0) : 1;
       const level=rawLevel*balance;
       const autoColors = programmed?.section === "Drop" ? ["#ffffff", "#00e5ff", "#9a70ff"] : programmed?.section === "Build" ? ["#ff3d98", "#ff9100", "#9a70ff"] : ["#00e5ff", "#2a8cff", "#45ffe2"];
       const colorSlot=(pair+(paired?Number(floor):row))%3;
@@ -590,26 +619,26 @@ export function ArenaLasers({ scanMode="auto", concertRig=false, flash, frame, p
           // Do not inherit the previous generic pattern's depth or disabled rays.
           [endX,endY]=rocksFan(rocks.laser,paired?Math.abs(x):x,floor,fanUnit,lane,scannerBeat,spread,motion);
           if(paired){
-            endX*=side;
+            endX=side*(endX+cross);
             endZ=17;
             rayEnabled=ray%2===0;
-            endY=5.7+(endY-7)*.62;
+            endY=5.7+(endY-7)*.62+bankLift+fanUnit*bankRoll*1.75;
           }
         }
         if(fanOverride){
           // Shared endpoints on one scanner plane. Alternate the cant of the
           // ceiling and floor in a slow counter-rotation about the lens.
-          const angle=(floor?1:-1)*(.71+.47*Math.sin(scannerBeat*.83+lane*.17)*motion);
+          const angle=(floor?1:-1)*(.71+.47*Math.sin(scannerBeat*.83+lane*.17)*motion)+bankRoll*.65;
           const fanSpan=(2.3+spread*4.7)*fanUnit;
-          endX=side*(Math.abs(x)*.28+fanSpan*Math.cos(angle));
-          endY=(floor?4.32:6.42)+fanSpan*Math.sin(angle)+Math.cos(scannerBeat*.54+lane*.25)*motion*.72;
+          endX=side*(Math.abs(x)*.28+cross+fanSpan*Math.cos(angle));
+          endY=(floor?4.32:6.42)+fanSpan*Math.sin(angle)+bankLift+Math.cos(scannerBeat*.54+lane*.25)*motion*.72;
           endZ=z+14.5;
           rayEnabled=true;
         }
         if(frame.current.realisticLasers!==false){
           // A projector sweeps a straight fan; suppress independent per-ray warp.
           if(!fanOverride&&!useRocks&&!eyeAim&&look>=29&&look<=38){[endX,endY,endZ]=projectorPatternTarget(look,x,floor,fanUnit,phase,spread,motion,row);}
-          if(!fanOverride&&look===24)endZ=z+20;
+          if(!fanOverride&&!useRocks&&look===24)endZ=z+20;
           const sway=eyeAim?0:frame.current.scannerSway??0;
           endX+=Math.sin((paired?scannerBeat*Math.PI:phase)*.35)*sway*(paired?side*1.6:4);
           endY+=Math.cos((paired?scannerBeat*Math.PI:phase)*.27)*sway*(paired?.65:1.5);
@@ -653,8 +682,8 @@ export function ArenaLasers({ scanMode="auto", concertRig=false, flash, frame, p
           const viewDistance=observer.distanceTo(transform.position);
           const fov=(_.camera as THREE.PerspectiveCamera).fov??45;
           const pixel=2*viewDistance*Math.tan(fov*Math.PI/360)/Math.max(1,_.size.height);
-          const radius=concertRocks
-            ? 2*16*Math.tan(fov*Math.PI/360)*1.93*width*observerFade/Math.max(1,_.size.height)
+          const radius=concertRig
+            ? 2*16*Math.tan(fov*Math.PI/360)*1.83*width*observerFade/Math.max(1,_.size.height)
             : Math.max(.008,pixel*.96)*width*observerFade;
           transform.scale.set(radius,direction.length(),radius);
         }
@@ -666,7 +695,7 @@ export function ArenaLasers({ scanMode="auto", concertRig=false, flash, frame, p
         // with lower interior cores so the LED artwork remains legible.
         const coreGain=filled?(ray===0||ray===rays-1?.84:fanOverride?.31:.39):1;
         mesh.setColorAt(beamIndex, tint.copy(color).multiplyScalar(level * coreGain * (paired ? 1.94 : eye && drop ? 2.35 : drop ? 1.65 : 1.25)));
-        if(halos.current){const halo=concertRocks?4.5:autoConcert?3.8:5.5;transform.scale.x*=halo;transform.scale.z*=halo;transform.updateMatrix();halos.current.setMatrixAt(beamIndex,transform.matrix);halos.current.setColorAt(beamIndex,tint);}
+        if(halos.current){const halo=concertRig?4.1:5.5;transform.scale.x*=halo;transform.scale.z*=halo;transform.updateMatrix();halos.current.setMatrixAt(beamIndex,transform.matrix);halos.current.setColorAt(beamIndex,tint);}
       }
     });
     fans.flush();

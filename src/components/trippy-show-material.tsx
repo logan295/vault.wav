@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import {trippyAt} from '@/lib/vfx/trippy-show';
 import {advanceKetamind,ketamindAt,ketamindBrandAt,type KetamindHandover,type KetamindIdentity} from '@/lib/vfx/ketamind-show';
 import {MENAGERIE_VERTEX} from '@/lib/vfx/menagerie-shader';
-import {INFINITE_AUTO} from '@/lib/vfx/mirage';
-import {LOGO_AUTO,LOGO_BEATS} from '@/lib/vfx/ketamind-logos';
+import {INFINITE_AUTO,INFINITE_COUNT,infiniteAt} from '@/lib/vfx/mirage';
+import {LOGO_AUTO,LOGO_BEATS,NEON_AUTO,logoPrint} from '@/lib/vfx/ketamind-logos';
 import {logoTransition} from '@/lib/vfx/stage-dynamics';
 import {TRIPPY_FRAGMENT} from '@/lib/vfx/trippy-shader';
 import type {MorphClock} from '@/lib/vfx/adaptive-menagerie';
@@ -14,7 +14,7 @@ export function TrippyShowMaterial({clock,drops,motif=-1,brandEvery=1,speed=1,pl
  const identity=useMemo(()=>({songKey,songTitle,songArtist,duration,beatOffset,program}),[songKey,songTitle,songArtist,duration,beatOffset,program]);
  const logo=useLoader(THREE.TextureLoader,process.env.NEXT_PUBLIC_KETAMIND_LOGO || '/vfx/adaptive-menagerie/logo-sdf.png');
  const field=useLoader(THREE.TextureLoader,"/vfx/ketamind-field.png");
- const uniforms=useMemo(()=>({uLogoReveal:{value:1},uLogoMusic:{value:new THREE.Vector4()},uKeta:{value:field},uRise:{value:0},uVenue:{value:new THREE.Vector4(-1,0,0,0)},uTints:{value:new THREE.Vector3()},uRig:{value:new THREE.Vector4(0,0,1,0)},uLogo:{value:logo},uWindow:{value:new THREE.Vector4(0,0,1,1)},uFrom:{value:0},uTo:{value:1},uMix:{value:0},uPhase:{value:0},uHue:{value:0},uWarp:{value:.1},uPulse:{value:0},uLogoMix:{value:0},uLogoProgress:{value:0},uPower:{value:0},uAspect:{value:16/9},uFill:{value:1},uMirror:{value:0},uDiamond:{value:0},uSaturation:{value:1},uDrop:{value:0},uVariant:{value:0},uImpact:{value:0},uConnected:{value:1},uFade:{value:1},uHandover:{value:1},uPreviousA:{value:new THREE.Vector4()},uPreviousB:{value:new THREE.Vector4()},uPreviousC:{value:new THREE.Vector4()}}),[logo,field]);
+ const uniforms=useMemo(()=>({uLogoPrevious:{value:0},uLogoReveal:{value:1},uLogoMusic:{value:new THREE.Vector4()},uKeta:{value:field},uRise:{value:0},uVenue:{value:new THREE.Vector4(-1,0,0,0)},uTints:{value:new THREE.Vector3()},uRig:{value:new THREE.Vector4(0,0,1,0)},uLogo:{value:logo},uWindow:{value:new THREE.Vector4(0,0,1,1)},uFrom:{value:0},uTo:{value:1},uMix:{value:0},uPhase:{value:0},uHue:{value:0},uWarp:{value:.1},uPulse:{value:0},uLogoMix:{value:0},uLogoProgress:{value:0},uPower:{value:0},uAspect:{value:16/9},uFill:{value:1},uMirror:{value:0},uDiamond:{value:0},uSaturation:{value:1},uDrop:{value:0},uVariant:{value:0},uImpact:{value:0},uConnected:{value:1},uFade:{value:1},uHandover:{value:1},uPreviousA:{value:new THREE.Vector4()},uPreviousB:{value:new THREE.Vector4()},uPreviousC:{value:new THREE.Vector4()}}),[logo,field]);
  const warmed=useRef<THREE.Material|null>(null);
  useFrame(({gl,camera,scene},delta)=>{
   const u=material.current?.uniforms;if(!u)return;
@@ -60,10 +60,16 @@ export function TrippyShowMaterial({clock,drops,motif=-1,brandEvery=1,speed=1,pl
   if(!frozen && motif>=LOGO_AUTO){
    // Automatic chapters use the deck grid even if the preceding song used a different speed.
    const beat=Math.max(0,sample.beat??sample.time*sample.bpm/60);
-   const automatic=motif===LOGO_AUTO||motif===INFINITE_AUTO;
+   const automatic=motif===LOGO_AUTO||motif===INFINITE_AUTO||motif===NEON_AUTO;
    u.uPhase.value=(beat*(automatic?1:speed)%LOGO_BEATS)*Math.PI/8;
-   const previousWasLogo=motif!==INFINITE_AUTO||(sample.direction?.reel??0)%3===2;
-   u.uLogoReveal.value=automatic&&previousWasLogo?logoTransition(beat,sample.dropBeat,LOGO_BEATS):1;
+   const reveal=automatic?logoTransition(beat,sample.dropBeat,LOGO_BEATS):1;
+   u.uLogoReveal.value=1;
+   if(reveal<1){
+    const previous=motif===INFINITE_AUTO
+     ?infiniteAt(0,((sample.direction?.reel??0)+INFINITE_COUNT-1)%INFINITE_COUNT).logo
+     :-10-(logoPrint(motif,beat-LOGO_BEATS)??0);
+    if(previous>=0){u.uLogoPrevious.value=previous;u.uLogoReveal.value=reveal;}
+   }
    u.uLogoMusic.value.set(sample.bass??0,sample.build??0,sample.dropBeat??-1,sample.direction?.cue.variant??0);
   }
   u.uConnected.value=Number(connected);u.uPower.value=Math.max(0,power)*(sample.screenGain??1)*u.uFade.value;u.uAspect.value=aspect;u.uFill.value=Number(fit==='fill');u.uMirror.value=Number(mirror);u.uDiamond.value=Number(diamond);u.uSaturation.value=saturation;u.uWindow.value.fromArray(contentWindow??[0,0,1,1]);

@@ -1,11 +1,11 @@
-/** A drop has a reveal, a short cut, call/response, then slower musical phrases. */
+/** A drop has a reveal, a floor handoff, call/response, then slower musical phrases. */
 export function dropLookAt(age: number | null, fallback: number) {
   return age === null ? fallback : age < .5 ? 31 : age < 4 ? 1 : age < 8 ? 28 : age < 16 ? 32 : 30;
 }
 export function dropShutterAt(age: number | null, floor: boolean, pair: number) {
   if(age === null || age < 0)return false;
   if(age < .5)return true;
-  if(age < .625)return false;
+  if(age < .625)return floor;
   if(age < 2)return (Math.floor(age*4)+pair+Number(floor))%2===0;
   if(age < 8)return Math.floor(age*2)%2===Number(floor) || age%1<.12;
   return (Math.floor(age*2)+pair+Number(floor))%3!==0 || age%1<.1;
