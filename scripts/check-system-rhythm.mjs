@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { SystemRhythm } from "../src/lib/live-sync/system-rhythm.ts";
 
+import { StageMatcher, compactBand } from "../src/lib/live-sync/stage-match.ts";
+
 function session() {
   const tracker = new SystemRhythm();
   let tick = 0;
@@ -63,3 +65,63 @@ for (let n = 0; n < 1600; n++) {
 console.log(
   "PASS: live BPM, beat phase, gapless switches, silence, manual override, drops, steady kicks and unmetered audio.",
 );
+
+// Distinct non-periodic envelopes exercise identification independently of
+// estimated tempo. Join two streams mid-song, at different playback levels.
+let seed = 23;
+function reference(bpm, drops) {
+  const band = () =>
+    compactBand(
+      Array.from({ length: 40 * 100 }, () => {
+        seed = (seed * 16807) % 2147483647;
+        return seed / 2147483647;
+      }),
+      40,
+    );
+  return { bpm, anchor: 0.07, drops, low: band(), high: band() };
+}
+const a = reference(128, [3, 16.255, 25.25]);
+const b = reference(174, [5, 10.333]);
+const matcher = new StageMatcher();
+matcher.load([a, b]);
+const live = new SystemRhythm();
+let now = 10000;
+function stream(ref, offset, duration, gain, manual = null) {
+  let frame;
+  for (let i = 0; i < duration * 100; i++) {
+    const index = Math.floor((offset * 100 + i) / 4);
+    const bass = (gain * ref.low[index]) / 255;
+    const high = (gain * ref.high[index]) / 255;
+    const time = ++now / 100;
+    const loc = matcher.push(time, bass, high);
+    frame = live.push(time, (bass + high) / 2, bass, 0, high, manual, loc);
+  }
+  return frame;
+}
+const first = stream(a, 8, 6, 0.22);
+assert(first.matched && first.locked && first.bpm === 128);
+assert.equal(first.cueOrdinal, 1);
+assert.equal(first.impacts, 0, "no catch-up flash for a cue passed before lock");
+assert(Math.abs(first.trackTime - 14) < 0.01);
+assert(Math.abs(first.nextDropAt - 108.255) < 0.01);
+assert(Math.abs(first.build - (1 - (2.255 * 128) / 1920)) < 0.002);
+const passed = stream(a, 14, 3, 0.22);
+assert.equal(passed.impacts, 1);
+assert.equal(passed.cueOrdinal, 2);
+assert.equal(passed.impactAt, first.nextDropAt);
+assert.equal(stream(a, 17, 1, 0.22, 111).bpm, 111);
+const switching = stream(b, 4, 2, 0.8);
+assert.equal(switching.nextDropAt, null, "release previous track's pending cue");
+assert.equal(switching.impactAt, null);
+const second = stream(b, 6, 5, 0.8);
+assert(second.matched && second.bpm === 174);
+assert.equal(second.impacts, 2);
+assert(Math.abs(second.impactAt - 116.333) < 0.01);
+assert.equal(second.nextDropAt, null);
+const paused = stream(b, 11, 1.2, 0);
+assert(!paused.playing && !paused.matched && !paused.locked);
+assert.equal(paused.impactAt, null);
+assert.equal(matcher.push(0.01, 0.1, 0.1), null, "capture clock restarted");
+matcher.load([a, { ...a }]);
+assert(!stream(a, 0, 9, 0.5).matched, "ambiguous recordings must use live analysis");
+console.log("PASS: prepared cues, eight-bar ramp, mid-track start, gapless handoff and ambiguous matches.");
