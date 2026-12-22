@@ -1,3 +1,4 @@
+import type { StageLocation } from "./stage-match";
 // Times are seconds on the Core Audio sample clock, independent of IPC batching.
 type Onset = { time: number; weight: number };
 type Grid = { bpm: number; at: number; strength: number };
@@ -98,6 +99,9 @@ export class SystemRhythm {
   private energyPeak = 0;
   private history: { time: number; bass: number; energy: number }[] = [];
   private candidateDrop: number | null = null;
+  private lastMatch: StageLocation | null = null;
+  private lastCue = 0;
+  private build = 0;
   private start = 0;
   private hit = 0;
   private impactAt: number | null = null;
@@ -163,9 +167,21 @@ export class SystemRhythm {
     }
   }
 
-  push(time: number, energy: number, bass: number, mid: number, high: number, manual: number | null = null) {
+  push(
+    time: number,
+    energy: number,
+    bass: number,
+    mid: number,
+    high: number,
+    manual: number | null = null,
+    match: StageLocation | null = null,
+  ) {
     const dt = time - this.last > 0.5 ? 0 : Math.max(0, time - this.last);
-    if (time - this.last > 0.5 || (time - this.audibleAt > 0.95 && this.audibleAt !== -Infinity)) {
+    if (
+      time <= this.last ||
+      time - this.last > 0.5 ||
+      (time - this.audibleAt > 0.95 && this.audibleAt !== -Infinity)
+    ) {
       this.grid = this.candidate = null;
       this.surge =
         this.pending =
@@ -178,6 +194,9 @@ export class SystemRhythm {
           0;
       this.audibleAt = -Infinity;
       this.coast = 140;
+      this.lastEstimate = this.confirmed = -Infinity;
+      this.lastMatch = null;
+      this.build = this.lastCue = 0;
       this.history = [];
       this.candidateDrop = null;
       this.impactAt = null;
@@ -213,7 +232,30 @@ export class SystemRhythm {
     }
     this.flux += (attack - this.flux) * (1 - Math.exp(-dt * 5));
     if (playing) this.follow(time);
-    const bpm = manual ?? this.coast;
+    const bpm = manual ?? match?.ref.bpm ?? this.coast;
+    const trackTime = match ? time - match.start : null;
+    const changed =
+      match && (this.lastMatch?.ref !== match.ref || Math.abs(this.lastMatch.start - match.start) > 0.15);
+    if (changed || (this.lastMatch && !match)) {
+      this.finishSurge();
+      this.impactAt = null;
+      this.candidateDrop = null;
+      this.lastCue = this.build = 0;
+    }
+    this.lastMatch = match;
+    let nextDropAt: number | null = null;
+    let cueOrdinal = 0;
+    if (match && trackTime !== null) {
+      for (const at of match.ref.drops) {
+        if (at > trackTime) {
+          nextDropAt = at + match.start;
+          break;
+        }
+        cueOrdinal++;
+      }
+      if (manual === null)
+        this.correction = wrap(((trackTime - match.ref.anchor) * bpm) / 60 - this.beat - (dt * bpm) / 60);
+    }
     const automatic = manual === null;
     if (automatic !== this.automatic) {
       this.automatic = automatic;
@@ -222,63 +264,114 @@ export class SystemRhythm {
     const shift = automatic ? this.correction * (1 - Math.exp(-dt * 9)) : 0;
     if (playing) this.beat += Math.max((dt * bpm) / 120, (dt * bpm) / 60 + shift);
     this.correction -= Math.max((-dt * bpm) / 120, shift);
-    // A drop needs a sustained bass break, then a strong return. Do not
-    // re-trigger between ordinary kicks or on the first sound after silence.
-    this.history.push({ time, bass, energy });
-    while (this.history.length && time - this.history[0].time > Math.max(1.8, 240 / bpm))
-      this.history.shift();
-    if (
-      playing &&
-      time - this.start > 1.6 &&
-      bass > 0.018 &&
-      bass > energy * 0.55 &&
-      (this.impactAt === null || time - this.impactAt > Math.max(6, 960 / bpm))
-    ) {
-      let peak = 0,
-        sumBass = 0,
-        sumEnergy = 0,
-        loud = 0,
-        count = 0;
-      for (const h of this.history) {
-        if (time - h.time < 0.13) break;
-        peak = Math.max(peak, h.bass);
-        sumBass += h.bass;
-        sumEnergy += h.energy;
-        loud = Math.max(loud, h.energy);
-        count++;
+    let release: number | null = null;
+    if (match && trackTime !== null) {
+      if (cueOrdinal > this.lastCue) {
+        const at = match.start + match.ref.drops[cueOrdinal - 1];
+        if (time - at < 0.08) release = at;
       }
-      // Verify the bass persists across windows, allowing a short kick to
-      // decay after the initial edge even if the preceding build was loud.
-      const confirming = this.candidateDrop !== null && time - this.candidateDrop < 0.06;
-      const threshold = Math.max((sumBass / count) * 2.55, peak * 1.35, loud * 0.63, this.bassPeak * 0.56);
-      const release =
-        count > 70 &&
-        sumBass < sumEnergy * 0.46 &&
-        bass > threshold * (confirming ? 0.78 : 1) &&
-        energy > this.energyPeak * (confirming ? 0.55 : 0.73);
-      if (release) {
-        if (confirming && this.candidateDrop !== null) {
-          this.finishSurge();
-          this.impactAt = this.candidateDrop;
-          this.impactBeat = this.beat - ((time - this.impactAt) * bpm) / 60;
-          this.impacts++;
-          this.hit = 1;
-          this.candidateDrop = null;
-        } else this.candidateDrop = time;
-      }
+      this.lastCue = cueOrdinal;
+      this.build = nextDropAt === null ? 0 : unit(1 - ((nextDropAt - time) * bpm) / 1920);
+    } else if (playing) {
+      release = this.detectDrop(time, bass, energy, bpm, dt);
     }
+    if (release !== null && (this.impactAt === null || release - this.impactAt > 0.25)) {
+      this.finishSurge();
+      this.impactAt = release;
+      this.impactBeat = this.beat - ((time - release) * bpm) / 60;
+      this.impacts++;
+      this.hit = 1;
+      this.build = 0;
+    }
+    this.history.push({ time, bass, energy });
+    while (this.history.length && time - this.history[0].time > 4.5) this.history.shift();
     this.energyPeak = Math.max(energy, this.energyPeak * Math.exp(-dt / 5));
     this.bassPeak = Math.max(bass, this.bassPeak * Math.exp(-dt / 5));
     return {
       playing,
       bpm,
       surge: this.surge,
-      locked: !!this.grid,
+      locked: !!match || !!this.grid,
+      matched: !!match,
+      trackTime,
+      cueOrdinal,
+      nextDropAt,
+      build: this.build,
       beat: this.beat,
       hit: this.hit,
       impactBeat: this.impactBeat,
       impactAt: this.impactAt,
       impacts: this.impacts,
     };
+  }
+
+  // A roll can be louder than the release. Compare sustained low-end
+  // energy across several beats and a short cut, not the maximum kick.
+  private detectDrop(time: number, bass: number, energy: number, bpm: number, dt: number) {
+    if (time - this.start < 2 || !this.history.length) return null;
+    const interval = 60 / bpm;
+    let sum = 0,
+      level = 0,
+      n = 0,
+      recent = 0,
+      edge = 0,
+      short = 0,
+      previous = 0,
+      older = 0,
+      peak = 0;
+    for (let i = this.history.length - 1; i >= 0; i--) {
+      const h = this.history[i],
+        age = time - h.time;
+      if (age > Math.max(1.25, 3 * interval)) {
+        previous += h.bass;
+        older++;
+        continue;
+      }
+      if (age < 0.07) continue;
+      peak = Math.max(peak, h.bass);
+      sum += h.bass;
+      level += h.energy;
+      n++;
+      if (age < 0.36) {
+        recent += h.bass;
+        edge += h.energy;
+        short++;
+      }
+    }
+    if (n < 80 || !short || !level) return null;
+    const prior = sum / n,
+      cut = recent / short,
+      mean = level / n;
+    const quiet = unit(1.25 - (prior / Math.max(0.01, this.bassPeak)) * 2);
+    this.build += (quiet * unit(energy / mean - 0.4) - this.build) * (1 - Math.exp(-dt * 2));
+    if (this.impactAt !== null && time - this.impactAt < Math.max(5.5, interval * 15.6)) return null;
+    // A sparse but repeating kick pattern has low average bass too.
+    // Require a real reduction over the previous phrase, or a sustained
+    // breakdown with no comparable kick.
+    const breakdown = peak < this.bassPeak * 0.45 && prior < mean * 0.24;
+    const dip =
+      older > 150 &&
+      prior < (previous / older) * 0.66 &&
+      cut < prior * 0.78 &&
+      prior < mean * 0.55 &&
+      edge / short > mean * 0.74;
+    if (!breakdown && !dip) return null;
+    const confirming = this.candidateDrop !== null && time - this.candidateDrop < 0.065;
+    const lift =
+      bass >
+      Math.max(0.016, prior * 1.85, cut * 2.7, this.bassPeak * 0.62, mean * 0.94) * (confirming ? 0.81 : 1);
+    const breath = cut < Math.max(0.01, this.bassPeak * 0.27) && (cut < prior * 0.76 || prior < mean * 0.37);
+    const strong =
+      energy > Math.max((edge / short) * 1.18, this.energyPeak * 0.7) * (confirming ? 0.8 : 1) &&
+      bass > energy * 0.67;
+    if (breath && lift && strong) {
+      if (confirming && this.candidateDrop !== null) {
+        const at = this.candidateDrop;
+        this.candidateDrop = null;
+        return at;
+      }
+      this.candidateDrop = time;
+    }
+    return null;
   }
 }

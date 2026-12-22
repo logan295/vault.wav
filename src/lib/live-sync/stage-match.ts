@@ -1,0 +1,166 @@
+// 25 Hz amplitude envelopes, never audio samples. A prepared show is only
+// eligible while successive windows agree on both recording and position.
+export type ShowReference = {
+  bpm: number;
+  anchor: number;
+  drops: number[];
+  low: number[];
+  high: number[];
+};
+export function compactBand(peaks: number[], duration: number) {
+  const result: number[] = [];
+  const bins = peaks.length / duration / 25;
+  for (let j = 0; j < Math.floor(duration * 25); j++) {
+    let sum = 0;
+    const from = Math.round(j * bins),
+      to = Math.round((j + 1) * bins);
+    for (let i = from; i < to; i++) sum += peaks[i];
+    result.push(Math.round((255 * sum) / (to - from)));
+  }
+  return result;
+}
+const span = 96;
+function correlation(a: ArrayLike<number>, b: ArrayLike<number>, end: number, count: number) {
+  let x = 0,
+    y = 0,
+    xx = 0,
+    yy = 0,
+    xy = 0;
+  for (let i = 0; i < count; i++) {
+    const u = a[a.length - i - 1],
+      v = b[end - i - 1];
+    x += u;
+    y += v;
+    xx += u * u;
+    yy += v * v;
+    xy += u * v;
+  }
+  const variance = (count * xx - x * x) * (count * yy - y * y);
+  return variance > 1e-6 ? (count * xy - x * y) / Math.sqrt(variance) : 0;
+}
+function signature(a: ArrayLike<number>, end: number) {
+  let bits = 0;
+  for (let i = end - 32; i < end; i++) bits = (bits << 1) | Number(a[i] > a[i - 3]);
+  return bits;
+}
+function distance(a: number, b: number) {
+  let x = a ^ b;
+  x -= (x >>> 1) & 0x55555555;
+  x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+  return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+}
+export type StageLocation = { ref: ShowReference; start: number };
+export class StageMatcher {
+  private index: { ref: ShowReference; low: Int32Array; high: Int32Array }[] = [];
+  private low: number[] = [];
+  private high: number[] = [];
+  private last = -Infinity;
+  private sumLow = 0;
+  private sumHigh = 0;
+  private count = 0;
+  private candidate: StageLocation | null = null;
+  private match: StageLocation | null = null;
+  private nextScan = 0;
+  private misses = 0;
+  private silent = 0;
+  load(refs: ShowReference[]) {
+    this.candidate = this.match = null;
+    this.index = refs.map((ref) => {
+      const low = new Int32Array(ref.low.length),
+        high = new Int32Array(ref.high.length);
+      for (let i = span; i < low.length; i++) {
+        low[i] = signature(ref.low, i);
+        high[i] = signature(ref.high, i);
+      }
+      return { ref, low, high };
+    });
+  }
+  private score(ref: ShowReference, end: number, count = span) {
+    return (
+      0.6 * correlation(this.low, ref.low, end, count) + 0.4 * correlation(this.high, ref.high, end, count)
+    );
+  }
+  private search(time: number) {
+    const l = signature(this.low, span),
+      h = signature(this.high, span);
+    let best = 0,
+      runner = 0,
+      found: StageLocation | null = null;
+    for (const { ref, low, high } of this.index) {
+      for (let i = span; i < low.length; i++) {
+        if (distance(l, low[i]) + distance(h, high[i]) > 21) continue;
+        const score = this.score(ref, i);
+        if (score > best) {
+          if (found && (ref !== found.ref || Math.abs(time - i / 25 - found.start) > 0.12)) runner = best;
+          found = { ref, start: time - i / 25 };
+          best = score;
+        } else if (
+          score > runner &&
+          found &&
+          (ref !== found.ref || Math.abs(time - i / 25 - found.start) > 0.12)
+        )
+          runner = score;
+      }
+    }
+    if (!found || best < 0.69 || best - runner < 0.045) return null;
+    const i = Math.round((time - found.start) * 25);
+    if (i > span) {
+      const left = this.score(found.ref, i - 1),
+        right = this.score(found.ref, i + 1);
+      const d = 2 * best - left - right;
+      if (d > 0.01) found.start -= Math.min(0.5, Math.max(-0.5, (right - left) / (2 * d))) / 25;
+    }
+    return found;
+  }
+  push(time: number, bass: number, high: number) {
+    if (time - this.last > 0.15 || time <= this.last) {
+      this.match = this.candidate = null;
+      this.low = [];
+      this.high = [];
+      this.sumLow = this.sumHigh = this.count = this.misses = this.silent = 0;
+      this.nextScan = time;
+    }
+    this.last = time;
+    this.silent = bass < 0.0001 && high < 0.0001 ? this.silent + 1 : 0;
+    this.sumLow += bass;
+    this.sumHigh += high;
+    if (++this.count < 4) return this.match;
+    this.low.push(this.sumLow / 4);
+    this.high.push(this.sumHigh / 4);
+    this.sumLow = this.sumHigh = this.count = 0;
+    if (this.low.length > span) {
+      this.low.shift();
+      this.high.shift();
+    }
+    if (this.low.length < span) return null;
+    if (this.match) {
+      const { ref, start } = this.match;
+      const end = Math.round((time - start) * 25);
+      // Quantizing to a 40 ms bin can land either side of a transient.
+      // Check the adjacent bin for the known sub-bin offset as well.
+      const adjacent = end + Math.sign((time - start) * 25 - end);
+      const short = this.score(ref, end, 16);
+      const agrees =
+        short >= 0.28 ||
+        this.score(ref, end, 32) >= 0.24 ||
+        (adjacent !== end && this.score(ref, adjacent, 32) > 0.47);
+      if (end > ref.low.length || !agrees) this.misses++;
+      else this.misses = 0;
+      if (this.misses >= 8 || end > ref.low.length || this.silent >= 24) {
+        this.match = this.candidate = null;
+        this.misses = 0;
+        this.nextScan = time + 2;
+      }
+    }
+    if (!this.match && time >= this.nextScan) {
+      this.nextScan = time + 0.48;
+      const found = this.search(time);
+      if (found && this.candidate?.ref === found.ref && Math.abs(this.candidate.start - found.start) < 0.06) {
+        found.start = (found.start + this.candidate.start) / 2;
+        this.match = found;
+      }
+      this.candidate = found;
+    }
+    return this.match;
+  }
+}
