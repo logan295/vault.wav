@@ -14,7 +14,7 @@ export function concertCamera(view:CameraPreset,aspect:number){
  // Move back instead of using a fisheye projection on narrow canvases.
  const fov=view==='floor'?47:view==='overhead'?54:45;
  const tangent=Math.tan(fov*Math.PI/360);
- const dz=Math.max(z,Math.max(7.96,(x?21:18.2)/a)/tangent-4.4);
+ const dz=Math.max(z,Math.max(8.85,(x?21:18.2)/a)/tangent-4.4);
  const position:Point=[x,y,dz];
  return {position,target,fov};
 }

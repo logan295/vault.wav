@@ -1,3 +1,4 @@
+import {ConcertHouse} from "./concert-house";
 import {useLayoutEffect,useMemo,useRef} from 'react';
 import {useFrame,useThree} from '@react-three/fiber';
 import {PerspectiveCamera} from '@react-three/drei';
@@ -112,6 +113,7 @@ export function ConcertSet({venue,floorPower,kinetic,...bus}:{kinetic?:boolean;v
   uniforms.power.value=floorPower*(.7*(f.lightGain??1)+.3*(f.screenGain??1));
  });
  return <group>
+  <ConcertHouse venue={venue} {...bus}/>
   <Rails key={venue} parts={parts} {...bus}/>
   {kinetic && <PanoramaWings {...bus}/>}
   {[0,5,7,12].includes(venue)&&rig.rings.map((_,j)=><Crown key={j} venue={venue} bus={bus} j={j}/>)}
@@ -139,11 +141,11 @@ function PanoramaWings({frame,power,colors}:StageBus){
    const phi=f.beat*Math.PI/8+i*.74;
    const wave=.5+.5*Math.sin(phi);
    const lift=.5+.5*Math.cos(phi*2+half*.48);
-   const h=2.35+wave*1.85+.6*(f.build??0);
-   body.position.set(side*(6.25+1.74*i+.55*open),6.2+half*(1.2+h*.46+lift*.65),-3.66+lift*.92);
+   const h=2.07+wave*1.74+.6*(f.build??0);
+   body.position.set(side*(7.05+1.52*i+.55*open),6.2+half*(1.2+h*.46+lift*.65),-3.66+lift*.92);
    body.rotation.set(half*(.24+.35*wave),-side*(.32+.3*lift),side*half*(.36+.24*sweep+.18*open),"ZXY");
    body.updateMatrix();
-   ink.set(c[i%3]??c[0]).multiplyScalar(level*(.09+.43*wave+.46*open));
+   ink.set(c[i%3]??c[0]).multiplyScalar(level*(.07+.32*wave+.38*open));
    trim.set(c[(i+1)%3]??c[0]).multiplyScalar(level*(.1+lift*.9));
    part(0,0,0,1.24,h,.63,steel);
    part(0,0,.33,.91,h-.28,.07,ink);

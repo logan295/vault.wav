@@ -16,7 +16,8 @@ void main(){
 }`;
 const fragment = `
 uniform vec3 key,fill;
-uniform float clock;
+uniform float clock,wonk;
+uniform vec3 accent;
 varying vec3 n,p,finish;
 void main(){
   vec3 N=normalize(n),V=normalize(-p),R=reflect(-V,N);
@@ -29,6 +30,8 @@ void main(){
   float glint=pow(max(0.,dot(R,normalize(vec3(.45,.76,.53)))),36.);
   vec3 spec=vec3(.87,.95,1.)*(.82*exp(-strip*42.)+1.6*glint)
            +fill*exp(-rim*32.)+key*.53*exp(-abs(R.y+.68)*19.);
+  float film=.5+.5*cos(8.*R.z+R.x*4.+p.y*.67+clock*.88);
+  spec+=wonk*(.72*accent*pow(film,3.)*(.12+.88*edge)+.41*ink*exp(-abs(R.z-.4)*16.));
   vec3 steel=ink*(.026+.11*wrap*wrap+.39*edge)+spec*(.14+finish.z*.86)+edge*.055;
   vec3 color=steel*(.19+.81*finish.z)+finish.y*(ink*(.66+.34*wrap)+.22*edge);
   float depth=max(0.,-p.z-10.);
@@ -43,7 +46,7 @@ const paints=[
 
 export function createSculpture(){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(44,34/12.88,.1,80);
- const uniforms={key:{value:new T.Color()},fill:{value:new T.Color()},clock:{value:0}};
+ const uniforms={key:{value:new T.Color()},fill:{value:new T.Color()},clock:{value:0},wonk:{value:0},accent:{value:new T.Color()}};
  const material=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,uniforms});
  const pose=new T.Object3D(),pigment=new T.Color(),root=new T.Object3D(),matrix=new T.Matrix4();
  const batches:T.InstancedMesh[]=[];
@@ -85,14 +88,18 @@ export function createSculpture(){
    place(bar,r*Math.cos(a),r*Math.sin(a),z,j%4===0?len:len*.42,.039,.06,0,0,a,tint,j%4===0?2:.34);
   }
  }
- function update(id:number,time:number,bass:number,pulse:number,build:number,opening:number){
+ function update(id:number,time:number,bass:number,pulse:number,build:number,opening:number,wonk=0,beat=time,high=0){
   for(const mesh of batches)mesh.count=0;
   const t=time,drive=.6*bass+.4*pulse;
+  const w=wonk,step=beat*Math.PI/4,roll=Math.sin(step*.5),snap=Math.tanh(2.4*Math.sin(step));
+  const shake=w*(.04+.18*drive+.26*opening);
+  uniforms.wonk.value=w;
+  uniforms.accent.value.set(["#ff148d","#ffe72f","#ff32ae","#bf00ff","#2afaff","#ec3eff"][id]);
   uniforms.key.value.set(paints[id][0]);uniforms.fill.value.set(paints[id][1]);uniforms.clock.value=t;
-  const yaw=.24*Math.sin(t*.23),pitch=.14*Math.sin(t*.36);
-  camera.position.set(1.18*Math.sin(t*.19),.65*Math.sin(t*.32),11.9+build*2.9-.63*opening+.56*Math.cos(t*.37));
+  const yaw=.24*Math.sin(t*.23)+shake*roll,pitch=.14*Math.sin(t*.36)+shake*.44*snap;
+  camera.position.set(1.18*Math.sin(t*.19)+w*1.07*roll,.65*Math.sin(t*.32)+w*.44*Math.sin(step*.64),11.9+build*2.9-.63*opening+.56*Math.cos(t*.37)+w*(.85-.52*snap-.52*drive));
   camera.lookAt(0,0,0);
-  camera.rotateZ(.05*Math.sin(t*.27));
+  camera.rotateZ(.05*Math.sin(t*.27)+w*(.095*snap+.063*roll));
   // Receding banks of armoured ribs with recessed luminous inserts.
   group(0,0,0,0,0,0);
   for(let j=0;j<15;j++){
@@ -100,9 +107,9 @@ export function createSculpture(){
    const z=3.8-q*2.34,fade=Math.min(1,q,15-q);
    const a=q*.38+t*.38;
    for(const sign of [-1,1]){
-    const x=sign*(6.2+.83*Math.cos(a)),ry=-sign*.6;
+    const x=sign*(6.2+.83*Math.cos(a)+w*(2.36+1.2*Math.sin(a+step*.24))),ry=-sign*.6;
     const tint=id===1?Number(sign>0):.48+.46*Math.sin(a);
-    place(panel,x,0,z,1.72,10,1.27,.15*Math.sin(a),ry,sign*.18*Math.cos(a),tint,.008,.06);
+    place(panel,x,0,z,1.72-w*.7,10-w*4.,1.27,.15*Math.sin(a)+w*.52*roll,ry,sign*.18*Math.cos(a),tint,.008,.06);
     for(let k=-1;k<=1;k++){
      const y=k*2.96;
      place(bar,x-sign*.98,y,z+.46,.14,2.65,.17,0,ry,sign*.15,tint,fade*(.17+.73*drive+.63*Math.pow(.5+.5*Math.sin(a-y),5)));
@@ -112,7 +119,7 @@ export function createSculpture(){
    ring(hoop,r,z-6.5,0.5,.38*fade,.16*Math.sin(a),.34*Math.cos(a));
   }
   for(let side=-1;side<=1;side+=2){
-   group(side*5.47,0,-1.55,pitch,-side*.86,side*t*.18,1.06);
+   group(side*(5.47+w*1.6),w*1.7*Math.sin(step*.4+side),-1.55-w*1.5,pitch,-side*.86,side*t*.18,1.06-w*.29);
    ring(rim,2.86,0,Number(side>0),.09);
    ring(hoop,2.57,.17,Number(side>0),1.45);
    tickRing(52,2.34,.18,side*t*.2,.45,Number(side>0));
@@ -122,10 +129,21 @@ export function createSculpture(){
    }
   }
   group(0,0,0,pitch,yaw,0,1+.12*opening+.028*drive);
+  if(w>.01){
+   // Small glints on independent corkscrew paths through the chambers.
+   for(let i=0;i<64;i++){
+    const q=(i*.618034+t*.095)%1;
+    const a=i*2.4+q*2.3+t*.23;
+    const r=3.5+2.4*Math.sin(a*3.4+i)*.5+1.2*q;
+    const size=w*(.018+.066*high+.032*drive)*Math.sin(q*Math.PI);
+    const k=Math.max(.0001,size);
+    place(crystal,r*1.68*Math.cos(a),r*Math.sin(a),q*15-11,k,k*(1+opening*6),k,a,t,a,i%2,1.73);
+   }
+  }
   if(id===0){
    // Four independent lathed drivers, floating dust caps and moving surrounds.
    for(const side of [-1,1]) for(const row of [-1,1]){
-    const pump=drive*(row>0?.25:.48);
+    const pump=drive*(row>0?.25:.48)+w*drive*.25;
     group(side*(1.88+.44*build),row*(1.76+.4*build),.41*Math.sin(t*1.9+row+side),pitch-row*.13,yaw-side*(.22+.37*build),.07*Math.sin(t),1+.065*opening);
     place(panel,0,0,-.81,3.59,3.46,1.36,0,0,0,0,.05);
     place(speaker,0,0,.18+pump,1.52,1.52,1.48,0,0,0,0,.13);
@@ -133,16 +151,29 @@ export function createSculpture(){
     for(let k=0;k<4;k++)ring(k===0?rim:hoop,[1.57,1.32,.72,.93][k],.42+pump-k*.08,k%2,.46+.86*drive);
     tickRing(44,1.62,.39+pump,t*.12*row,.14,1);
    }
+   // A sprung smile. The lower jaw opens independently of the drivers.
+   if(w>.01){
+    group(0,-.33,1.53,.07,yaw*.38,.06*roll,Math.min(1,w*1.35));
+    const gap=.42+drive*.73+.18*snap;
+    place(core,0,-.5*gap,0,2.13,.27+gap,.46,0,0,0,0,0,.12);
+    for(let j=-6;j<=6;j++){
+     const x=j*.29,y=.64*x*x*.32;
+     for(const jaw of [-1,1]){
+      const h=.39+.19*Math.cos(j)+.14*Number(j%3===0);
+      place(panel,x,y+(jaw>0?.13:-gap),.56-.073*x*x,.257,h,.24,.1*jaw,.13*x,.35*x,1,1.33);
+     }
+    }
+   }
   }else if(id===1){
    // Interlocking two-colour iris. Alternate vanes tilt around their long axis.
-   group(0,0,0,pitch*2,yaw*2,t*.24);
+   group(0,0,0,pitch*2,yaw*2,t*.24+w*.22*snap);
    for(let tier=0;tier<2;tier++){
-    const r=2.03+tier*1.33+.24*drive;
+    const r=2.03+tier*1.33+.24*drive+.36*w;
     for(let j=0;j<24;j++){
      const a=j*tau/24+(tier?-t*.62:0),tint=Number(Math.cos(a+t*.24)>0);
-     const x=r*Math.cos(a),y=r*Math.sin(a),z=.36*Math.sin(a*4+t)-tier*1.72;
+     const x=r*Math.cos(a),y=r*Math.sin(a),z=(.36+w*.77)*Math.sin(a*4+t)-tier*1.72;
      const tilt=.57+.42*Math.sin(a*3+t*.7)+.3*build;
-     place(panel,x,y,z,2.47,.68,.52,tilt,.23,a+.46,tint,.22);
+     place(panel,x,y,z,2.47,.68,.52,tilt+w*.52*snap,.23,a+.46,tint,.22);
      place(bar,x,y,z+.41,2.26,.09,.09,tilt,.23,a+.46,tint,1.24+drive);
     }
    }
@@ -150,9 +181,14 @@ export function createSculpture(){
    ring(hoop,1.35,.65,1,1.6,.43,t*.72);
   }else if(id===2){
    // Braided molten cables, carried through a sequence of gimbal bearings.
-   group(0,0,0,.57*Math.sin(t*.29),t*.32,t*.18,1+.09*opening);
+   group(0,0,0,.57*Math.sin(t*.29)+w*.36*snap,t*.32+w*roll,t*.18,1+.09*opening);
+   if(w>.01)for(let j=0;j<24;j++){
+    const a=tau*j/24,r=2.6+.41*Math.sin(4*a+step);
+    const k=w*(.16+.14*Math.sin(3*a+t));
+    place(core,r*Math.cos(a),r*Math.sin(a),1.3*Math.sin(3*a+t),k,k,k,0,t,a,1,.9+drive);
+   }
    place(helix,0,0,0,2.12,2.12,2.12,0,0,0,0,.52+drive*.36);
-   place(braid,0,0,0,1.52,1.52,1.52,0,t*.35,0,1,.96+drive);
+   place(braid,0,0,0,1.52+shake,1.52-shake,1.52,0,t*.35,0,1,.96+drive);
    for(let k=0;k<6;k++)ring(k%2?hoop:rim,3.04+k*.14,0,k%2,k%2?1.12:.095,k*.5,t*.26+k*.8);
    place(core,0,0,0,.87,.87,.87,t,0,0,1,2);
   }else if(id===3){
@@ -162,13 +198,18 @@ export function createSculpture(){
     if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))!==3)continue;
     const wave=Math.pow(.5+.5*Math.cos(t*2.1+(x+y+z)*.86),4);
     const q=.73+wave*.13+.15*drive+.15*opening;
-    place(panel,x*q,y*q,z*q,.66,.66,.66,0,0,0,wave,.014+.22*wave);
-    place(bar,x*q,y*q,z*q,.48,.48,.71,0,0,0,1,.025+1.24*wave);
+    const bend=w*(.35*y*(roll+.32*drive)+.62*wave*snap);
+    const k=q+w*(.26*wave+.28*opening);
+    const u=k*(x*Math.cos(bend)-z*Math.sin(bend)),v=k*(z*Math.cos(bend)+x*Math.sin(bend));
+    const h=y*q+w*.41*Math.sin(step+x*.8+z*.45);
+    const side=.66-w*.19*wave;
+    place(panel,u,h,v,side,side,side,.41*w*wave,-bend,.22*w*snap,wave,.014+.22*wave);
+    place(bar,u,h,v,side*.72,side*.72,side+.05,.41*w*wave,-bend,.22*w*snap,1,.025+1.24*wave);
    }
    place(crystal,0,0,0,2.35,2.35,2.35,t,0,t,1,1.4);
   }else if(id===4){
    for(let j=0;j<3;j++){
-    group((j-1)*3.27,.51*Math.sin(j+t*.46),-Math.abs(j-1)*1.38,t*.16+j,yaw*2+j,t*.21,j===1?1:.69);
+    group((j-1)*(3.27+w*1.11),.51*(1-w)*Math.sin(j+t*.46)+w*(.85+.6*Math.cos(j-1+t)),-Math.abs(j-1)*1.38,t*.16+j,yaw*2+j,t*.21,j===1?1-w*.08:.69);
     place(braid,0,0,0,2.36,2.36,2.36,0,0,0,j%2,.46+drive*.5);
     ring(rim,2.83,0,1,.12);
     tickRing(48,2.59,.12,t*.6,.35,0);
@@ -180,7 +221,7 @@ export function createSculpture(){
    for(let j=0;j<32;j++){
     const a=tau*j*.618034,b=Math.acos(1-2*(j+.5)/32);
     const r=2.16+.51*build+.56*Math.sin(t*.82+j*4.2)+drive*.28;
-    place(crystal,r*Math.sin(b)*Math.cos(a),r*Math.sin(b)*Math.sin(a),r*Math.cos(b),.64,.62,1.19+.39*drive+.86*build,b,0,a+Math.PI/2,j%2,.086);
+    place(crystal,r*Math.sin(b)*Math.cos(a),r*Math.sin(b)*Math.sin(a),r*Math.cos(b),.64,.62,1.19+.39*drive+.86*build+w*(.49+.44*Math.sin(a*4+step)),b,0,a+Math.PI/2,j%2,.086);
    }
    for(let j=0;j<3;j++){
     ring(rim,3.14+j*.32,0,0,.14,t*.26+j,2*j);
@@ -197,5 +238,5 @@ export function createSculpture(){
   for(const mesh of batches){mesh.geometry.dispose();mesh.dispose();}
   material.dispose();
  }
- return {scene,camera,update,dispose};
+ return {scene,camera,update,dispose,uniforms};
 }

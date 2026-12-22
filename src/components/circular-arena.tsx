@@ -1,5 +1,5 @@
 import {lightOpticAt,type LightOptic} from "@/lib/local-audio/lighting-optics";
-import {lightBeamGeometry,OPTICAL_VERTEX as WASH_VERTEX,OPTICAL_FRAGMENT as WASH_FRAGMENT,LASER_VERTEX,LASER_FRAGMENT} from "./lighting-optical-beam";
+import {APERTURE_VERTEX,APERTURE_FRAGMENT,POOL_VERTEX,POOL_FRAGMENT,fanSurfaces,FAN_VERTEX,FAN_FRAGMENT,type ScanMode,lightBeamGeometry,OPTICAL_VERTEX as WASH_VERTEX,OPTICAL_FRAGMENT as WASH_FRAGMENT,LASER_VERTEX,LASER_FRAGMENT} from "./lighting-optical-beam";
 import {clipProjectorRay} from "@/lib/local-audio/projector-bounds";
 import {projectorPatternTarget} from "@/lib/local-audio/projector-patterns";
 import {aimLaserTarget,type LaserShowCue} from "@/lib/local-audio/laser-timeline";
@@ -91,6 +91,9 @@ export function ArenaMovingHead({ position, side, row, color, power, haze, movem
   const head = useRef<THREE.Group>(null);
   const lens = useRef<THREE.MeshBasicMaterial>(null);
   const washMaterial = useRef<THREE.ShaderMaterial>(null);
+  const pool=useRef<THREE.Mesh<THREE.PlaneGeometry,THREE.ShaderMaterial>>(null);
+  const glow=useRef<THREE.ShaderMaterial>(null);
+  const emitter=useMemo(()=>({color:{value:new THREE.Color()},power:{value:0},clock:{value:0},optic:{value:0}}),[]);
   const wash = useMemo(() => ({ tint: { value: new THREE.Color() }, power: { value: 0 },optic:{value:0},clock:{value:0},zoom:{value:1},focus:{value:.65},beamRadius:{value:beamRadius},beamLength:{value:beamLength} }), [beamRadius,beamLength]);
   const opticalGeometry=useMemo(()=>lightBeamGeometry(beamRadius,beamLength),[beamRadius,beamLength]);
   useEffect(()=>()=>opticalGeometry.dispose(),[opticalGeometry]);
@@ -159,6 +162,33 @@ export function ArenaMovingHead({ position, side, row, color, power, haze, movem
     active*=frame.current.lightGain??1;
     lens.current.opacity = Math.min(1, active * power);
     lens.current.color.set(frame.current.autoLightColors?.[row%3]??color);
+    const angle=head.current.rotation.x,heading=pan.current.rotation.y;
+    const facing=Math.max(0,-Math.sin(angle)*Math.cos(heading));
+    if(glow.current){
+      glow.current.uniforms.color.value.copy(lens.current.color);
+      glow.current.uniforms.power.value=power*active*(.55+2.2*facing**4);
+    }
+    // Intersect the actual panned / tilted shaft with the deck. Grazing
+    // angles stretch the footprint, and short throws lose the pool entirely.
+    if(pool.current){
+      const plane=pool.current,height=position[1]-.37;
+      const cosine=Math.cos(angle),reach=height/Math.max(.01,cosine);
+      const horizontal=-Math.sin(angle)*reach;
+      const z=position[2]+horizontal*Math.cos(heading);
+      const x=position[0]+horizontal*Math.sin(heading);
+      plane.visible=power*active>.002 && cosine>.15 && reach<beamLength && Math.abs(x)<18 && z>-4.5 && z<18;
+      if(plane.visible){
+        const u=plane.material.uniforms;
+        const optic=lightOpticAt(frame.current.lightOptic??"Music auto",beat,dropBeat,build);
+        const size=(.28+reach*(optic<.5?.045:optic<1.5?.18:.16))*(frame.current.beamZoom??1);
+        plane.position.set(x,-.012,z);
+        plane.rotation.set(-Math.PI/2,heading,0,"YXZ");
+        plane.scale.set(size,size/Math.max(.32,cosine),1);
+        u.color.value.copy(lens.current.color);u.optic.value=optic;
+        u.clock.value=beat*(frame.current.opticSpeed??.6);
+        u.power.value=active*power*1.7*(1-reach/beamLength)**.6;
+      }
+    }
     if (washMaterial.current) {
       washMaterial.current.uniforms.tint.value.set(frame.current.autoLightColors?.[row%3]??color);
       washMaterial.current.uniforms.power.value = active * power * (.20+haze*.80) * 1.15 * (frame.current.fanGain??1);
@@ -167,7 +197,11 @@ export function ArenaMovingHead({ position, side, row, color, power, haze, movem
     }
   });
 
-  return <group position={position}>
+  return <>
+    <mesh ref={pool} visible={false}><planeGeometry args={[2,2]}/>
+      <shaderMaterial uniforms={emitter} vertexShader={POOL_VERTEX} fragmentShader={POOL_FRAGMENT} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false}/>
+    </mesh>
+    <group position={position}>
     <mesh position={[0,.14,0]}><boxGeometry args={[.15,.15,.12]} /><meshStandardMaterial color="#6d7782" metalness={.8} roughness={.32} /></mesh>
     {[-.14, -.07, 0, .07, .14].map((x) => <mesh key={x} position={[x,.015,.217]}><boxGeometry args={[.025,.11,.012]} /><meshStandardMaterial color="#070a0d" /></mesh>)}
     <mesh><boxGeometry args={[.48, .19, .42]} /><meshStandardMaterial color="#272d36" roughness={.63} /></mesh>
@@ -177,6 +211,9 @@ export function ArenaMovingHead({ position, side, row, color, power, haze, movem
         <mesh><cylinderGeometry args={[.16, .21, .31, 16]} /><meshStandardMaterial color="#252d39" metalness={.52} roughness={.42} /></mesh>
         <mesh position={[0,-.16,0]} rotation={[Math.PI/2,0,0]}><torusGeometry args={[.157,.022,8,24]} /><meshStandardMaterial color="#59616b" metalness={.85} roughness={.2} /></mesh>
         <mesh position={[0, -.162, 0]} rotation={[Math.PI / 2, 0, 0]}><circleGeometry args={[.145, 20]} /><meshBasicMaterial ref={lens} color={color} transparent opacity={0} toneMapped={false} /></mesh>
+        <mesh position={[0,-.23,0]}><planeGeometry args={[2.75,2.75]}/>
+          <shaderMaterial ref={glow} uniforms={emitter} vertexShader={APERTURE_VERTEX} fragmentShader={APERTURE_FRAGMENT} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false}/>
+        </mesh>
         <mesh position={[0, -.18-beamLength/2, 0]}>
           <primitive object={opticalGeometry} attach="geometry" />
           <shaderMaterial ref={washMaterial} uniforms={wash} vertexShader={WASH_VERTEX} fragmentShader={WASH_FRAGMENT} transparent depthWrite={false} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} toneMapped={false} />
@@ -184,7 +221,7 @@ export function ArenaMovingHead({ position, side, row, color, power, haze, movem
 
       </group>
     </group>
-  </group>;
+  </group></>;
 }
 
 export function CircularArena({ ambient = .12, power, color, colors, speed, pattern, playing, frame, haze, movement }: { ambient?: number; colors: string[]; speed: number; power: number; color: string; pattern: CeilingPattern; haze: number; movement: number; playing: boolean; frame: ArenaFrame }) {
@@ -358,12 +395,16 @@ function LaserProjectorRigs({fixtures,eyeCount,frame,color}:{fixtures:number[][]
  return <group><instancedMesh ref={bodies} args={[undefined,undefined,count*2]} frustumCulled={false}><boxGeometry args={[1,1,1]}/><meshStandardMaterial color="#10161b" metalness={.75} roughness={.32}/></instancedMesh><instancedMesh ref={rings} args={[undefined,undefined,count]} frustumCulled={false}><torusGeometry args={[.045,.009,8,16]}/><meshStandardMaterial color="#505d68" metalness={.9} roughness={.25}/></instancedMesh><instancedMesh ref={lenses} args={[undefined,undefined,count]} frustumCulled={false}><circleGeometry args={[.035,16]}/><meshBasicMaterial ref={glass} color={color} transparent opacity={.1} toneMapped={false}/></instancedMesh></group>;
 }
 
-export function ArenaLasers({ concertRig=false, flash, frame, playing, pattern, banks, cues, intensity, spread:baseSpread, density, motion, speed, colors, width, fixtures = emitters, rays = 5, eyeCount = 0, eyesOnly = false, bounds }: { concertRig?:boolean; bounds?:{width:number;height:number}; eyeCount?: number; eyesOnly?: boolean;
+export function ArenaLasers({ scanMode="auto", concertRig=false, flash, frame, playing, pattern, banks, cues, intensity, spread:baseSpread, density, motion, speed, colors, width, fixtures = emitters, rays = 5, eyeCount = 0, eyesOnly = false, bounds }: { scanMode?:ScanMode; concertRig?:boolean; bounds?:{width:number;height:number}; eyeCount?: number; eyesOnly?: boolean;
   fixtures?: number[][]; rays?: number; flash: boolean; frame: ArenaFrame; playing: boolean;
   pattern: number | null; banks: Record<ArenaBank, number | null>; cues: ArenaCue[];
   intensity: number; spread: number; density: number; motion: number; speed: number; colors: string[]; width: number;
 }) {
   const targets=useMemo(()=>new Float32Array(fixtures.length*rays*3),[fixtures,rays]);
+  const fans=useMemo(()=>fanSurfaces(fixtures.length,rays),[fixtures,rays]);
+  useEffect(()=>()=>fans.geometry.dispose(),[fans]);
+  const sheet=useRef<THREE.ShaderMaterial>(null);
+  const fanUniforms=useMemo(()=>({clock:{value:0},haze:{value:.55}}),[]);
   const lastAudioTime=useRef(-1);
   const lastDrop=useRef<number|null>(null);
   const targetGeneration=useRef(targets);
@@ -388,7 +429,7 @@ export function ArenaLasers({ concertRig=false, flash, frame, playing, pattern, 
     _.camera.getWorldPosition(observer);
     mesh.worldToLocal(observer);
     const air=Math.min(1.5,(frame.current.haze??.55)+(frame.current.smokeDensity??0)*.6);
-    for(const material of [laserMaterial.current,haloMaterial.current])if(material){material.uniforms.haze.value=air;material.uniforms.clock.value=frame.current.time;}
+    for(const material of [laserMaterial.current,haloMaterial.current,sheet.current])if(material){material.uniforms.haze.value=air;material.uniforms.clock.value=frame.current.time;}
     const concertRocks=concertRig && (frame.current.direction?.print??0)>=ROCKS_PRINT;
     for(const material of [laserMaterial.current,haloMaterial.current]){
       if(material)material.uniforms.fixedWeight.value=Number(concertRocks);
@@ -430,6 +471,10 @@ export function ArenaLasers({ concertRig=false, flash, frame, playing, pattern, 
       const rocks=frame.current.direction;
       const useRocks=rocks && (rocks.print??0)>=ROCKS_PRINT && !eye && !flash &&
         master===null && banks[bank]===null && !frame.current.laserCue;
+      const fanOverride=(scanMode==="fans" || (scanMode==="auto" && concertRocks && dropBeat!==null && (Math.floor(dropBeat/4)%4===1 || Math.floor(dropBeat/4)%4===3))) && !frame.current.laserCue && !flash && master===null && banks[bank]===null && !eye;
+      const planar=fanOverride || (useRocks ? ![2,5].includes(rocks.laser) :
+        [0,1,5,10,11,16,17,20,21,22,23,25,26,28,29,30,32,33,34,35,36,38].includes(look));
+      const filled=scanMode!=="rays" && planar && !eye;
       const motionBeat = scannerBeat;
       const attackStep = (attackIndex % 4) * Math.PI / 2;
       const phase = motionBeat * Math.PI + (floor ? Math.PI / 2 : 0) + attackStep * .08;
@@ -449,12 +494,20 @@ export function ArenaLasers({ concertRig=false, flash, frame, playing, pattern, 
       const paired=concertRocks && useRocks;
       const pairGain=paired && !frame.current.laserManual
         ? rocksPairGain(lane,floor,currentBeat,dropBeat,frame.current.build??0) : 1;
-      const level = paired ? (pair<Math.ceil(density*3)?intensity*frame.current.laserLevel*pairGain:0)
+      // Separate the bright fans spatially. A bank of 24 overlapping sheets
+      // loses the shape of each projector, particularly in a front view.
+      const sheetBank=fanOverride && concertRig;
+      const mainFan=lane===(floor?1:2) || lane===(floor?5:4);
+      const fanPower=mainFan ? 1 : .032;
+      const level = sheetBank ? (pair<Math.ceil(density*3)?intensity*frame.current.laserLevel*fanPower:0)
+        : paired ? (pair<Math.ceil(density*3)?intensity*frame.current.laserLevel*pairGain:0)
         : (!eyesOnly || eye) && programEnabled && open && Math.min(lane, 5 - lane) < Math.ceil(density * 3) ? intensity * frame.current.laserLevel * (.72 + beatHit * .28) : 0;
       const autoColors = programmed?.section === "Drop" ? ["#ffffff", "#00e5ff", "#9a70ff"] : programmed?.section === "Build" ? ["#ff3d98", "#ff9100", "#9a70ff"] : ["#00e5ff", "#2a8cff", "#45ffe2"];
       const colorSlot=(pair+(paired?Number(floor):row))%3;
       const autoColor=frame.current.autoLaserColors?.[colorSlot];
       const color = frame.current.laserCue?.color ? blue.set(frame.current.laserCue.color) : flash || (dropBeat!==null&&dropBeat<.125&&!frame.current.direction) ? white : autoColor ? blue.set(autoColor) : palette[colorSlot % palette.length] ?? (programmed ? blue.set(autoColors[(pair + row) % 3]) : drop || look === 1 ? white : blue);
+      let previousRay=-1;
+      let previousFade=0;
       for (let ray = 0; ray < rays; ray++) {
         const fanIndex = (ray / (rays - 1) - .5) * 4;
         const fan = side * fanIndex * (.4 + spread * 2.1);
@@ -536,10 +589,20 @@ export function ArenaLasers({ concertRig=false, flash, frame, playing, pattern, 
             endY=5.7+(endY-7)*.62;
           }
         }
+        if(fanOverride){
+          // Shared endpoints on one scanner plane. Alternate the cant of the
+          // ceiling and floor in a slow counter-rotation about the lens.
+          const angle=(floor?1:-1)*(.71+.47*Math.sin(scannerBeat*.83+lane*.17)*motion);
+          const fanSpan=(2.3+spread*4.7)*fanUnit;
+          endX=side*(Math.abs(x)*.28+fanSpan*Math.cos(angle));
+          endY=(floor?4.32:6.42)+fanSpan*Math.sin(angle)+Math.cos(scannerBeat*.54+lane*.25)*motion*.72;
+          endZ=z+14.5;
+          rayEnabled=true;
+        }
         if(frame.current.realisticLasers!==false){
           // A projector sweeps a straight fan; suppress independent per-ray warp.
-          if(!useRocks&&!eyeAim&&look>=29&&look<=38){[endX,endY,endZ]=projectorPatternTarget(look,x,floor,fanUnit,phase,spread,motion,row);}
-          if(look===24)endZ=z+20;
+          if(!fanOverride&&!useRocks&&!eyeAim&&look>=29&&look<=38){[endX,endY,endZ]=projectorPatternTarget(look,x,floor,fanUnit,phase,spread,motion,row);}
+          if(!fanOverride&&look===24)endZ=z+20;
           const sway=eyeAim?0:frame.current.scannerSway??0;
           endX+=Math.sin((paired?scannerBeat*Math.PI:phase)*.35)*sway*(paired?side*1.6:4);
           endY+=Math.cos((paired?scannerBeat*Math.PI:phase)*.27)*sway*(paired?.65:1.5);
@@ -570,6 +633,13 @@ export function ArenaLasers({ concertRig=false, flash, frame, playing, pattern, 
         const along=lengthSquared?Math.max(0,Math.min(1,((observer.x-x)*direction.x+(observer.y-y)*direction.y+(observer.z-z)*direction.z)/lengthSquared)):0;
         const distance=Math.hypot(observer.x-x-direction.x*along,observer.y-y-direction.y*along,observer.z-z-direction.z*along);
         const near=Math.max(0,Math.min(1,(distance-.35)/.9));const observerFade=near*near*(3-2*near);
+        if(filled && level>0 && rayEnabled){
+          if(previousRay>=0){
+            const gain=(fanOverride?2.48:paired?1.25:.75)*Math.min(previousFade,observerFade);
+            fans.add(fixtures[index],targets,(index*rays+previousRay)*3,targetIndex,previousRay/(rays-1),ray/(rays-1),color,level*gain);
+          }
+          previousRay=ray;previousFade=observerFade;
+        }
         transform.position.set((x + endX) / 2, (y + endY) / 2, (z + endZ) / 2);
         transform.scale.setScalar(0);
         if (level > 0 && rayEnabled) {
@@ -585,10 +655,14 @@ export function ArenaLasers({ concertRig=false, flash, frame, playing, pattern, 
         transform.updateMatrix();
         const beamIndex = index * rays + ray;
         mesh.setMatrixAt(beamIndex, transform.matrix);
-        mesh.setColorAt(beamIndex, tint.copy(color).multiplyScalar(level * (paired ? 2.18 : eye && drop ? 2.35 : drop ? 1.65 : 1.25)));
+        // Scanner energy is shared across the fan. Keep bright edges,
+        // with lower interior cores so the LED artwork remains legible.
+        const coreGain=filled?(ray===0||ray===rays-1?.84:fanOverride?.31:.39):1;
+        mesh.setColorAt(beamIndex, tint.copy(color).multiplyScalar(level * coreGain * (paired ? 1.94 : eye && drop ? 2.35 : drop ? 1.65 : 1.25)));
         if(halos.current){const halo=concertRocks?4.5:5.5;transform.scale.x*=halo;transform.scale.z*=halo;transform.updateMatrix();halos.current.setMatrixAt(beamIndex,transform.matrix);halos.current.setColorAt(beamIndex,tint);}
       }
     });
+    fans.flush();
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     if(halos.current){halos.current.instanceMatrix.needsUpdate=true;if(halos.current.instanceColor)halos.current.instanceColor.needsUpdate=true;}
@@ -597,5 +671,8 @@ export function ArenaLasers({ concertRig=false, flash, frame, playing, pattern, 
   return <><instancedMesh ref={halos} args={[undefined,undefined,fixtures.length*rays]} frustumCulled={false}><cylinderGeometry args={[1,1,1,8,1,true]}/><shaderMaterial ref={haloMaterial} uniforms={haloUniforms} vertexShader={LASER_VERTEX} fragmentShader={LASER_FRAGMENT} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false}/></instancedMesh><instancedMesh ref={beams} args={[undefined, undefined, fixtures.length * rays]} frustumCulled={false}>
     <cylinderGeometry args={[1, 1, 1, 8, 1, true]} />
     <shaderMaterial ref={laserMaterial} uniforms={laserUniforms} vertexShader={LASER_VERTEX} fragmentShader={LASER_FRAGMENT} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
-  </instancedMesh><LaserProjectorRigs fixtures={fixtures} eyeCount={eyeCount} frame={frame} color={colors[0]??"#b8f4ff"}/></>;
+  </instancedMesh>
+  <mesh geometry={fans.geometry} frustumCulled={false}>
+   <shaderMaterial ref={sheet} uniforms={fanUniforms} vertexShader={FAN_VERTEX} fragmentShader={FAN_FRAGMENT} transparent depthWrite={false} side={THREE.DoubleSide} forceSinglePass blending={THREE.AdditiveBlending} toneMapped={false}/>
+  </mesh><LaserProjectorRigs fixtures={fixtures} eyeCount={eyeCount} frame={frame} color={colors[0]??"#b8f4ff"}/></>;
 }

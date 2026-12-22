@@ -1,14 +1,22 @@
-# Red Rocks • .womp 0.1.29
+# Red Rocks • .womp 0.1.30
 
-Open **Visuals & lighting** and press **Red Rocks GO!**. This sets Concert,
+Open **Visuals & lighting** and press **Red Rocks 3D**. This sets Concert,
 Panorama, the arena camera, a four-bar drop hold and Follow song. Start the
 deck separately. If the track is already playing, it keeps its current time.
 Use **Mix & camera → Beam weight** to adjust width independently of brilliance.
-The GO! preset resets the width to 1×. Use the **Visuals** menu above the stage
+The preset preserves your beam weight. Use the **Visuals** menu above the stage
 to change the sculpture without resetting the other controls.
 Choose **Red Rocks · Auto** or hold one of the six **RR** looks. To audition
 the rig without playing music, pause playback and click **Preview drop**.
 For the wide front view, select **Bass / Panorama Mainstage** and the arena camera.
+
+Use **Wonk** to dial in the moving irises, tentacles and tunnel distortion.
+The six sculptures run in the main app on all 13 Concert stages. Each has its
+own roof profile, truss lighting and atmospheric backdrop. **Laser shape**
+switches between Music sync, Fan sheets and Rays only. Music sync opens fans
+on alternating bars of the Red Rocks drop. Fan sheets follow the laser release
+setting, so quiet sections can still go dark. **Jump to** lets you rehearse
+eight bars leading into each mapped drop or go straight to the hit.
 
 Use **Lasers → Follow song** for the build and drop sequence, or **Drops only**
 to hold the beams until the drop. **Off** mutes lasers. **Blackout** cuts
