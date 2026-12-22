@@ -59,3 +59,20 @@ for(let id=0;id<6;id++){
 assert.equal(signatures.size,6);
 rig.dispose();
 console.log('PASS: six animated 3D scenes, finite transforms, instancing limits and deterministic seeks.');
+
+import {Scene,Color} from 'three';
+import {createWonkyGeometry} from '../src/lib/vfx/wonky-geometry.ts';
+const space=new Scene(),extra=createWonkyGeometry(space);
+for(let n=0;n<6;n++){
+ for(const amount of [1,.5,0]){
+  extra.update(n,1.25,4,.4,.7,.6,.3,.9,amount,new Color('blue'),new Color('red'));
+  assert.equal(space.children.some(obj=>obj.visible),amount>0);
+  for(const obj of space.children.filter(x=>x.isInstancedMesh)){
+   assert(obj.count<=obj.instanceMatrix.count);
+   assert(obj.instanceMatrix.array.every(Number.isFinite));
+  }
+ }
+}
+extra.dispose();
+assert.equal(space.children.length,0);
+console.log('PASS: Wonk visibility, instance transforms and disposal across all six scenes.');

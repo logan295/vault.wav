@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import ts from 'typescript';
 const require=createRequire(import.meta.url),THREE=require('three');
 let frames=[];
-const hooks={useMemo:fn=>fn(),useRef:current=>({current})};
+const hooks={useEffect:()=>{},useMemo:fn=>fn(),useRef:current=>({current})};
 const jsx=(type,props)=>{if(type==='instancedMesh'&&props.ref)props.ref.current=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,5),new THREE.MeshBasicMaterial(),props.args[2]);return {type,props};};
 const modules=new Map();
 function load(file){file=resolve(file);if(modules.has(file))return modules.get(file).exports;const m={exports:{}};modules.set(file,m);const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;new Function('require','module','exports',code)(name=>name==='react'?hooks:name==='react/jsx-runtime'?{jsx,jsxs:jsx}:name==='@react-three/fiber'?{useFrame:fn=>frames.push(fn)}:name.startsWith('@/')?load(`src/${name.slice(2)}.ts`):name.startsWith('.')?load(resolve(dirname(file),name+'.ts')):require(name),m,m.exports);return m.exports;}
@@ -27,12 +27,13 @@ console.log('PASS: actual instanced laser renderer preserves eye choreography, c
 // instance colours and projector weights, including shape changes and seeks.
 const {rocksPairGain,rocksLevel}=load("src/lib/vfx/red-rocks.ts");
 const mounts=[10.55,.72].flatMap(y=>[-1,1].flatMap(s=>[3.9,5.95,8,10.1,12.2,14.2].map(x=>[x*s,y,y<1?1.6:-2.15])));
-function concert(width){
+function concert(width,scanMode="auto"){
  frames=[];
  const frame={current:{...a.frame.current,scannerSway:.7,direction:{print:22,laser:1},ketamindLook:28}};
- const tree=ArenaLasers({frame,playing:true,flash:false,pattern:null,banks:{top:null,bottom:null},cues:[],intensity:.42,spread:.68,density:1,motion:1,speed:.35,colors:['#fff','#aaa','#eee'],width,fixtures:mounts,rays:7,concertRig:true,bounds:{width:20,height:15}});
+ const tree=ArenaLasers({frame,playing:true,flash:false,pattern:null,banks:{top:null,bottom:null},cues:[],intensity:.42,spread:.68,density:1,motion:1,speed:.35,colors:['#fff','#aaa','#eee'],width,scanMode,fixtures:mounts,rays:7,concertRig:true,bounds:{width:20,height:15}});
  const mesh=tree.props.children[1].props.ref.current;
  const camera=new THREE.PerspectiveCamera(45,16/9);camera.position.set(0,4.6,20);
+ mesh.userData.sheet=tree.props.children[2].props.geometry;
  const tick=frames[0];
  return (age,pattern,level)=>{
   Object.assign(frame.current,{time:age/2+30,beat:age+60,dropBeat:age,direction:{print:22,laser:pattern},laserLevel:level});
@@ -62,3 +63,21 @@ assert(rocksPairGain(2,true,4,0,0)===1);
 const dark=small(0,1,0);
 for(let i=0;i<dark.count;i++)assert.equal(new THREE.Matrix4().fromArray(dark.instanceMatrix.array,i*16).elements[0],0);
 console.log("PASS: Red Rocks mirrored rays, colour, release, width ratio and dark output.");
+const sheetRig=concert(.59,"fans");
+const sheet=sheetRig(1,2,1).userData.sheet;
+const vertices=sheet.drawRange.count;
+assert(vertices>0 && vertices%3===0);
+for(const attr of Object.values(sheet.attributes)){
+ assert(attr.array.slice(0,vertices*attr.itemSize).every(Number.isFinite));
+}
+for(let k=0;k<vertices;k+=3){
+ const origin=new THREE.Vector3().fromBufferAttribute(sheet.attributes.position,k);
+ assert(mounts.some(m=>origin.distanceTo(new THREE.Vector3(...m))<1e-4));
+ const edge1=new THREE.Vector3().fromBufferAttribute(sheet.attributes.position,k+1).sub(origin);
+ const edge2=new THREE.Vector3().fromBufferAttribute(sheet.attributes.position,k+2).sub(origin);
+ assert(edge1.cross(edge2).lengthSq()>1e-6);
+}
+assert.equal(sheetRig(2,1,0).userData.sheet.drawRange.count,0);
+assert.equal(concert(.59,"rays")(5,1,1).userData.sheet.drawRange.count,0);
+assert(small(5,2,1).userData.sheet.drawRange.count>0);
+console.log('PASS: finite fan geometry, projector origins, release, automatic and rays-only modes.');
