@@ -153,23 +153,27 @@ export class StageMatcher {
       // Quantizing to a 40 ms bin can land either side of a transient.
       // Check the adjacent bin for the known sub-bin offset as well.
       const adjacent = end + Math.sign((time - start) * 25 - end);
+      const aligned = (pos: number) =>
+        pos >= span && pos <= ref.low.length &&
+        this.score(ref, pos, 32) > 0.2 && this.score(ref, pos, 96) > 0.52;
       const short = this.score(ref, end, 16);
       const agrees =
         short >= 0.28 ||
         this.score(ref, end, 32) >= 0.24 ||
         (this.score(ref, end, 48) > 0.22 && this.score(ref, end, 96) > 0.5) ||
-        (adjacent !== end && this.score(ref, adjacent, 32) > 0.47);
+        (adjacent !== end && this.score(ref, adjacent, 32) > 0.47) ||
+        aligned(end) || aligned(end - 1) || aligned(end + 1);
       if (end > ref.low.length || !agrees) this.misses++;
       else this.misses = 0;
-      if (this.misses >= 8 || end > ref.low.length || this.silent >= 24) {
+      if (this.misses >= 12 || end > ref.low.length || this.silent >= 24) {
         this.match = this.candidate = null;
         this.misses = 0;
-        this.nextScan = time + 2;
+        this.nextScan = time + 1.2;
       }
     }
     if (!this.match && time >= this.nextScan) {
-      this.nextScan = time + 0.48;
       const found = this.search(time);
+      this.nextScan = time + 0.32;
       if (found && this.candidate?.ref === found.ref && Math.abs(this.candidate.start - found.start) < 0.06) {
         found.start = (found.start + this.candidate.start) / 2;
         this.match = found;

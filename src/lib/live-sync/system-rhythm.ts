@@ -362,25 +362,25 @@ export class SystemRhythm {
     loud /= samples;
     const quiet = unit(1.25 - (prior / Math.max(0.01, this.bassPeak)) * 2);
     this.build += (quiet * unit(energy / mean - 0.4) - this.build) * (1 - Math.exp(-dt * 2));
-    if (this.impactAt !== null && time - this.impactAt < Math.max(5.5, interval * 15.6)) return null;
-    // Test the attack against the last third of a second, the preceding
-    // beats, and the peaks over the full rolling history.
+    if (this.impactAt !== null && onset.time - this.impactAt < 5.5) return null;
+    // Allow a release under a vocal or riser. Require a sharper bass edge
+    // and stronger contrast over several beats to reject ordinary fills.
     if (
-      body < Math.max(0.016, loud * 0.62, cut * 2.6, prior * 2.7, maxBass * 0.67) ||
-      loud < Math.max(mean * 1.5, recent * 1.68, maxEnergy / 1.2) ||
-      onset.bass < body * 0.55 ||
+      body < Math.max(0.016, loud * 0.65, cut * 2.45, prior * 2.85, maxBass * 0.62) ||
+      loud < Math.max(mean * 1.53, recent * 1.4, maxEnergy / 1.16) ||
+      onset.bass < body * 0.7 ||
       bass < body * 0.5
     )
       return null;
     // Sparse kicks have low average bass. Reject repeated peaks unless
     // there was a substantial cut or a bass-light breakdown.
-    if (peak > body * 1.22 || (peak > body * 0.88 && (prior > mean * 0.52 || cut > body * 0.25))) return null;
-    if (prior > mean * 0.32 && prior > (older / olderCount) * 0.74) return null;
-    if (maxBass > body * 1.25 && cut > body * 0.2) return null;
+    if (peak > body * 1.17 || (peak > body * 0.8 && (prior > mean * 0.47 || cut > body * 0.23))) return null;
+    if (prior > mean * 0.285 && prior > (older / olderCount) * 0.66) return null;
+    if (maxBass > body * 1.34 && cut > body * 0.215) return null;
     // Require a clear attack in the mids as well as sub-bass. After a
     // deep breakdown even a sparse kick can carry the release.
-    const minMidRatio = mean > loud * 0.28 ? 0.45 : 0.38;
-    if (middle / samples < loud * minMidRatio || edge / edgeCount > body * 0.32) return null;
+    const minMidRatio = mean > loud * 0.28 ? 0.37 : 0.31;
+    if (middle / samples < loud * minMidRatio || edge / edgeCount > body * 0.31) return null;
     return onset.time;
   }
 }
