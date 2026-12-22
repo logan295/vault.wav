@@ -30,6 +30,16 @@ await mkdir(join(source,'seed'),{recursive:true});
 for(const name of ['local-library.json','local-playlists.json','playlist-covers']) if(!publicBuild && process.env.WOMP_INCLUDE_SEED==='1' && existsSync(join(root,'var',name))) await cp(join(root,'var',name),join(source,'seed',name),{recursive:true});
 execFileSync(process.execPath,['scripts/sync-stage-art.mjs']);
 await cp(join(root,'desktop'),join(source,'desktop'),{recursive:true});
+// Optional Homebrew media-control distribution. Keep the adapter framework
+// and its relative symlinks together. Without it, Core Audio and prepared
+// library matches remain available.
+const mediaRoot = process.env.WOMP_MEDIA_CONTROL_ROOT;
+if (mediaRoot) {
+  const dest = join(source, 'desktop/media-control');
+  for (const dir of ['bin', 'lib', 'Frameworks']) {
+    await cp(join(mediaRoot, dir), join(dest, dir), {recursive: true, verbatimSymlinks: true});
+  }
+}
 const godot=process.env.WOMP_GODOT_APP || '/Applications/Womp.app/Contents/Resources/app/Godot.app';
 if(!existsSync(join(godot,'Contents/MacOS/Godot'))) throw new Error('Set WOMP_GODOT_APP to the standalone Godot 4.8 macOS app.');
 await cp(godot,join(source,'Godot.app'),{recursive:true,verbatimSymlinks:true});

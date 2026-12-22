@@ -5,8 +5,8 @@ import { compactBand, type ShowReference } from "@/lib/live-sync/stage-match";
 
 export const runtime = "nodejs";
 
-// Read existing analyses only. Neither the incoming signal nor song names
-// are needed on this endpoint. Missing analyses fall back to live detection.
+// Read existing analyses only. Return display metadata with each local fingerprint.
+// No live audio is sent to this endpoint. Missing analyses fall back to live detection.
 export async function GET(request: Request) {
   try {
     assertLocalRequest(request);
@@ -53,6 +53,8 @@ export async function GET(request: Request) {
           )
             continue;
           refs.push({
+            title: t.title,
+            artist: t.artist || t.soundcloudArtist,
             anchor,
             bpm,
             drops,

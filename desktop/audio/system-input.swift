@@ -1,6 +1,45 @@
+import Darwin
 import CoreAudio
 import Foundation
-import Darwin
+import AppKit
+
+// Query the output processes off the realtime callback. Never enumerate
+// windows or tab titles. A browser may expose only its audio helper.
+@available(macOS 14.2, *)
+func outputApps() -> [String] {
+    func property(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+                                   mElement: kAudioObjectPropertyElementMain)
+    }
+    let system = AudioObjectID(kAudioObjectSystemObject)
+    var list = property(kAudioHardwarePropertyProcessObjectList)
+    var size: UInt32 = 0
+    guard AudioObjectGetPropertyDataSize(system, &list, 0, nil, &size) == noErr, size > 0 else { return [] }
+    var objects = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+    guard AudioObjectGetPropertyData(system, &list, 0, nil, &size, &objects) == noErr else { return [] }
+    var apps = Set<String>()
+    for object in objects where object != 0 {
+        var active = property(kAudioProcessPropertyIsRunningOutput)
+        var running: UInt32 = 0
+        var bytes = UInt32(MemoryLayout<UInt32>.size)
+        guard AudioObjectGetPropertyData(object, &active, 0, nil, &bytes, &running) == noErr,
+              running != 0 else { continue }
+        var pid = pid_t(0)
+        var address = property(kAudioProcessPropertyPID)
+        guard AudioObjectGetPropertyData(object, &address, 0, nil, &bytes, &pid) == noErr,
+              pid > 0, pid != getpid() else { continue }
+        let app = NSRunningApplication(processIdentifier: pid)
+        if let name = app?.localizedName, !name.isEmpty {
+            apps.insert(String(name.prefix(80)))
+        } else {
+            var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+            if proc_name(pid, &buffer, UInt32(buffer.count)) > 0 {
+                apps.insert(String(cString: buffer))
+            }
+        }
+    }
+    return apps.sorted()
+}
 
 func check(_ status: OSStatus, _ operation: String) throws {
     if status != noErr {
@@ -64,6 +103,18 @@ func capture() throws {
     defer { AudioDeviceDestroyIOProcID(device, io) }
     try check(AudioDeviceStart(device, io), "Starting system audio")
     defer { AudioDeviceStop(device, io) }
+    let sources = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "womp.audio.sources", qos: .utility))
+    sources.schedule(deadline: .now(), repeating: .seconds(1))
+    var previous: [String]?
+    sources.setEventHandler {
+        let names = outputApps()
+        guard names != previous, let data = try? JSONEncoder().encode(names) else { return }
+        previous = names
+        print("sources " + String(decoding: data, as: UTF8.self))
+        fflush(stdout)
+    }
+    sources.resume()
+    defer { sources.cancel() }
     output.resume()
     defer { output.cancel() }
     let stopped = DispatchSemaphore(value: 0)

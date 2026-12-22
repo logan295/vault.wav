@@ -147,3 +147,15 @@ body:has(.library-show:not([hidden]) .stage-desk:not([data-source="library"])) .
   .show-scenes label:nth-child(n) {grid-column:auto}
   .stage-desk .show-scenes select {font-size:12px;padding-left:8px;padding-right:21px;background-position:right 6px center}
 }
+
+.system-monitor {min-width:0;gap:12px}
+.system-monitor .mac-track {display:grid;flex:1.45 1 185px;min-width:0;line-height:1.4}
+.mac-track>span,.mac-track>strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mac-track>span {color:var(--mint,#65efab);font-size:11px;font-weight:600}
+.mac-track>strong {color:var(--ink,#eff5f3);font-size:13px;font-weight:600}
+.mac-track small {color:var(--quiet,#a8b7b3);font-size:12px;font-weight:450}
+.system-monitor .input-state {max-width:220px}
+.system-monitor .mac-reconnect {display:grid;place-items:center;min-width:32px;min-height:32px}
+@container show (max-width:1100px){
+  .system-monitor .mac-track {flex-basis:100%}
+}

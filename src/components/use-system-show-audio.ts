@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { StageMatcher } from "@/lib/live-sync/stage-match";
+import { StageMatcher, type ShowReference } from "@/lib/live-sync/stage-match";
 import { SystemRhythm } from "@/lib/live-sync/system-rhythm";
 import type { PlaybackSample } from "./local-playback-provider";
 
-type CaptureMessage = { windows: number[] } | { error: string };
+type NowPlaying = { source: string; title: string; artist: string };
+type CaptureMessage = { windows: number[] } | { error: string } | { nowPlaying: NowPlaying };
 declare global {
   interface Window {
     wompSystemAudio?: {
@@ -34,6 +35,9 @@ export function useSystemShowAudio() {
     setOverride(tempo);
   }, []);
   const [enabled, setEnabled] = useState(false);
+  const [media, setMedia] = useState<NowPlaying | null>(null);
+  const [recognized, setRecognized] = useState<ShowReference | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [status, setStatus] = useState("Connecting to Mac audio…");
   const latest = useRef<PlaybackSample>({ time: 0, sampledAt: 0, advancing: false });
@@ -56,6 +60,10 @@ export function useSystemShowAudio() {
     const gains = [2.7, 3.2, 4, 6];
     let active = true;
     let audible = false;
+    let lastRef: ShowReference | null = null;
+    let mediaSince = 0;
+    let retried = false;
+    let lastPacket = performance.now();
     let published: number | null = null;
     let epoch = Infinity;
     const fail = (error: string) => {
@@ -65,6 +73,8 @@ export function useSystemShowAudio() {
       epoch = Infinity;
       rhythm = new SystemRhythm();
       matcher.resetCapture();
+      lastRef = null;
+      setRecognized(null);
       scanLift = 0;
       published = null;
       setDetected(null);
@@ -73,12 +83,26 @@ export function useSystemShowAudio() {
     };
     const unsubscribe = capture.subscribe((message) => {
       if (!active) return;
-      if ("error" in message) return fail(message.error);
+      if ("error" in message) {
+        mediaSince = 0;
+        setMedia(null);
+        return fail(message.error);
+      }
+      if ("nowPlaying" in message) {
+        const info = message.nowPlaying;
+        mediaSince = info.title ? mediaSince || performance.now() : 0;
+        setMedia(info);
+        return;
+      }
+      lastPacket = performance.now();
       const { windows } = message;
       let frame;
+      let reference: ShowReference | null = null;
       let time = 0;
       for (let i = 0; i < windows.length; i += 5) {
         time = windows[i] / 100;
+        const match = matcher.push(time, windows[i + 2], windows[i + 4]);
+        reference = match?.ref ?? null;
         frame = rhythm.push(
           time,
           windows[i + 1],
@@ -86,7 +110,7 @@ export function useSystemShowAudio() {
           windows[i + 3],
           windows[i + 4],
           manual.current,
-          matcher.push(time, windows[i + 2], windows[i + 4]),
+          match,
         );
         // Integrate the final two bars once per audio window. Keeping the
         // integral after the release avoids a scanner phase jump on the hit.
@@ -100,6 +124,11 @@ export function useSystemShowAudio() {
         }
       }
       if (!frame) return;
+      if (!frame.playing) reference = null;
+      if (lastRef !== reference) {
+        lastRef = reference;
+        setRecognized(reference);
+      }
       const now = performance.timeOrigin + performance.now();
       // Map native ticks to the display clock using the least delayed packets,
       // allowing for slow clock drift without following individual IPC stalls.
@@ -133,6 +162,14 @@ export function useSystemShowAudio() {
     latest.current = { time: 0, sampledAt: 0, advancing: false };
     void capture.start().catch((error) => fail(String(error)));
     const watchdog = window.setInterval(() => {
+      // A device change can leave the tap alive with no callbacks. Retry
+      // once when a player is active. Never infer a beat from metadata.
+      if (!retried && mediaSince && performance.now() - Math.max(mediaSince, lastPacket) > 5000) {
+        retried = true;
+        fail("Reconnecting to Mac audio…");
+        void capture.start().catch(error => fail(String(error)));
+        return;
+      }
       if (audible && Date.now() - latest.current.sampledAt > 1000) {
         fail("Mac audio signal lost · reconnect input");
       }
@@ -144,13 +181,15 @@ export function useSystemShowAudio() {
       window.clearInterval(watchdog);
       void capture.stop().catch(() => {});
     };
-  }, [enabled]);
+  }, [enabled, attempt]);
 
   const samplePlayback = useCallback(() => latest.current, []);
   const select = useCallback(
     (selected: boolean) => {
       setPlaying(false);
       setDetected(null);
+      setMedia(null);
+      setRecognized(null);
       setTempo(null);
       setStatus("Connecting to Mac audio…");
       setEnabled(selected);
@@ -161,6 +200,17 @@ export function useSystemShowAudio() {
     enabled,
     playing,
     status,
+    source: media?.source || "",
+    song: media?.title || recognized?.title || "",
+    artist: media?.title ? media.artist : recognized?.artist || "",
+    reconnect: () => {
+      setMedia(null);
+      setRecognized(null);
+      setPlaying(false);
+      setDetected(null);
+      setStatus("Connecting to Mac audio…");
+      setAttempt(value => value + 1);
+    },
     select,
     samplePlayback,
     tempo: override ?? detected ?? 140,

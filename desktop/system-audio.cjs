@@ -12,6 +12,7 @@ module.exports = function registerSystemAudio(ipcMain, root, origin, getWindow) 
     clearTimeout(current.timeout);
     current.sender.off('did-start-navigation', current.onNavigate);
     current.sender.off('destroyed', stop);
+    current.metadata.stop();
     current.child.stdin.end();
     current.child.kill('SIGTERM');
   }
@@ -40,7 +41,8 @@ module.exports = function registerSystemAudio(ipcMain, root, origin, getWindow) 
     const onNavigate = details => {
       if (details.isMainFrame && !details.isSameDocument) stop();
     };
-    capture = { child, sender, onNavigate, timeout: setTimeout(() =>
+    const metadata = require('./now-playing.cjs').observe(root, publish);
+    capture = { child, metadata, sender, onNavigate, timeout: setTimeout(() =>
       fail('No audio arrived. Allow .womp in macOS System Audio Recording, then try again.'), 45000) };
     sender.on('did-start-navigation', onNavigate);
     sender.once('destroyed', stop);
@@ -51,6 +53,7 @@ module.exports = function registerSystemAudio(ipcMain, root, origin, getWindow) 
     child.on('close', () => fail(stderr.trim() || 'Mac audio input stopped. Try connecting again.'));
     createInterface({ input: child.stdout }).on('line', line => {
       if (capture?.child !== child) return;
+      if (line.startsWith('sources ')) return metadata.sources(line.slice(8));
       const windows = line.trim().split(' ').map(Number);
       if (!windows.length || windows.length > 160 || windows.length % 5 || !windows.every(Number.isFinite)) return;
       clearTimeout(capture.timeout);

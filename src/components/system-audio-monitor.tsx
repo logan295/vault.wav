@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Activity } from "lucide-react";
+import { Activity, RotateCw } from "lucide-react";
 import type { useSystemShowAudio } from "./use-system-show-audio";
 
 type SystemInput = ReturnType<typeof useSystemShowAudio>;
@@ -66,6 +66,13 @@ export function SystemAudioMonitor({ system }: { system: SystemInput }) {
   }, [system.samplePlayback, system.playing]);
   return (
     <div className="system-monitor">
+      <div className="mac-track" aria-live="polite" aria-atomic="true">
+        <span title={system.source}>{system.source || "Mac System Audio"}</span>
+        <strong title={[system.song, system.artist].filter(Boolean).join(" — ")}>
+          {system.song || (system.playing ? "Track unidentified" : "No track detected")}
+          {system.song && system.artist && <small> · {system.artist}</small>}
+        </strong>
+      </div>
       <span className="input-state" data-listening={system.playing} role="status">
         <Activity size={15} />
         {system.automatic && system.playing
@@ -74,6 +81,10 @@ export function SystemAudioMonitor({ system }: { system: SystemInput }) {
             : "Finding beat…"
           : system.status}
       </span>
+      {!system.playing && (
+        <button type="button" className="mac-reconnect" aria-label="Reconnect Mac audio"
+          title="Reconnect Mac audio" onClick={system.reconnect}><RotateCw size={14} /></button>
+      )}
       <div className="audio-bands" ref={bars} aria-label="Live input levels">
         {["Low", "Mid", "High"].map((band) => (
           <span key={band}>

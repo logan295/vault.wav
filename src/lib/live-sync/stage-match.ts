@@ -1,6 +1,8 @@
 // 25 Hz amplitude envelopes, never audio samples. A prepared show is only
 // eligible while successive windows agree on both recording and position.
 export type ShowReference = {
+  title?: string;
+  artist?: string | null;
   bpm: number;
   anchor: number;
   drops: number[];
