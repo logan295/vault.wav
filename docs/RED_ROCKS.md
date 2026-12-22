@@ -1,6 +1,11 @@
-# Red Rocks • .womp 0.1.28
+# Red Rocks • .womp 0.1.29
 
-Open **Visuals & lighting**, then use the **Visuals** menu above the stage.
+Open **Visuals & lighting** and press **Red Rocks GO!**. This sets Concert,
+Panorama, the arena camera, a four-bar drop hold and Follow song. Start the
+deck separately. If the track is already playing, it keeps its current time.
+Use **Mix & camera → Beam weight** to adjust width independently of brilliance.
+The GO! preset resets the width to 1×. Use the **Visuals** menu above the stage
+to change the sculpture without resetting the other controls.
 Choose **Red Rocks · Auto** or hold one of the six **RR** looks. To audition
 the rig without playing music, pause playback and click **Preview drop**.
 For the wide front view, select **Bass / Panorama Mainstage** and the arena camera.
@@ -18,12 +23,16 @@ Seeking restores the cue for that point on the deck clock.
 
 | Look | Screen | Lights and laser movement |
 | --- | --- | --- |
-| Blue Stack | Four blue drivers and a five-column meter | Crossed white fans, tiered sheets and wide washes |
-| Split Signal | Red and cyan radial shutters | Flat planes, opposing sweeps and prism chases |
-| Hot Coils | Orange filaments and rising sparks | Wide amber washes and climbing red fans |
-| Acid Grid | Green hexagonal tunnel and equalizer | Mirrored heads and rotating lime fans |
-| Violet Reels | Counter-rotating purple tape reels | Curved scans and orbital sweeps |
-| Ice Lattice | Cyan and white woven lines | Crossing diagonals and symmetric arches |
+| Blue Stack | Four moving blue speaker cones | Crossed white fans, tiered sheets and wide washes |
+| Split Signal | Interlocking red and cyan iris blades | Flat planes, opposing sweeps and prism chases |
+| Hot Coils | Braided orange coils inside rotating gimbals | Wide amber washes and climbing red fans |
+| Acid Grid | Rotating green cube with 218 moving surface cells | Mirrored heads and rotating lime fans |
+| Violet Reels | Three orbiting violet braids | Curved scans and orbital sweeps |
+| Ice Lattice | Faceted crystal cluster and three tilted orbits | Crossing diagonals and symmetric arches |
+
+The Concert wall renders the six models with a perspective camera and a depth
+buffer. Panorama adds 24 moving side panels. Original layout, native Godot
+output and the 0.1.28 loop files keep their previous shader artwork.
 
 The [reference performance](https://www.youtube.com/watch?v=zNk3348-NkQ)
 informed the movement and colors. See the blue crossing beams around
@@ -42,6 +51,10 @@ Set a VJ deck to 16 beats per loop at 120 BPM. The built-in menu adds live
 lighting and laser cues and follows the track tempo without importing files.
 
 ## Development
+
+The Concert meshes live in `src/lib/vfx/rocks-sculpture.ts` and render through
+`src/components/rocks-wall.tsx`. Test the geometry and scanner paths with
+`node scripts/check-red-rocks.mjs` and `node scripts/check-laser-renderer.mjs`.
 
 The score lives in `src/lib/vfx/red-rocks.ts`. The shared shader is in
 `src/lib/vfx/stage-art.ts`. Run `node scripts/sync-stage-art.mjs` after

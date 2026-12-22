@@ -36,14 +36,13 @@ export function rocksAt(id:number, cue:VenueCue, beat:number, age:number|null,
   const impact=age===null?0:Math.exp(-age*2.6);
   const attack=Math.max(impact,hit*.75,bass*.42);
   const rising=age===null && build>.04;
-  const laser=age!==null ? look.lasers[bar] : rising?7:look.lasers[(bar>>1)+1];
+  const laser=age!==null ? look.lasers[bar] : rising?(build<.5?6:7):look.lasers[(bar>>1)+1];
   const light=age!==null ? look.heads[bar] : rising?6:look.heads[bar>>1];
   return {
     direction:{cue:{...cue,variant:index,hues:look.hues,colors:look.colors},print:ROCKS_PRINT+index,laser,light,auto:false},
     beams:look.beams,
     lights:age===null ? .62+.45*build+.34*attack : 1.04+.54*attack,
     wall:age===null ? .84+.15*attack : .86+.29*attack,
-    scan:age===null ? .37+build*.42 : .82+.27*attack,
   };
 }
 
@@ -63,4 +62,28 @@ export function rocksFan(bank:number,x:number,floor:boolean,u:number,lane:number
     case 6: return [x*.36+w*Math.cos(phase*hand),7+hand*1.7+u*Math.sin(phase*hand)*5];
     default:return [side*(1.5+lane*1.8)+w*.4,7+hand*(4.8-Math.abs(u)*3.3+wave)];
   }
+}
+
+// Concert fixtures are ordered from centre out on BOTH sides. Return a gain,
+// not a boolean shutter. Crossfade adjacent matched pairs on the source clock.
+export function rocksPairGain(lane:number,floor:boolean,beat:number,age:number|null,build:number){
+ const clock=age??beat;
+ const phase=(clock+(floor?2:0))*Math.PI/2;
+ const sweep=.5+.5*Math.cos(phase-lane*Math.PI/3);
+ if(age!==null){
+  const hit=Math.exp(-age*3);
+  const answer=.5+.5*Math.cos(clock*Math.PI/4+(floor?Math.PI:0));
+  return hit+(1-hit)*(.16+.84*answer)*(.22+.78*sweep*sweep);
+ }
+ const pair=lane%3;
+ const strength=build>0?.32+.68*build:.56;
+ return (.18+.82*sweep*sweep)*strength*(pair===0?1:pair===1?.68:.44);
+}
+
+// The arrangement already has a release curve. Do not multiply that curve
+// by another build attenuation or by the generic drop punch.
+export function rocksLevel(age:number|null,section:string|undefined,build:number,bass:number,punch:number){
+ if(age!==null)return .81+.19*bass+Math.min(.55,punch*.7)*Math.exp(-age*3);
+ if(section==="Quiet")return 0;
+ return section==="Build"?.23+.53*build*build:.36+.14*bass;
 }

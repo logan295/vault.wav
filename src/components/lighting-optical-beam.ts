@@ -51,12 +51,19 @@ void main(){if(vEnabled<.5||power<.001)discard;
 }`;
 /** Soft optical core with haze-dependent scattering. It never changes scanner targets. */
 export const LASER_VERTEX=`
+uniform float fixedWeight;
 varying vec2 vUv;varying vec3 vTint,vNormal,vView,vWorld;
 void main(){vUv=uv;vTint=vec3(1.);
 #ifdef USE_INSTANCING_COLOR
 vTint=instanceColor;
 #endif
-vec4 p=vec4(position,1.);p.xz*=mix(.8,1.22,uv.y);vec3 n=normal;
+vec4 p=vec4(position,1.);vec3 n=normal;
+#ifdef USE_INSTANCING
+// Scale the two ends independently so projected core width stays constant
+// as the scanner turns toward the camera. The CPU uses a 16-unit reference.
+vec4 axis=modelViewMatrix*instanceMatrix*vec4(0.,p.y,0.,1.);
+p.xz*=mix(mix(.8,1.22,uv.y),max(.01,-axis.z/16.),fixedWeight);
+#endif
 #ifdef USE_INSTANCING
 mat3 im=mat3(instanceMatrix);n/=vec3(dot(im[0],im[0]),dot(im[1],im[1]),dot(im[2],im[2]))+vec3(.000001);n=im*n;p=instanceMatrix*p;
 #endif

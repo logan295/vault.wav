@@ -32,3 +32,30 @@ assert.equal(auto(6,500,0).direction.print,22);
 const shared=readFileSync("src/lib/vfx/stage-art.ts","utf8").split('`')[1];
 assert(readFileSync("desktop/stage/portal.gdshader","utf8").includes(shared));
 console.log("PASS: Red Rocks auto, six held looks, 24 bars, seek, no-drop fallback, shader parity");
+
+const {createSculpture}=await import('../src/lib/vfx/rocks-sculpture.ts');
+const rig=createSculpture();
+function projection(id,time){
+ rig.update(id,time,.6,.75,.3,.2);
+ const signature=[];
+ for(const batch of rig.scene.children){
+  assert(batch.count<=batch.instanceMatrix.count);
+  if(!batch.visible)continue;
+  const data=batch.instanceMatrix.array.slice(0,batch.count*16);
+  assert(data.every(Number.isFinite));
+  assert(batch.instanceColor.array.slice(0,batch.count*3).every(Number.isFinite));
+  signature.push(batch.count,data[12],data[13],data[14]);
+ }
+ assert(signature.length>=12);
+ return signature;
+}
+const signatures=new Set();
+for(let id=0;id<6;id++){
+ const pose=projection(id,1.25);
+ signatures.add(JSON.stringify(pose));
+ assert.notDeepEqual(projection(id,3.5),pose);
+ assert.deepEqual(projection(id,1.25),pose);
+}
+assert.equal(signatures.size,6);
+rig.dispose();
+console.log('PASS: six animated 3D scenes, finite transforms, instancing limits and deterministic seeks.');

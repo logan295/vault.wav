@@ -22,3 +22,43 @@ for(const fixture of [4,5])assert(endpoint(a.mesh,fixture*5).scale.y>1,'roof pro
 const b=rig();b.frame.current.dropBeat=null;b.frame.current.laserLevel=0;b.tick();b.frame.current.time+=.01;b.frame.current.dropBeat=2;b.frame.current.laserLevel=1;b.tick();assert(endpoint(b.mesh,0).end.every((v,i)=>Math.abs(v-expected[i])<1e-4),'drop onset must take its exact pose immediately, without smoothing through the preceding hidden pose');
 for(let i=0;i<a.mesh.count;i++){const matrix=new THREE.Matrix4();a.mesh.getMatrixAt(i,matrix);assert(matrix.elements.every(Number.isFinite));}
 console.log('PASS: actual instanced laser renderer preserves eye choreography, complete roof banks, immediate drop poses and finite matrices.');
+
+// Concert has two banks of 6 mirrored pairs. Exercise the actual matrices,
+// instance colours and projector weights, including shape changes and seeks.
+const {rocksPairGain,rocksLevel}=load("src/lib/vfx/red-rocks.ts");
+const mounts=[10.55,.72].flatMap(y=>[-1,1].flatMap(s=>[3.9,5.95,8,10.1,12.2,14.2].map(x=>[x*s,y,y<1?1.6:-2.15])));
+function concert(width){
+ frames=[];
+ const frame={current:{...a.frame.current,scannerSway:.7,direction:{print:22,laser:1},ketamindLook:28}};
+ const tree=ArenaLasers({frame,playing:true,flash:false,pattern:null,banks:{top:null,bottom:null},cues:[],intensity:.42,spread:.68,density:1,motion:1,speed:.35,colors:['#fff','#aaa','#eee'],width,fixtures:mounts,rays:7,concertRig:true,bounds:{width:20,height:15}});
+ const mesh=tree.props.children[1].props.ref.current;
+ const camera=new THREE.PerspectiveCamera(45,16/9);camera.position.set(0,4.6,20);
+ const tick=frames[0];
+ return (age,pattern,level)=>{
+  Object.assign(frame.current,{time:age/2+30,beat:age+60,dropBeat:age,direction:{print:22,laser:pattern},laserLevel:level});
+  tick({camera,size:{width:1280,height:720}},1/60);
+  return mesh;
+ };
+}
+const small=concert(.59),wide=concert(1.18);
+for(let i=0;i<64;i++){
+ const age=i/4,pattern=Math.floor(age/2),level=rocksLevel(age,'Drop',0,.8,.6);
+ assert(level>0&&level<=1.55);
+ const narrow=small(age,pattern,level),thick=wide(age,pattern,level);
+ for(const start of [0,12])for(let lane=0;lane<6;lane++)for(let r=0;r<7;r+=2){
+  const j=(start+lane)*7+r;
+  const left=endpoint(narrow,j),right=endpoint(narrow,j+42);
+  assert(left.scale.y>0&&right.scale.y>0);
+  assert(Math.abs(left.end[0]+right.end[0])<1e-4&&Math.abs(left.end[1]-right.end[1])<1e-4);
+  assert(Math.abs(2*left.scale.x-endpoint(thick,j).scale.x)<1e-5);
+  const tint=new THREE.Color(),other=new THREE.Color();
+  narrow.getColorAt(j,tint);narrow.getColorAt(j+42,other);
+  assert(tint.equals(other));
+ }
+}
+assert.equal(rocksLevel(null,"Quiet",0,.1,.6),0);
+assert(rocksLevel(null,"Build",.99,.2,.6)>rocksLevel(null,"Build",.1,.2,.6));
+assert(rocksPairGain(2,true,4,0,0)===1);
+const dark=small(0,1,0);
+for(let i=0;i<dark.count;i++)assert.equal(new THREE.Matrix4().fromArray(dark.instanceMatrix.array,i*16).elements[0],0);
+console.log("PASS: Red Rocks mirrored rays, colour, release, width ratio and dark output.");

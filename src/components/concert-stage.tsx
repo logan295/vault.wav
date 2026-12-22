@@ -98,10 +98,13 @@ void main(){
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`;
-export function ConcertSet({venue,floorPower,...bus}:{venue:number;floorPower:number}&StageBus){
- const parts=useMemo(()=>rig.house.concat(rig.sets[venue]??[]),[venue]);
- const uniforms=useMemo(()=>({ink:{value:new THREE.Color()},fire:{value:new THREE.Color()},beat:{value:0},power:{value:0},punch:{value:0},sweep:{value:0},form:{value:0}}),[]);
+export function ConcertSet({venue,floorPower,kinetic,...bus}:{kinetic?:boolean;venue:number;floorPower:number}&StageBus){
+ const parts=useMemo(()=>kinetic?rig.house:rig.house.concat(rig.sets[venue]??[]),[venue,kinetic]);
+ const floor=useRef<THREE.ShaderMaterial>(null);
+ const initial=useMemo(()=>({ink:{value:new THREE.Color()},fire:{value:new THREE.Color()},beat:{value:0},power:{value:0},punch:{value:0},sweep:{value:0},form:{value:0}}),[]);
  useFrame(()=>{
+  if(!floor.current)return;
+  const uniforms=floor.current.uniforms;
   const f=bus.frame.current,c=f.autoLightColors??bus.colors;
   uniforms.ink.value.set(c[0]);uniforms.fire.value.set(c[1]??c[0]);
   uniforms.beat.value=f.beat;uniforms.form.value=(f.direction?.cue.variant??0)%4;
@@ -110,7 +113,48 @@ export function ConcertSet({venue,floorPower,...bus}:{venue:number;floorPower:nu
  });
  return <group>
   <Rails key={venue} parts={parts} {...bus}/>
+  {kinetic && <PanoramaWings {...bus}/>}
   {[0,5,7,12].includes(venue)&&rig.rings.map((_,j)=><Crown key={j} venue={venue} bus={bus} j={j}/>)}
-  <mesh position={[0,-.04,7]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[38,25]}/><shaderMaterial vertexShader={MENAGERIE_VERTEX} fragmentShader={floorShader} uniforms={uniforms}/></mesh>
+  <mesh position={[0,-.04,7]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[38,25]}/><shaderMaterial vertexShader={MENAGERIE_VERTEX} fragmentShader={floorShader} ref={floor} uniforms={initial}/></mesh>
  </group>;
+}
+
+// Kinetic side wings for Panorama. Each housing pivots as one solid with
+// its recessed emitter and ribs. Keep the middle of the wall unobstructed.
+function PanoramaWings({frame,power,colors}:StageBus){
+ const parts=useRef<THREE.InstancedMesh>(null);
+ const [body,local,world,ink,trim,steel]=useMemo(()=>[new THREE.Object3D(),new THREE.Object3D(),new THREE.Matrix4(),new THREE.Color(),new THREE.Color(),new THREE.Color("#111825")] as const,[]);
+ useFrame(()=>{
+  const m=parts.current;if(!m)return;
+  const f=frame.current,c=f.autoLightColors??colors;
+  const sweep=f.concert?.sweep??0,open=f.concert?.opening??0;
+  const level=power*(f.lightGain??1);
+  let index=0;
+  function part(x:number,y:number,z:number,w:number,h:number,d:number,color:THREE.Color){
+   local.position.set(x,y,z);local.scale.set(w,h,d);local.updateMatrix();
+   world.multiplyMatrices(body.matrix,local.matrix);
+   m!.setMatrixAt(index,world);m!.setColorAt(index++,color);
+  }
+  for(const side of [-1,1])for(let i=0;i<6;i++)for(const half of [-1,1]){
+   const phi=f.beat*Math.PI/8+i*.74;
+   const wave=.5+.5*Math.sin(phi);
+   const lift=.5+.5*Math.cos(phi*2+half*.48);
+   const h=2.35+wave*1.85+.6*(f.build??0);
+   body.position.set(side*(6.25+1.74*i+.55*open),6.2+half*(1.2+h*.46+lift*.65),-3.66+lift*.92);
+   body.rotation.set(half*(.24+.35*wave),-side*(.32+.3*lift),side*half*(.36+.24*sweep+.18*open),"ZXY");
+   body.updateMatrix();
+   ink.set(c[i%3]??c[0]).multiplyScalar(level*(.09+.43*wave+.46*open));
+   trim.set(c[(i+1)%3]??c[0]).multiplyScalar(level*(.1+lift*.9));
+   part(0,0,0,1.24,h,.63,steel);
+   part(0,0,.33,.91,h-.28,.07,ink);
+   part(-side*.55,0,.34,.052,h-.11,.11,trim);
+   for(let j=0;j<7;j++)part(0,(j-3)*h/8,.4,1.14,.071,.125,steel);
+   part(0,half*(h*.5-.2),.41,.91,.11,.09,trim);
+  }
+  m.instanceMatrix.needsUpdate=true;
+  if(m.instanceColor)m.instanceColor.needsUpdate=true;
+ });
+ return <instancedMesh ref={parts} args={[undefined,undefined,24*11]} frustumCulled={false}>
+  <boxGeometry/><meshBasicMaterial fog={false}/>
+ </instancedMesh>;
 }
