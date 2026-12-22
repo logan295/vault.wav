@@ -450,7 +450,24 @@ export class SystemRhythm {
     // Require a clear attack in the mids as well as sub-bass. After a
     // deep breakdown even a sparse kick can carry the release.
     const minMidRatio = mean > loud * 0.28 ? 0.37 : 0.31;
-    if ((!subRelease && middle / samples < loud * minMidRatio) || edge / edgeCount > body * 0.31) return null;
+    if (!subRelease && middle / samples < loud * minMidRatio) return null;
+    // A short vocal tag after a stop can fill the last 80 ms with bass.
+    // Require a real gap, a fresh attack, and a stronger low end than
+    // anything in the tag before allowing a less abrupt bass edge.
+    if (edge / edgeCount > body * 0.31) {
+      if (edge / edgeCount > body * 0.5 || mean > loud * 0.35 || prior > body * 0.2 ||
+          recent > loud * 0.45 || peak > body * 0.7 || maxBass < body * 0.8 ||
+          middle / samples < loud * 0.4 || treble / samples < loud * 0.1 ||
+          this.history[this.history.length - 5].energy > loud * 0.65) return null;
+      let silence = 0;
+      for (let i = this.history.length - 4; i >= 0; i--) {
+        const frame = this.history[i];
+        if (onset.time - frame.time > 2 * interval) break;
+        silence = frame.energy < loud * 0.04 ? silence + 1 : 0;
+        if (silence >= 10) break;
+      }
+      if (silence < 10) return null;
+    }
     // A bass-heavy mix can hide the treble attack. Accept a mid-rich
     // return over a continuing riser if the bass more than doubles.
     // A fading tail followed by a lone sub note still needs a clear attack.

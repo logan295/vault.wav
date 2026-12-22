@@ -342,3 +342,22 @@ for (const gain of [1, 0.25]) {
     if (changed) assert.equal(frame.impactAt, 4.01);
   }
 }
+
+// A spoken tag can fill in the last fraction of a beat after a full
+// stop. Without the stop this same hit belongs to an ongoing groove.
+for (const stop of [false, true]) {
+  for (const gain of [1, 0.25]) {
+    const detector = new SystemRhythm();
+    let frame;
+    for (let tick = 1; tick <= 804; tick++) {
+      const bands = tick <= 640 ? [0.66, 0.57, 0.27, 0.1]
+        : stop && tick > 735 && tick <= 752 ? [0.004, 0.001, 0.002, 0.001]
+        : tick <= 790 ? [0.16, 0.05, 0.13, 0.04]
+        : tick <= 800 ? [0.34, 0.23, 0.22, 0.05]
+        : [0.69, 0.58, 0.3, 0.1];
+      frame = detector.push(tick / 100, ...bands.map((v) => v * gain), 140);
+    }
+    assert.equal(frame.impacts, Number(stop), "a vocal tag needs a preceding stop");
+    if (stop) assert.equal(frame.impactAt, 8.01);
+  }
+}
