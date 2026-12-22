@@ -278,3 +278,24 @@ function sharedGroove(sameIntro) {
 }
 assert.equal(sharedGroove(true), true);
 assert.equal(sharedGroove(false), false);
+
+// Silence and a common fade-in must not determine the next show's
+// identity. Resume normal matching when the gap clears the window.
+{
+  let seed = 531;
+  function band() {
+    return Array.from({ length: 360 }, (_, i) => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return i < 70 ? 0.0002 : (0.01 + seed / 4294967296) * Math.min(1, (i - 69) / 40);
+    });
+  }
+  const ref = { low: band(), high: band(), bpm: 145, anchor: 0, drops: [] };
+  const detector = new StageMatcher();
+  detector.load([ref]);
+  let lock;
+  for (let i = 0; i < 200; i++) {
+    for (let k = 1; k <= 4; k++) lock = detector.push((4 * i + k) / 100, ref.low[i], ref.high[i]);
+    if (i < 140) assert.equal(lock, null, "wait for a fingerprint with enough music");
+  }
+  assert.equal(lock?.ref, ref);
+}

@@ -93,6 +93,14 @@ export class StageMatcher {
     );
   }
   private search(time: number) {
+    // A second of near-silence followed by a fade can give unrelated
+    // recordings high correlation. Wait for music to fill this fingerprint
+    // before handing control to an indexed show. Keep the live detector on.
+    let quiet = 0;
+    for (let i = this.low.length - span; i < this.low.length; i++) {
+      quiet = this.low[i] < 0.0005 && this.high[i] < 0.0005 ? quiet + 1 : 0;
+      if (quiet >= 25) return null;
+    }
     const l = signature(this.low, this.low.length),
       h = signature(this.high, this.high.length);
     let best = 0,
@@ -119,12 +127,20 @@ export class StageMatcher {
     // Adjacent scans overlap almost completely. Shared drum loops can win
     // both scans on unrelated tracks, suppressing live drops. Check a
     // disjoint earlier passage when a match is less than decisive.
-    const past = Math.min(this.low.length, i) - span;
+    const past = Math.min(span, Math.min(this.low.length, i) - span);
     if (past >= span / 2 && best < 0.88) {
       const bass = correlation(this.low.slice(0, -span), found.ref.low, i - span, past);
       const highs = correlation(this.high.slice(0, -span), found.ref.high, i - span, past);
       const agreement = (bass + highs) / 2;
       if (agreement < (best < 0.78 ? 0.5 : 0.24)) return null;
+    }
+    // Longer shared loops may even agree across two windows. When a
+    // third is available, check that both bands followed the same music.
+    if (best < 0.85 && this.low.length >= span * 3 && i >= span * 3) {
+      const earlier = i - span * 2;
+      const bass = correlation(this.low.slice(0, span), found.ref.low, earlier, span);
+      const highs = correlation(this.high.slice(0, span), found.ref.high, earlier, span);
+      if (Math.min(bass, highs) < (best < 0.78 ? 0.5 : 0.22)) return null;
     }
     if (i > span) {
       const left = this.score(found.ref, i - 1),
@@ -152,7 +168,7 @@ export class StageMatcher {
     this.low.push(this.sumLow / 4);
     this.high.push(this.sumHigh / 4);
     this.sumLow = this.sumHigh = this.count = 0;
-    if (this.low.length > span * 2) {
+    if (this.low.length > span * 3) {
       this.low.shift();
       this.high.shift();
     }
