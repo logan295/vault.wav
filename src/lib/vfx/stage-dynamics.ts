@@ -12,9 +12,9 @@ export function wallLevel(gain:number, cut:boolean){
 
 // Short radial reveal at the start of each phrase. Skip the outgoing look
 // completely on a drop so the new downbeat lands on the first rendered frame.
-export function logoTransition(beat:number,age:number|null|undefined){
-  const position=Math.max(0,beat)%32;
-  if(beat<32||position>=.85||(age!=null&&age<=position+.025))return 1;
+export function logoTransition(beat:number,age:number|null|undefined,period:number){
+  const position=Math.max(0,beat)%period;
+  if(beat<period||position>=.85||(age!=null&&age<=position+.025))return 1;
   const x=position/.85;
   return x*x*(3-2*x);
 }

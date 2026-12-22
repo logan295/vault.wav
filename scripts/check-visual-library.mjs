@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {LOGO_FIRST,LOGO_LOOKS,logoPrint} from "../src/lib/vfx/ketamind-logos.ts";
+import {LOGO_BEATS,LOGO_FIRST,LOGO_LOOKS,logoPrint} from "../src/lib/vfx/ketamind-logos.ts";
 import {readFileSync,statSync} from "node:fs";
 import {ROCKS_ALT,ROCKS_AUTO,ROCKS_LOOKS,ROCKS_SCULPTURES,ROCKS_PRINT,isRocks,rocksAt} from "../src/lib/vfx/red-rocks.ts";
 import {TRIPPY_LOOPS,CONCERT_LOOKS} from "../src/lib/vfx/trippy-show.ts";
@@ -15,8 +15,8 @@ for(let i=0;i<LOGO_LOOKS.length;i++){
   assert.equal(logoPrint(60+i),-10-i);
 }
 for(let i=0;i<=16;i++){
-  assert.equal(logoPrint(59,i*32),-10-i%16);
-  assert.equal(logoPrint(59,i*32+31.99),-10-i%16);
+  assert.equal(logoPrint(59,i*LOGO_BEATS),-10-i%16);
+  assert.equal(logoPrint(59,(i+1)*LOGO_BEATS-.01),-10-i%16);
 }
 assert.equal(logoPrint(76),undefined);
 const cues=venueScore("visual-picker",2,8);

@@ -1,4 +1,4 @@
-// Shared WebGL / Godot shader. Linear RGB out. 32 beats = 4 pi radians.
+// Shared WebGL / Godot shader. Linear RGB out. 128 beats = 16 pi radians.
 // Texture is numerical distance data, not an sRGB image.
 export const LOGO_ART=`
 float kmField(vec2 p){
@@ -107,7 +107,7 @@ float kmSculpt(vec2 p,float id,float t,float h){
  }
  return clamp(f*216.,-74.,74.);
 }
-vec3 kmShow(vec2 p,float id,float t,float amp){
+vec3 kmShow(vec2 p,float id,float t,float amp,vec4 music){
  float h=clamp(amp,0.,1.);
  float r=length(p),a=atan(p.y,p.x+.00001);
  vec2 q=p*(1.05-.044*h+.022*cos(t*2.));
@@ -172,14 +172,57 @@ vec3 kmShow(vec2 p,float id,float t,float amp){
   q+=vec2(.08,-.12)*cos(slice*3.+t*2.)*(.12+.88*snap);
   q.y+=.11*sin(3.*x-t*2.);
  }
- // 4 beats readable, 8 to unfold, 12 in the sculpture, 8 to resolve.
- float barBeat=mod(t*2.54647908947,32.);
- float morph=smoothstep(4.,12.,barBeat)*(1.-smoothstep(24.,32.,barBeat));
+ // One song-position clock drives the whole sequence. Drops interrupt
+ // the current form without resetting the phrase or the material motion.
+ float barBeat=mod(t*2.54647908947,128.);
+ float sub=clamp(music.x,0.,1.),rise=clamp(music.y,0.,1.);
+ float age=max(0.,music.z);
+ float releaseMix=step(0.,music.z)*(1.-smoothstep(6.,16.,age));
+ float crest=releaseMix*exp(-age*1.45);
+ float morph=max(releaseMix,smoothstep(4.,16.,barBeat)*(1.-smoothstep(116.,128.,barBeat)));
  float bridge=4.*morph*(1.-morph);
+ // Leave the opening and closing lettering clean, including glitch prints.
+ float roll=smoothstep(0.,7.,min(barBeat,128.-barBeat));
+ q=mix(p*1.04,q,.085+.915*roll);
  vec2 flow=vec2(sin(4.*y+t+id),cos(3.*x-t+id))*.16*bridge;
  float inkDistance=kmField(q+flow);
  float form=inkDistance;
- if(morph>0.)form=kmSculpt(p-flow,id,t,h);
+ float facets=smoothstep(24.,36.,barBeat)*(1.-smoothstep(52.,66.,barBeat));
+ float tunnel=smoothstep(52.,66.,barBeat)*(1.-smoothstep(84.,98.,barBeat));
+ float lace=smoothstep(84.,98.,barBeat)*(1.-smoothstep(110.,122.,barBeat));
+ float style=mod(floor(music.w+.5)+id,4.);
+ // Distinct downbeats: an iris, a spiral plunge, a liquid split, a lens inversion.
+ vec4 mode=1.-step(vec4(.5),abs(vec4(0.,1.,2.,3.)-style));
+ vec3 shape=mix(vec3(facets,tunnel,lace),mode.xyz,releaseMix);
+ float lens=releaseMix*mode.w;
+ float drift=t*.125+id*1.713;
+ float rib=4.+mod(id*3.,7.);
+ float portal=log(1.+r*3.)*3.2-t*.75;
+ if(morph>.00001){
+  vec2 z=p-flow;
+  float bend=.21*sin(3.*r-drift*3.)+.095*cos(rib*a+2.*drift);
+  float pull=1.+.14*rise-.038*sub-.16*crest;
+  z*=pull;
+  // Rotate each reflected sector around a moving off-centre pivot.
+  float sector=6.2831853/rib;
+  float fold=abs(mod(a+drift+.5*sector,sector)-.5*sector);
+  float ray=fold*2.6+drift*1.5+bend;
+  vec2 mirrorCell=vec2(cos(ray),sin(ray))*r*pull*1.48-vec2(.64*cos(drift),.57*sin(2.*drift));
+  z=mix(z,mirrorCell,shape.x);
+  // Cylindrical depth wraps the original sculpture around a receding throat.
+  float helix=a+1.28*portal+.38*sin(rib*a+drift)+.2*sub;
+  float shell=.76+.36*cos(2.7*portal+.8*sin(3.*a+drift));
+  vec2 funnel=shell*vec2(cos(helix),sin(helix))*smoothstep(.0,.22,r);
+  z=mix(z,funnel,shape.y);
+  // A folded stream of material filaments, then a return to open space.
+  vec2 current=vec2(sin(4.*y+t*.75+sin(3.*x-drift)),cos(3.*x-t*.5+cos(5.*y+drift)));
+  vec2 tide=kmRot(z+current*(.29+.09*sub),bend*1.9);
+  z=mix(z,tide,shape.z);
+  z=mix(z,kmRot(z,.7*sin(4.*r-age*.57)+drift)*1.35/(.37+dot(z,z)),lens);
+  form=kmSculpt(z,id,t+.26*sin(drift)+.15*rise,h);
+  float trace=sin(2.3*portal+rib*a+sin(4.*a-drift))*.5+.5;
+  form+=shape.z*(5.*sin(form*.22+t)+7.*(trace-.5));
+ }
  float d=mix(inkDistance,form,morph)+bridge*(7.+4.*sin(x*7.+t)*cos(5.*y-t));
  float aa=clamp(fwidth(d)*.56,.16,3.5);
  float mask=smoothstep(-aa,aa,d);
@@ -352,6 +395,15 @@ vec3 kmShow(vec2 p,float id,float t,float amp){
  vec3 coat=face*(.51+.44*keyLight+.2*n.z)+polish*(vec3(.93,.97,1.)*(.56*softbox+.83*pow(max(spec,0.),24.))+rim*.57*fresnel);
  face=mix(face,coat,morph);
  bg*=1.-morph*(.42+.34*kmLine(d,.08));
+ // Contour reflections travel with the evolving surface, in the look's
+ // own palette. Reserve the bright edge for the first instant of the hit.
+ float iridescence=.5+.5*sin(.29*d+3.*portal+rib*a-drift);
+ vec3 pearl=mix(rim,rim.zxy,.38*iridescence);
+ float veins=kmLine(sin(.21*d+sin(3.*a+drift)+t),9.);
+ float etched=shape.z+.45*shape.x+.67*lens;
+ face+=pearl*(.32*etched*veins+.24*shape.y*iridescence)*morph;
+ bg+=pearl*(.22*shape.y*kmLine(sin(portal*3.+sin(rib*a+drift)),7.)+.12*etched*veins)*morph;
+ face+=pearl*crest*.26;
  vec3 c=mix(bg,face,mask);
  c=mix(c,rim,line*.84)+rim*glow*(.16+.28*h);
  c*=.88+.12*cos(.75*r)+.08*h;

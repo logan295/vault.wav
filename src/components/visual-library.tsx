@@ -3,7 +3,7 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {Check,LayoutGrid,Search,X} from "lucide-react";
 import {ROCKS_ALT,ROCKS_AUTO,ROCKS_LOOKS,ROCKS_SCULPTURES} from "@/lib/vfx/red-rocks";
-import {LOGO_AUTO,LOGO_FIRST,LOGO_LOOKS} from "@/lib/vfx/ketamind-logos";
+import {LOGO_BEATS,LOGO_AUTO,LOGO_FIRST,LOGO_LOOKS} from "@/lib/vfx/ketamind-logos";
 import {STUDIO_LOOKS} from "@/lib/vfx/studio-shader";
 import {CONCERT_LOOKS,TRIPPY_LOOPS} from "@/lib/vfx/trippy-show";
 import type {VfxClip} from "@/lib/vfx/types";
@@ -19,7 +19,7 @@ const motif=(index:number,title:string,category:string,group:string):Tile=>({
 });
 const builtins:Tile[]=[
   motif(-1,"Song sync","Auto","Song direction"),
-  motif(LOGO_AUTO,"Ketamind · Auto","Auto",LOGO_LOOKS.length+" logos · 32 beats each"),
+  motif(LOGO_AUTO,"Ketamind · Auto","Auto",LOGO_LOOKS.length+" looks · "+LOGO_BEATS+" beats each"),
   motif(ROCKS_AUTO,"Red Rocks · Auto","Auto","12 rotating sculptures"),
   {id:"auto",title:"Curated mix",category:"Auto",group:"Video on drops",poster:"/vj-loops/thumbs/mantissa-064.jpg",choice:{kind:"mix"}},
   ...LOGO_LOOKS.map((name,i)=>motif(LOGO_FIRST+i,name,"Ketamind","KETAMIND / Live logo")),

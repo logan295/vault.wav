@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {follow,wallLevel,logoTransition} from '../src/lib/vfx/stage-dynamics.ts';
-import {logoPrint} from '../src/lib/vfx/ketamind-logos.ts';
+import {LOGO_BEATS,logoPrint} from '../src/lib/vfx/ketamind-logos.ts';
 for (const hz of [24,30,60,120]) {
  let x=0;
  for(let i=0;i<hz;i++)x=follow(x,1,1/hz,.23,.12);
@@ -9,13 +9,18 @@ for (const hz of [24,30,60,120]) {
 assert.equal(wallLevel(0,false),0);
 assert.equal(wallLevel(.065,true),.065);
 assert(wallLevel(.75,false)>.75);
+assert.equal(LOGO_BEATS,128);
+for (const beat of [0,32,64,96,127.99]){
+  assert.equal(logoTransition(beat,null,LOGO_BEATS),1);
+  assert.equal(logoPrint(59,beat),-10);
+}
 for(let i=1;i<=16;i++){
- const beat=i*32;
+ const beat=i*LOGO_BEATS;
  assert.equal(logoPrint(59,beat),-10-i%16);
- assert.equal(logoTransition(beat,null),0);
- assert.equal(logoTransition(beat,0),1);
- assert.equal(logoTransition(beat+.27,.27),1);
- assert.equal(logoTransition(beat+.85,null),1);
+ assert.equal(logoTransition(beat,null,LOGO_BEATS),0);
+ assert.equal(logoTransition(beat,0,LOGO_BEATS),1);
+ assert.equal(logoTransition(beat+.27,.27,LOGO_BEATS),1);
+ assert.equal(logoTransition(beat+.85,null,LOGO_BEATS),1);
 }
 console.log('PASS: frame-rate independent decay, blackout, cut and 16 phrase changes.');
 
