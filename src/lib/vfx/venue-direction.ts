@@ -47,5 +47,5 @@ export function venueScore(key:string,venue:number,count:number,offset=0) {
     };
   });
 }
-export type CueDirection={cue:VenueCue;laser:number;light:number;auto:boolean;print?:number};
+export type CueDirection={cue:VenueCue;laser:number;light:number;auto:boolean;print?:number;reel?:number;mirage?:number;opacity?:number};
 export type VenueCue=ReturnType<typeof venueScore>[number];

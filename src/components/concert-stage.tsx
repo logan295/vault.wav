@@ -52,7 +52,7 @@ function Rails({parts,frame,power,colors}:{parts:number[][]}&StageBus){
   for(let i=0;i<12;i++){
    const lane=variant%2?11-i:i;
    const wave=Math.pow(.5+.5*Math.cos(clock*Math.PI*.5-lane*Math.PI/6),3);
-   const glow=(.19+.66*wave+.22*f.hit+.56*(f.concert?.opening??0))*power*(f.lightGain??1);
+   const glow=(.069+.46*wave+.16*f.hit+.56*(f.concert?.opening??0))*power*(f.lightGain??1);
    buses[i].copy(a).lerp(b,.5+.5*Math.cos(i*.57+f.beat*.28)).multiplyScalar(glow);
   }
   for(let i=0;i<parts.length;i++)m.setColorAt(i,buses[parts[i][7]]??iron);
@@ -77,20 +77,52 @@ function Crown({venue,bus,j}:{venue:number;bus:StageBus;j:number}){
 
 const floorShader=`
 varying vec2 vUv;uniform vec3 ink,fire;uniform float beat,power,punch,sweep,form;
+uniform sampler2D wallImage;
+uniform float wallGain,mirror,saturation;
+float grit(vec2 uv){
+ vec3 k=fract(uv.xyx*vec3(.1031,.103,.0973));
+ k+=dot(k,k.yzx+33.33);
+ return fract((k.x+k.y)*k.z);
+}
 void main(){
  vec2 p=(vUv-.5)*vec2(38.,-25.);
- // Uneven brushed panels break up the pools of reflected light.
- float grain=fract(sin(dot(floor(p*vec2(13.,83.)),vec2(15.74,37.19)))*12723.1);
- float sheen=.49+.17*sin(p.y*116.+sin(p.x*3.)*3.)+.34*grain;
- float ripple=.055*sin(p.y*21.+p.x)+.09*(grain-.5);
- p.x+=ripple;
+ vec2 panel=p*vec2(.48,.68);
+ vec2 offset=abs(fract(panel)-.5);
+ vec2 clearance=offset/max(fwidth(panel),vec2(.00001));
+ float seam=1.-smoothstep(.0,1.2,min(clearance.x,clearance.y));
+ float polish=grit(floor(panel+.5));
+ float grain=grit(floor(p*vec2(8.,58.)));
+ float grooves=sin(p.y*104.+sin(p.x*2.)*2.);
+ float brushed=mix(.58,.92,grain)+.078*grooves;
+ float ripple=.035*grooves+.094*(grain-.5);
+ vec3 reflection=vec3(0.);
+ // Intersect the reflected camera ray with the real LED plane. Reuse
+ // the wall's mip chain as the roughness filter, with no second camera.
+ vec2 world=p+vec2(0.,7.);
+ float dz=cameraPosition.z-world.y;
+ if(wallGain>0. && dz>.01 && world.y>-5.){
+   float t=(world.y+5.)/dz;
+   vec2 hit=vec2(world.x+(world.x-cameraPosition.x)*t,-.04+(cameraPosition.y+.04)*t);
+   vec2 coord=(hit-vec2(0.,6.52))/vec2(34.,12.88)+.5;
+   vec2 gate=smoothstep(vec2(0.),vec2(.055),min(coord,1.-coord));
+   coord+=vec2(.12*ripple,ripple*(.23+.48*polish));
+   if(mirror>.5)coord.x=abs(coord.x-.5)*2.;
+   float level=2.9+polish*1.18+.73*min(1.,t);
+   vec3 image=textureLod(wallImage,coord,level).rgb;
+   vec3 blur=textureLod(wallImage,coord,level+2.).rgb;
+   image=mix(image,blur,.43);
+   float grey=dot(image,vec3(.2126,.7152,.0722));
+   float grazing=1.-clamp((cameraPosition.y+.04)/dz,0.,1.);
+   reflection=max(vec3(0.),mix(vec3(grey),image,saturation))*wallGain*gate.x*gate.y
+             *(.25+.46*grazing*grazing)*brushed;
+ }
+ // The moving pools remain available to video and direct shader visuals.
  float beams=0.;
  for(int i=0;i<5;i++){
-  float x=abs(p.x)-(float(i)*2.9+.65+sin(beat*.26+float(i))*.46+sweep);
+  float x=abs(p.x+ripple)-(float(i)*2.9+.65+sin(beat*.26+float(i))*.46+sweep);
   beams+=exp(-abs(x)*2.4);
  }
  vec3 col=mix(ink,fire,.5+.5*sin(p.x*1.25+beat*.36));
- float g=min(abs(fract(p.x*.45)-.5),abs(fract(p.y*.45)-.5));
  vec2 uv=vec2(p.x*.68,p.y+8.);
  float r=length(uv);
  if(form>.5)r=abs(uv.y)+abs(uv.x)*.7;
@@ -98,18 +130,20 @@ void main(){
  if(form>2.5)r=abs(uv.y)+1.65*sin(abs(uv.x)*1.42+beat*.785);
  float front=abs(r-18.*(1.-punch));
  float shock=punch*(.7*exp(-front*5.)+.21*exp(-abs(front-.65)*7.));
- float roughness=.48+.34*grain;
- float falloff=1.-smoothstep(.04,.54,abs(vUv.y-.5));
+ float falloff=1.-smoothstep(.17,.51,abs(vUv.y-.5));
  float pool=exp(-abs(p.y+4.)*.19)*exp(-abs(p.x)*.071);
- float reflected=(.016+.43*beams*sheen+(.012+.048*beams)*exp(-g*120.)+pool*roughness*.26)*falloff;
- gl_FragColor=vec4(col*power*(shock+reflected),1.);
+ float reflected=.006+(.23*beams+.11*pool)*brushed*(.72+.36*polish);
+ vec3 sheen=col*power*(shock+reflected)+reflection;
+ gl_FragColor=vec4(sheen*falloff*(1.-.59*seam),1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`;
 export function ConcertSet({venue,floorPower,kinetic,...bus}:{kinetic?:boolean;venue:number;floorPower:number}&StageBus){
  const parts=useMemo(()=>kinetic?rig.house:rig.house.concat(rig.sets[venue]??[]),[venue,kinetic]);
  const floor=useRef<THREE.ShaderMaterial>(null);
- const initial=useMemo(()=>({ink:{value:new THREE.Color()},fire:{value:new THREE.Color()},beat:{value:0},power:{value:0},punch:{value:0},sweep:{value:0},form:{value:0}}),[]);
+ const deck=useRef<THREE.Group>(null);
+ const initial=useMemo(()=>({ink:{value:new THREE.Color()},fire:{value:new THREE.Color()},beat:{value:0},power:{value:0},punch:{value:0},sweep:{value:0},form:{value:0},
+  wallImage:{value:null},wallGain:{value:0},mirror:{value:0},saturation:{value:1}}),[]);
  useFrame(()=>{
   if(!floor.current)return;
   const uniforms=floor.current.uniforms;
@@ -119,12 +153,33 @@ export function ConcertSet({venue,floorPower,kinetic,...bus}:{kinetic?:boolean;v
   uniforms.sweep.value=f.concert?.sweep??0;uniforms.punch.value=f.concert?.opening??0;
   uniforms.power.value=floorPower*(.7*(f.lightGain??1)+.3*(f.screenGain??1));
  });
- return <group>
+ // The screen group is a sibling of the set. Inspect its first child
+ // after offscreen renders, so resolution changes and unmounts take
+ // effect in the same frame. Never retain an old render target.
+ function bindWall(){
+  if(!floor.current)return;
+  const u=floor.current.uniforms;
+  u.wallGain.value=0;
+  u.wallImage.value=null;
+  const stage=deck.current?.parent;
+  if(!stage||!floorPower)return;
+  for(const group of stage.children){
+   const wall=group.children[0];
+   if(!wall?.userData.concertImage || !(wall instanceof THREE.Mesh))continue;
+   const source=wall.material.uniforms;
+   u.wallImage.value=wall.userData.concertImage;
+   u.wallGain.value=floorPower*(source.gain?.value??1)*(source.opacity?.value??1);
+   u.mirror.value=source.mirror?.value??0;
+   u.saturation.value=source.saturation?.value??1;
+   break;
+  }
+ }
+ return <group ref={deck}>
   <ConcertHouse venue={venue} {...bus}/>
   <Rails key={venue} parts={parts} {...bus}/>
   {kinetic && <PanoramaWings {...bus}/>}
   {[0,5,7,12].includes(venue)&&rig.rings.map((_,j)=><Crown key={j} venue={venue} bus={bus} j={j}/>)}
-  <mesh position={[0,-.04,7]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[38,25]}/><shaderMaterial vertexShader={MENAGERIE_VERTEX} fragmentShader={floorShader} ref={floor} uniforms={initial}/></mesh>
+  <mesh onBeforeRender={bindWall} position={[0,-.04,7]} rotation={[-Math.PI/2,0,0]}><planeGeometry args={[38,25]}/><shaderMaterial vertexShader={MENAGERIE_VERTEX} fragmentShader={floorShader} ref={floor} uniforms={initial}/></mesh>
  </group>;
 }
 
@@ -144,26 +199,26 @@ function PanoramaWings({frame,power,colors}:StageBus){
    world.multiplyMatrices(body.matrix,local.matrix);
    m!.setMatrixAt(index,world);m!.setColorAt(index++,color);
   }
-  for(const side of [-1,1])for(let i=0;i<6;i++)for(const half of [-1,1]){
+  for(const side of [-1,1])for(let i=0;i<4;i++)for(const half of [-1,1]){
    const phi=f.beat*Math.PI/8+i*.74;
    const wave=.5+.5*Math.sin(phi);
    const lift=.5+.5*Math.cos(phi*2+half*.48);
-   const h=2.07+wave*1.74+.6*(f.build??0);
-   body.position.set(side*(9.32+1.23*i+.55*open),6.2+half*(1.2+h*.46+lift*.65),-3.66+lift*.92);
-   body.rotation.set(half*(.24+.35*wave),-side*(.32+.3*lift),side*half*(.36+.24*sweep+.18*open),"ZXY");
+   const h=1.05+wave*.76+.42*(f.build??0);
+   body.position.set(side*(10.38+1.05*i+.36*open),6.42+half*(4.75-h*.31+lift*.45),-3.88+lift*.44);
+   body.rotation.set(half*(.18+.28*wave),-side*(.3+.23*lift),side*half*(.49+.18*sweep+.24*open),"ZXY");
    body.updateMatrix();
-   ink.set(c[i%3]??c[0]).multiplyScalar(level*(.027+.14*wave+.25*open));
-   trim.set(c[(i+1)%3]??c[0]).multiplyScalar(level*(.1+lift*.9));
-   part(0,0,0,1.24,h,.63,steel);
-   part(0,0,.33,.74,h-.28,.07,ink);
-   part(-side*.55,0,.34,.052,h-.11,.11,trim);
-   for(let j=0;j<7;j++)part(0,(j-3)*h/8,.4,1.14,.039,.105,steel);
-   part(0,half*(h*.5-.2),.41,.91,.11,.09,trim);
+   ink.set(c[i%3]??c[0]).multiplyScalar(level*(.016+.064*wave+.2*open));
+   trim.set(c[(i+1)%3]??c[0]).multiplyScalar(level*(.056+lift*.44+.36*open));
+   part(0,0,0,.55,h,.36,steel);
+   part(0,0,.185,.34,h-.18,.042,ink);
+   part(-side*.225,0,.19,.032,h-.084,.064,trim);
+   for(let j=0;j<4;j++)part(0,(j-1.5)*h/5,.217,.5,.027,.069,steel);
+   part(0,half*(h*.5-.12),.19,.37,.056,.052,trim);
   }
   m.instanceMatrix.needsUpdate=true;
   if(m.instanceColor)m.instanceColor.needsUpdate=true;
  });
- return <instancedMesh ref={parts} args={[undefined,undefined,24*11]} frustumCulled={false}>
+ return <instancedMesh ref={parts} args={[undefined,undefined,16*8]} frustumCulled={false}>
   <boxGeometry/><meshBasicMaterial fog={false}/>
  </instancedMesh>;
 }

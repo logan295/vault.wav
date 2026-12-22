@@ -38,15 +38,17 @@ varying vec3 color,normalV,viewPos;varying vec2 uv0;
 void main(){
  vec3 n=normalize(normalV);
  vec3 v=normalize(-viewPos);
- float rim=pow(1.-clamp(abs(dot(n,v)),0.,1.),3.);
+ float rim=pow(1.-clamp(abs(dot(n,v)),0.,1.),4.);
  vec3 refl=reflect(-v,n);
  float strip=exp(-abs(abs(refl.x)-.68)*32.)+.7*exp(-abs(refl.y-.42)*26.);
  float air=exp(-.016*max(0.,-viewPos.z-12.));
- float shade=.45+.36*n.z+.23*n.y+.12*n.x;
+ float shade=.4+.28*n.z+.19*n.y+.09*n.x;
  vec2 edge=min(uv0,1.-uv0);
- float trim=1.-smoothstep(.004,.024,min(edge.x,edge.y));
- vec3 metal=color*(shade+trim*.38)+vec3(.027,.034,.044)*(rim+.24*trim+strip*(.4+rim));
- gl_FragColor=vec4(mix(vec3(.006,.009,.017),metal,air),1.);
+ // Pixel-sized bevels preserve the long edges of the trusses in wide shots.
+ vec2 pixels=edge/max(fwidth(uv0),vec2(.00001));
+ float trim=1.-smoothstep(.2,1.22,min(pixels.x,pixels.y));
+ vec3 metal=color*(shade+trim*.38)+vec3(.019,.025,.039)*(.5*rim+.21*trim+strip*(.36+rim));
+ gl_FragColor=vec4(mix(vec3(.0015,.0025,.004),metal,air),1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`;
@@ -71,7 +73,11 @@ function houseParts(venue:number){
    strut(x,y-.095,x+1,next-.095,z,.056,(Math.abs(i-17)+k*3)%12);
    if(i%2===0){
     box(x,y+.29,z,.092,.75,.24);
-    box(x,y-.22,z,.37,.42,.42);
+    // An underslung lamp with a yoke, heat sink and recessed aperture.
+    box(x,y-.22,z,.37,.42,.42,0,-2);
+    box(x,y-.045,z,.51,.058,.48);
+    for(const side of [-1,1])box(x+.219*side,y-.166,z,.045,.28,.19);
+    box(x,y-.406,z+.07,.4,.043,.48);
     box(x,y-.28,z+.215,.27,.15,.077,(x/18)*.25,(Math.abs(x)+k*2)%12);
    }
    if(i%4===0&&k<4)box(x,y+.34,z+1.7,.17,.14,3.56);
@@ -80,6 +86,8 @@ function houseParts(venue:number){
  for(const sign of [-1,1]){
   for(let k=0;k<8;k++){
    const z=-5+k*3.2,x=sign*17.72;
+   // Open the back of the amphitheatre to expose the sandstone.
+   if(venue===2 && k<3)continue;
    box(x,7,z,.62,14.5,.68);
    box(x-sign*.34,7,z,.055,13.8,.085,0,k%12);
    for(let n=0;n<7;n++)box(x,1+n*2,z+1.6,.18,.14,3.75,0,-1,n%2?.55:-.55);
@@ -89,6 +97,17 @@ function houseParts(venue:number){
     for(let n=-2;n<=2;n++)box(x-sign*1.58,y+.58,z+n*.64,.05,.91,.06);
     box(x-sign*1.58,y+.99,z,.06,.05,3.25);
    }
+  }
+  // Short landing strips on the service steps and suspended speaker bridles.
+  for(const x of [14.99,15.85]){
+   const top=roofHeight(venue,x,1);
+   strut(sign*x,11.95,sign*15.42,top,-2.79,.036);
+  }
+  box(sign*15.42,12.05,-2.79,1.44,.12,1.12);
+  for(let j=0;j<4;j++){
+   const x=sign*(3.01+j*.625);
+   box(x,.095,-.05,.38,.036,.29,0,-2);
+   box(x,.122,.098,.25,.019,.029,0,3*j);
   }
   // Flown line arrays with a curved toe, driver grilles and lower subs.
   for(let i=0;i<11;i++){
@@ -121,7 +140,11 @@ varying vec2 p;
 void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 const airFragment=`
 uniform vec3 a,b;uniform float clock,power,venue;varying vec2 p;
-float hash(vec2 v){return fract(sin(dot(v,vec2(41.36,71.27)))*13433.71);}
+float hash(vec2 v){
+ vec3 q=fract(v.xyx*vec3(.1031,.1030,.0973));
+ q+=dot(q,q.yzx+33.33);
+ return fract((q.x+q.y)*q.z);
+}
 float noise(vec2 p){
  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.)),f.x),f.y);
@@ -131,13 +154,14 @@ void main(){
  float cloud=noise(q)+.51*noise(q*2.45+clock*.075)+.19*noise(q*6.7);
  vec3 rgb=mix(a,b,smoothstep(.3,1.38,cloud));
  float corona=exp(-abs(p.y-.52)*6.)*(.05+.29*cloud*cloud);
- float g=1.-smoothstep(.004,.04,abs(fract(q.x*3.)-.5));
+ // Faint moonlit haze on the upper clouds, far below LED white.
+ vec3 haze=vec3(.019,.04,.077)*smoothstep(.45,1.33,cloud);
  vec2 cell=p*vec2(380.,170.);
  float star=smoothstep(.987,1.,hash(floor(cell)))*(1.-smoothstep(.08,.27,length(fract(cell)-.5)));
  // Layered ridgelines with distant practical lights below the haze.
  float ridge=.42+.15*noise(vec2(p.x*16.,venue))+.028*noise(vec2(p.x*77.,venue));
  float nearRidge=.37+.12*noise(vec2(p.x*22.,venue+10.));
- vec3 sky=rgb*(corona+.028*g)+star*vec3(.8,.88,1.)*.52;
+ vec3 sky=rgb*corona*.56+haze+star*vec3(.8,.88,1.)*.66;
  sky=mix(rgb*.049,sky,smoothstep(ridge-.002,ridge+.002,p.y));
  sky=mix(rgb*.014+star*vec3(1.,.53,.22)*.48,sky,smoothstep(nearRidge-.002,nearRidge+.002,p.y));
  gl_FragColor=vec4(power*sky,1.);
@@ -162,10 +186,10 @@ export function ConcertHouse({venue,frame,power,colors,backgroundOnly=false}:{ba
   if(!m)return;
   for(let i=0;i<12;i++){
    const w=.5+.5*Math.sin(f.beat*.785+venue*.68-i*.524);
-   lanes[i].copy(u.a.value).lerp(u.b.value,w).multiplyScalar(light*(.09+.57*w*w*w+.32*f.hit+.49*drive));
+   lanes[i].copy(u.a.value).lerp(u.b.value,w).multiplyScalar(light*(.035+.42*w*w*w+.16*f.hit+.43*drive));
   }
-  lanes[12].setRGB(.019,.026,.04).lerp(u.a.value,.092*light);
-  lanes[13].setRGB(.005,.007,.011).lerp(u.b.value,.022*light);
+  lanes[12].setRGB(.009,.013,.021).lerp(u.a.value,Math.min(.15,.038*light));
+  lanes[13].setRGB(.002,.003,.005).lerp(u.b.value,Math.min(.08,.012*light));
   for(let j=0;j<parts.length;j++){
    const lane=parts[j].lane;
    m.setColorAt(j,lanes[lane<0?11-lane:lane]);
@@ -195,17 +219,23 @@ varying vec3 rock,face;
 void main(){
  vec3 n=normalize(face);
  float x=abs(rock.x),y=rock.y;
- float bed=y-.46*x+.16*sin(x*1.1)+.052*sin(rock.z*3.);
- float grain=fract(sin(dot(floor(rock*43.),vec3(31.17,78.14,43.83)))*4391.);
- float layer=.61+.17*sin(bed*14.)+.11*cos(bed*31.)+.11*grain;
- float crease=smoothstep(.015,.125,abs(fract(bed*1.12)-.48));
- vec3 clay=mix(vec3(.13,.045,.022),vec3(.58,.221,.088),layer)*(.46+.54*crease);
- vec3 fromFoot=vec3(sign(rock.x)*19.,-.5,2.)-rock;
- float front=.16+.84*max(0.,dot(n,normalize(fromFoot)));
- float light=.19+2.7/(1.+dot(fromFoot,fromFoot)*.019);
+ // Sloping sandstone strata, separated at the bedding planes. Filter
+ // the tight bands when distant to keep the crags stable on camera cuts.
+ float bed=y-.53*x+.105*sin(x*1.7)+.044*sin(rock.z*3.);
+ float detail=1.-smoothstep(.02,.15,fwidth(bed));
+ float grain=fract(sin(dot(floor(rock*32.),vec3(31.17,78.14,43.83)))*4391.);
+ float layer=.56+.17*sin(bed*4.7)+.13*cos(bed*11.)+detail*(.073*cos(bed*43.)+.14*grain);
+ float crease=smoothstep(.012,.159,abs(fract(bed*.84)-.5));
+ vec3 clay=mix(vec3(.135,.021,.009),vec3(.83,.236,.065),layer)*(.38+.62*crease);
+ vec3 fromFoot=vec3(sign(rock.x)*13.5,-.3,.9)-rock;
+ float front=.14+.86*max(0.,dot(n,normalize(fromFoot)));
+ float light=3.7/(1.+dot(fromFoot,fromFoot)*.023);
  float sweep=.5+.5*sin(.39*clock+x*.83+y*.23);
- vec3 wash=mix(a,b,sweep)*vec3(.32,.29,.24);
- gl_FragColor=vec4((clay+wash)*power*light*front+clay*.037,1.);
+ float rim=max(0.,dot(n,vec3(-.51*sign(rock.x),.81,.27)));
+ vec3 wash=mix(a,b,sweep)*vec3(.19,.155,.14);
+ vec3 amber=clay*(.9*light*front+.28*rim);
+ vec3 moon=vec3(.034,.033,.042)*rim*layer;
+ gl_FragColor=vec4((amber+wash*rim*rim)*power+clay*.033+moon,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`;
@@ -214,14 +244,18 @@ function Sandstone({uniforms}:{uniforms:Record<string,T.IUniform>}){
   const vertices:number[]=[],indices:number[]=[];
   for(const hand of [-1,1]){
    const start=vertices.length/3;
-   for(let i=0;i<=96;i++){
-    const x=11+i*.255;
-    const peak=6.5+10*Math.exp(-(((x-21.6)/5.3)**2))+2.4*Math.cos(x*1.08+hand)+1.1*Math.cos(x*2.7)+.53*Math.sin(i*2.53);
+   for(let i=0;i<=132;i++){
+    const x=12.8+i*.163;
+    const peak=7.4+9.7*Math.exp(-(((x-18.8)/4.8)**2))+1.8*Math.cos(x*1.05+hand)+1.1*Math.cos(x*2.7)+.43*Math.sin(i*2.53);
     for(let j=0;j<=52;j++){
      const y=-1+(peak+1)*j/52;
-     const bed=y-.46*x+.22*Math.sin(x);
-     const z=-11+Math.min(13,Math.max(0,x-16)*1.64)+1.05*Math.sin(x*2.38-y*.43)+.4*Math.cos(bed*5.7)+.19*Math.cos(8*x+j*7);
-     vertices.push(hand*x,y,z);
+     const bed=y-.53*x+.105*Math.sin(x*1.7);
+     const escarpment=Math.min(1,i/15);
+     const shelf=.44*Math.sin(bed*2.55)+.16*Math.cos(bed*5.28)+.086*Math.cos(8*x+j*7);
+     // Curl behind the wall along the inner edge. The outcrops protrude
+     // through its last two metres, leaving room for downstage fixtures.
+     const z=-7+3.25*escarpment+Math.max(0,x-17)*.31+escarpment*(.53*Math.sin(x*2.38-y*.43+hand)+shelf);
+     vertices.push(hand*(x+.57*Math.sin(y*.72+hand)+.11*Math.cos(bed*3.2)),y,z);
      if(i && j){
       const k=start+i*53+j;
       if(hand>0)indices.push(k-54,k-1,k,k-54,k,k-53);

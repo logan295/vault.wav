@@ -159,3 +159,10 @@ body:has(.library-show:not([hidden]) .stage-desk:not([data-source="library"])) .
 @container show (max-width:1100px){
   .system-monitor .mac-track {flex-basis:100%}
 }
+
+.stage-desk .show-tools .infinite-trigger {
+ color:#e5d8ff;background:#271c3d;border-color:#5d477f;gap:6px;
+}
+.stage-desk .show-tools .infinite-trigger[aria-pressed=true] {
+ background:#472a76;border-color:#ba99ff;color:#fff;
+}

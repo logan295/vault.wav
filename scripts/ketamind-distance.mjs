@@ -1,12 +1,13 @@
-// Supply the original transparent 2172 x 724 Ketamind.png, not the old stage decal.
-// Preserve the silhouette and remove the tiny halftone holes in the ink.
+// Build a 4x4 distance atlas. Each mark gets its own padded field; no
+// neighbouring print can leak into the animated bevel or shadow.
 import sharp from 'sharp';
 import {copyFile} from 'node:fs/promises';
-if(!process.argv[2])throw Error('Usage: node scripts/ketamind-distance.mjs /path/to/Ketamind.png');
-const w=4096,h=2304,count=w*h;
-const mask=await sharp(process.argv[2]).flatten({background:'#000'}).extractChannel('red').median(5)
- .resize(3472,1158,{fit:'fill'}).extend({left:301,right:323,top:570,bottom:576,background:{r:0,g:0,b:0,alpha:0}})
- .raw().toBuffer();
+import {marks,markSvg} from './ketamind-marks.mjs';
+const w=2048,h=1152,count=w*h;
+if(marks.length!==16)throw Error('Expected sixteen vector masters');
+const atlas=Buffer.alloc(count*16);
+for(let tile=0;tile<marks.length;tile++){
+const mask=await sharp(Buffer.from(markSvg(tile,w))).flatten().extractChannel('red').raw().toBuffer();
 if(mask.length!==count)throw Error('Expected a single-channel ink mask');
 const inside=Uint8Array.from(mask,x=>Number(x>=128));
 const d=new Float32Array(count).fill(10000);
@@ -21,10 +22,15 @@ for(const sign of [1,-1]){
 // Keep subpixel edge precision, compress distant glow samples.
 const values=Buffer.alloc(count);
 for(let i=0;i<count;i++){
- const v=d[i]/4;
+ const v=d[i]/2;
  const code=v<8?v*8:64+(v-8)*.875;
  values[i]=128+(inside[i]?1:-1)*Math.min(127,Math.round(code));
 }
+for(let y=0;y<h;y++){
+ const offset=(Math.floor(tile/4)*h+y)*4*w+(tile%4)*w;
+ values.copy(atlas,offset,y*w,(y+1)*w);
+}
+}
 const out='public/vfx/ketamind-field.png';
-await sharp(values,{raw:{width:w,height:h,channels:1}}).toColourspace('b-w').png().toFile(out);
+await sharp(atlas,{raw:{width:w*4,height:h*4,channels:1}}).toColourspace('b-w').png().toFile(out);
 await copyFile(out,'desktop/stage/ketamind-field.png');

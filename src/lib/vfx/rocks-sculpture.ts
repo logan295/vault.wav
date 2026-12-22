@@ -22,6 +22,10 @@ varying vec3 n,p,finish;
 void main(){
   vec3 N=normalize(n),V=normalize(-p),R=reflect(-V,N);
   float edge=pow(1.-clamp(dot(N,V),0.,1.),3.);
+  float polish=clamp(finish.z,0.,1.);
+  // Soft reflected edges and a secondary, wavelength-dependent clear coat.
+  float clear=abs(dot(R,normalize(vec3(.81,.43,.38)))-.35);
+  vec3 spectral=.5+.5*cos(vec3(.15,2.24,4.33)+edge*11.+4.*R.y+1.9*R.x+clock*.35);
   vec3 ink=mix(key,fill,finish.x);
   float wrap=.5+.5*dot(N,normalize(vec3(-.5,.9,.4)));
   // Moving soft boxes and narrow strip reflections in brushed black chrome.
@@ -37,9 +41,10 @@ void main(){
   float sky=smoothstep(.04,.86,R.y);
   vec3 reflection=mix(accent,fill,sky)*(.044+.115*sky+.17*bounce);
   vec3 steel=ink*(.035+.18*wrap*wrap+.39*edge)+(spec+reflection)*(.14+finish.z*.86)+edge*.09;
-  vec3 color=steel*(.19+.81*finish.z)+finish.y*(ink*(.66+.34*wrap)+.22*edge);
-  float depth=max(0.,-p.z-10.);
-  gl_FragColor=vec4(color*exp(-.105*depth)+key*.031*(1.-exp(-.11*depth)),1.);
+  vec3 glaze=(.21*spectral*edge+exp(-clear*46.)*(vec3(.38)+.36*spectral))*polish;
+  vec3 color=steel*(.105+.83*polish)+glaze+finish.y*(ink*(.58+.32*wrap)+.14*edge);
+  float depth=max(0.,-p.z-9.4);
+  gl_FragColor=vec4(color*exp(-.105*depth)+key*.014*(1.-exp(-.11*depth)),1.);
 }`;
 
 const tau=Math.PI*2;
@@ -96,7 +101,7 @@ export function createSculpture(){
   for(const mesh of batches)mesh.count=0;
   const t=time,drive=.6*bass+.4*pulse;
   const w=wonk,step=beat*Math.PI/4,roll=Math.sin(step*.5),snap=Math.sin(step);
-  const shake=w*(.036+.072*drive+.1*opening);
+  const shake=w*(.021+.04*drive+.064*opening);
   uniforms.wonk.value=w;
   uniforms.accent.value.set(["#ff148d","#ffe72f","#ff32ae","#bf00ff","#2afaff","#ec3eff"][id]);
   uniforms.key.value.set(paints[id][0]);uniforms.fill.value.set(paints[id][1]);uniforms.clock.value=t;
@@ -108,35 +113,50 @@ export function createSculpture(){
    uniforms.accent.value.offsetHSL(shift,0,0);
   }
   const yaw=.24*Math.sin(t*.23)+shake*roll,pitch=.14*Math.sin(t*.36)+shake*.44*snap;
-  camera.position.set(1.18*Math.sin(t*.19)+w*1.07*roll,.65*Math.sin(t*.32)+w*.44*Math.sin(step*.64),12.65+build*1.83-.4*opening+.56*Math.cos(t*.37)+w*(.85-.52*snap-.52*drive));
+  camera.position.set(1.18*Math.sin(t*.19)+w*.74*roll,.65*Math.sin(t*.32)+w*.3*Math.sin(step*.64),12.65+build*1.83-.4*opening+.56*Math.cos(t*.37)+w*(.85-.52*snap-.52*drive));
   camera.lookAt(0,0,0);
-  camera.rotateZ(.05*Math.sin(t*.27)+w*(.054*snap+.047*roll));
-  // Receding banks of armoured ribs with recessed luminous inserts.
+  camera.rotateZ(.05*Math.sin(t*.27)+w*(.032*snap+.036*roll));
+  // Recessed radial fins are anchored to a travelling outer cage. The
+  // screen centre is left clear, even on the closest camera approach.
   group(0,0,0,0,0,0);
-  for(let j=0;j<15;j++){
-   const q=(j+t*.58%15)%15;
-   const z=3.8-q*2.34,fade=Math.min(1,q,15-q);
-   const a=q*.38+t*.38;
+  const blades=9+id%3*3;
+  for(let j=0;j<blades;j++){
+   const q=(j+t*.37%blades+blades)%blades;
+   const a=q*.52+t*.32+id*.86;
+   const fade=Math.min(1,q,blades-q);
+   const z=2.5-q*2.25;
    for(const sign of [-1,1]){
-    const x=sign*(6.2+.83*Math.cos(a)+w*(2.36+1.2*Math.sin(a+step*.24))),ry=-sign*.6;
+    const x=sign*(8.64+.91*Math.cos(a)+.64*w*Math.sin(a+step*.24));
+    const trim=.25+.75*Math.pow(.5+.5*Math.cos(a-step*.25),4);
     const tint=id===1?Number(sign>0):.48+.46*Math.sin(a);
-    place(panel,x,0,z,(1.72-w*.7)*Math.max(.001,fade),10-w*4.,1.27,.15*Math.sin(a)+w*.52*roll,ry,sign*.18*Math.cos(a),tint,.008,.06);
-    for(let k=-1;k<=1;k++){
-     const y=k*2.96;
-     place(bar,x-sign*.98,y,z+.46,.14,2.65,.17,0,ry,sign*.15,tint,fade*(.17+.73*drive+.63*Math.pow(.5+.5*Math.sin(a-y),5)));
-    }
+    const tilt=sign*(.37*Math.sin(a)+.17*roll);
+    const y=(id%2===0?1.15:2.14)*Math.sin(a*1.28);
+    const height=3.18+3.21*trim+1.16*opening;
+    place(panel,x,y,z,1.46*Math.max(.001,fade),height,1.35,.22*snap,-sign*.68,tilt,tint,.001,.12);
+    place(bar,x-sign*.39,y,z+.83,.07,height*.93,.09,.22*snap,-sign*.68,tilt,tint,fade*trim*(.3+drive+.65*opening));
    }
-   const r=4.6+.33*Math.cos(a);
-   ring(hoop,r,z-6.5,0.5,.38*fade,.16*Math.sin(a),.34*Math.cos(a));
+   if(id===2||id===5||variation)ring(hoop,4.75+.72*Math.cos(a),z-8,.5,.12*fade,.11*Math.sin(a),.63*Math.cos(a));
   }
-  for(let side=-1;side<=1;side+=2){
-   group(side*(5.47+w*1.6),w*1.7*Math.sin(step*.4+side),-1.55-w*1.5,pitch,-side*.86,side*t*.18,1.06-w*.29);
-   ring(rim,2.86,0,Number(side>0),.09);
-   ring(hoop,2.57,.17,Number(side>0),1.45);
-   tickRing(52,2.34,.18,side*t*.2,.45,Number(side>0));
-   for(let k=0;k<12;k++){
-    const a=tau*k/12;
-    place(panel,1.88*Math.cos(a),1.88*Math.sin(a),.12*Math.sin(3*a+t),1.22,.69,.75,.32,.28,a+.28,Number(side>0),.07);
+  // Suspended satellites describe different orbits for each sculpture.
+  // Reuse the room's existing batches and keep the foreground in focus.
+  for(const side of [-1,1]){
+   const ph=t*.34+side*.93+id;
+   group(side*(6.3+.94*Math.sin(ph)),1.44*Math.cos(ph),-3.6+1.23*Math.cos(ph),pitch,-side*.49,side*t*.18,.8);
+   if(id%3===0){
+    for(let j=0;j<7;j++){
+     const a=t*.6+j*.29,r=1.18+.13*j;
+     ring(j%3?hoop:rim,r,-j*.22,j%2,.19+.15*drive,a,a*.32);
+    }
+   }else if(id%3===1){
+    for(let j=0;j<14;j++){
+     const a=j*tau/14,r=1.9+.36*Math.sin(ph+3*a);
+     place(crystal,r*Math.cos(a),r*Math.sin(a),.8*Math.sin(3*a+t),.22,.28,.81,a,ph,a,j%2,.094);
+    }
+   }else{
+    for(let j=0;j<12;j++){
+     const a=j*tau/12,twist=t*.54+a;
+     place(panel,Math.cos(a)*1.92,Math.sin(a)*1.92,Math.sin(twist*3.),1.54,.21,.29,twist,.27,a+.43,j%2,.14);
+    }
    }
   }
   group(0,0,0,pitch,yaw,0,1+.12*opening+.028*drive);

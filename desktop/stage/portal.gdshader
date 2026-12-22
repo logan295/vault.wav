@@ -930,9 +930,11 @@ vec3 venueField(vec2 p,float mode,float t,vec3 cold,vec3 hot,float kick,vec4 cue
  return space;
 }
 
-float kmField(vec2 p){
- vec2 v=(p-vec2(0.,-.035))*vec2(.28125,.5)+.5;
- float code=texture(uKeta,clamp(v,vec2(.001),vec2(.999))).r*255.-128.;
+float kmField(float id,vec2 p){
+ // Four by four signed distance atlas. Both renderers flip the PNG vertically.
+ vec2 tile=vec2(mod(id,4.),3.-floor(id*.25));
+ vec2 v=p*vec2(.28125,.5)+.5;
+ float code=texture(uKeta,.25*(tile+clamp(v,vec2(.002),vec2(.998)))).r*255.-128.;
  return sign(code)*(min(abs(code),64.)*.125+max(abs(code)-64.,0.)/.875);
 }
 float kmHash(vec2 p){return fract(sin(dot(p,vec2(12.83,78.71)))*43758.5453);}
@@ -1108,13 +1110,15 @@ vec3 kmShow(vec2 p,float id,float t,float amp,vec4 music){
  float age=max(0.,music.z);
  float releaseMix=step(0.,music.z)*(1.-smoothstep(6.,16.,age));
  float crest=releaseMix*exp(-age*1.45);
- float morph=max(releaseMix,smoothstep(4.,16.,barBeat)*(1.-smoothstep(116.,128.,barBeat)));
+ float morph=max(releaseMix,smoothstep(8.,20.,barBeat)*(1.-smoothstep(116.,128.,barBeat)));
  float bridge=4.*morph*(1.-morph);
  // Leave the opening and closing lettering clean, including glitch prints.
  float roll=smoothstep(0.,7.,min(barBeat,128.-barBeat));
- q=mix(p*1.04,q,.085+.915*roll);
+ q=mix(p*1.045,q,.42*roll);
+ // Keep the emblem legible while the stage first breathes in.
+ q*=1.+roll*(.028*rise-.035*sub+.024*sin(t*.625+id));
  vec2 flow=vec2(sin(4.*y+t+id),cos(3.*x-t+id))*.16*bridge;
- float inkDistance=kmField(q+flow);
+ float inkDistance=kmField(id,q+flow);
  float form=inkDistance;
  float facets=smoothstep(24.,36.,barBeat)*(1.-smoothstep(52.,66.,barBeat));
  float tunnel=smoothstep(52.,66.,barBeat)*(1.-smoothstep(84.,98.,barBeat));
@@ -1130,7 +1134,7 @@ vec3 kmShow(vec2 p,float id,float t,float amp,vec4 music){
  if(morph>.00001){
   vec2 z=p-flow;
   float bend=.21*sin(3.*r-drift*3.)+.095*cos(rib*a+2.*drift);
-  float pull=1.+.14*rise-.038*sub-.16*crest;
+  float pull=1.+.17*rise-.084*sub-.21*crest;
   z*=pull;
   // Rotate each reflected sector around a moving off-centre pivot.
   float sector=6.2831853/rib;
@@ -1148,15 +1152,48 @@ vec3 kmShow(vec2 p,float id,float t,float amp,vec4 music){
   vec2 tide=kmRot(z+current*(.29+.09*sub),bend*1.9);
   z=mix(z,tide,shape.z);
   z=mix(z,kmRot(z,.7*sin(4.*r-age*.57)+drift)*1.35/(.37+dot(z,z)),lens);
-  form=kmSculpt(z,id,t+.26*sin(drift)+.15*rise,h);
+  // Give each family its own long orbit. The 128-beat carrier sweeps
+  // through every 16-beat gesture without ever rewinding its fast motion.
+  float carrier=drift+.34*sin(drift*2.+id);
+  float arc=sin(carrier+2.2*r);
+  vec2 orbit=vec2(cos(carrier),sin(2.*carrier));
+  float family=mod(id,4.);
+  if(family<.5){
+   z=kmRot(z,.46*arc+.17*sub)+.135*orbit;
+  }else if(family<1.5){
+   z*=1.+.19*cos(3.*a+carrier*2.)+.11*arc;
+   z.y+=.14*sin(3.*z.x+carrier);
+  }else if(family<2.5){
+   z+=.145*vec2(sin(z.y*3.+carrier),cos(z.x*3.-carrier));
+   z=kmRot(z,.26*arc-.11*rise);
+  }else{
+   z=kmRot(z,.38*sin(carrier*2.+r));
+   z*=1.+.16*arc+.08*sin(carrier*3.+a*2.);
+  }
+  // The drop launches a travelling pressure front, followed by a second
+  // deformation on the next bar. Bass controls excursion, not playback speed.
+  if(releaseMix>0.){
+   float shock=kmLine(r-age*.91,4.)+.55*kmLine(r-(age-4.)*.86,5.);
+   float torque=(.27+.44*sub+.23*h)*releaseMix;
+   float twist=sin(4.*r-age*1.5707963+carrier);
+   vec2 recoil=vec2(cos(rib*a+age*.785398),sin(rib*a-age*.785398));
+   z=kmRot(z,torque*(twist+.54*shock)*(1.-2.*mod(id,2.)));
+   z*=1.+torque*(.27*cos(5.*a+age*1.5707963)-.28*shock);
+   z+=torque*(.15+.13*shock)*recoil*smoothstep(.0,.35,r);
+  }
+  form=kmSculpt(z,id,t+.46*sin(drift)+.18*rise,h);
   float trace=sin(2.3*portal+rib*a+sin(4.*a-drift))*.5+.5;
   form+=shape.z*(5.*sin(form*.22+t)+7.*(trace-.5));
  }
+ // Negative-space echo of the original mark passes through the object
+ // once in the third phrase. Keep drop geometry free of type overlays.
+ float stamp=smoothstep(68.,78.,barBeat)*(1.-smoothstep(80.,90.,barBeat))*(1.-releaseMix);
+ form=mix(form,min(form,-inkDistance-1.8),stamp);
  float d=mix(inkDistance,form,morph)+bridge*(7.+4.*sin(x*7.+t)*cos(5.*y-t));
  float aa=clamp(fwidth(d)*.56,.16,3.5);
  float mask=smoothstep(-aa,aa,d);
  float line=1.-smoothstep(aa,aa+.87,abs(d));
- vec2 grad=vec2(kmField(q+vec2(.009,0.))-kmField(q-vec2(.009,0.)),kmField(q+vec2(0.,.009))-kmField(q-vec2(0.,.009)))*.19;
+ vec2 grad=vec2(kmField(id,q+vec2(.009,0.))-kmField(id,q-vec2(.009,0.)),kmField(id,q+vec2(0.,.009))-kmField(id,q-vec2(0.,.009)))*.19;
  vec3 n=normalize(vec3(-grad*exp(-.046*max(0.,d)),.38+.02*max(d,0.)));
  // Surface normals from the moving relief. Account for flipped stage UVs.
  vec2 slope=vec2(dFdx(d)*sign(dFdx(p.x)),dFdy(d)*sign(dFdy(p.y)));
@@ -1187,7 +1224,7 @@ vec3 kmShow(vec2 p,float id,float t,float amp,vec4 music){
   bg+=vec3(1.,.105,.014)*(.2*kmDashes(speed,13.)+.55*kmLine(z.y-.69,140.)+.55*kmLine(z.y+.69,140.));
   for(int i=8;i>=1;i--){
    float j=float(i);
-   float v=kmField(q+vec2(.033,-.041)*j*(.82+.16*sin(t*2.)));
+   float v=kmField(id,q+vec2(.033,-.041)*j*(.82+.16*sin(t*2.)));
    bg=mix(bg,vec3(1.,.024,.008)*(.17+.72*kmLine(v,1.)),(1.-morph)*smoothstep(-1.,1.,v));
   }
   face=mix(vec3(1.,.085,.01),vec3(1.,.94,.69),smoothstep(-.45,.34,y+.09*stripe+.22*n.y));
@@ -1224,7 +1261,7 @@ vec3 kmShow(vec2 p,float id,float t,float amp,vec4 music){
   vec2 z=kmRot(p,.14);
   float row=floor(z.y*1.32+.5);
   vec2 v=vec2((fract(z.x/2.94+.5+row*t/6.283185)-.5)*2.94,z.y-row/1.32);
-  float ghost=mix(kmField(v*1.14),form-7.,morph);
+  float ghost=mix(kmField(id,v*1.14),form-7.,morph);
   bg=vec3(.028+.24*kmLine(ghost,.55)+.1*kmLine(ghost-6.,.95));
   float reg=kmDashes(z.x*2.5,66.)*kmDashes(z.y*2.5,8.);
   bg+=vec3(.78)*reg;
@@ -1269,7 +1306,7 @@ vec3 kmShow(vec2 p,float id,float t,float amp,vec4 music){
   // Bone-white bas-relief with cobalt cut edges.
   float s=sin(4.*x+sin(y*6.+t)+t)+cos(5.*y+stripe);
   bg=vec3(.87,.855,.79)*(.76+.2*cos(9.*s)+.045*cos(38.*s));
-  bg*=1.-.72*(1.-morph)*kmLine(kmField(q+vec2(-.046,.07)),.07);
+  bg*=1.-.72*(1.-morph)*kmLine(kmField(id,q+vec2(-.046,.07)),.07);
   face=vec3(.035,.12,.57)*(.5+.45*light)+vec3(.28,.62,1.)*pow(max(0.,spec),5.);
   rim=vec3(.03,.08,.24);
  }else if(id<11.5){
@@ -1333,6 +1370,20 @@ vec3 kmShow(vec2 p,float id,float t,float amp,vec4 music){
  face+=pearl*(.32*etched*veins+.24*shape.y*iridescence)*morph;
  bg+=pearl*(.22*shape.y*kmLine(sin(portal*3.+sin(rib*a+drift)),7.)+.12*etched*veins)*morph;
  face+=pearl*crest*.26;
+ // Reflections travel around the object once over the full chapter.
+ float sweep=kmLine(sin(2.*a+drift+1.8*r),3.);
+ bg+=pearl*(.12+.15*sub)*sweep*roll*kmLine(d,.033);
+ face+=pearl*(.095+.14*rise)*sweep*roll;
+ if(releaseMix>0.){
+  float shellEdge=kmLine(abs(d)-9.-6.*sin(4.*a-age*1.57),.56);
+  bg+=mix(pearl,pearl.yzx,.35)*releaseMix*(.23+.48*sub)*shellEdge;
+  face=mix(face,face.zxy,.28*releaseMix*(.5+.5*sin(portal+age*.7854)));
+ }
+ // Keep isolated lettering and fine antennae distinct from the larger set.
+ float border=(1.-morph)*(1.-smoothstep(5.,15.,abs(d)));
+ vec3 inkShadow=id>9.5&&id<10.5?vec3(.94,.92,.82):vec3(.014,.012,.036);
+ bg=mix(bg,inkShadow,.83*border);
+ if(id>9.5&&id<10.5)face*=.84+.16*morph;
  vec3 c=mix(bg,face,mask);
  c=mix(c,rim,line*.84)+rim*glow*(.16+.28*h);
  c*=.88+.12*cos(.75*r)+.08*h;

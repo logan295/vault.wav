@@ -4,6 +4,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {Check,LayoutGrid,Search,X} from "lucide-react";
 import {ROCKS_ALT,ROCKS_AUTO,ROCKS_LOOKS,ROCKS_SCULPTURES} from "@/lib/vfx/red-rocks";
 import {LOGO_BEATS,LOGO_AUTO,LOGO_FIRST,LOGO_LOOKS} from "@/lib/vfx/ketamind-logos";
+import {INFINITE_AUTO,MIRAGE_AUTO,MIRAGE,MIRAGE_BEATS} from "@/lib/vfx/mirage";
 import {STUDIO_LOOKS} from "@/lib/vfx/studio-shader";
 import {CONCERT_LOOKS,TRIPPY_LOOPS} from "@/lib/vfx/trippy-show";
 import type {VfxClip} from "@/lib/vfx/types";
@@ -19,9 +20,12 @@ const motif=(index:number,title:string,category:string,group:string):Tile=>({
 });
 const builtins:Tile[]=[
   motif(-1,"Song sync","Auto","Song direction"),
+  motif(INFINITE_AUTO,"Infinite Auto","Auto","Red Rocks · 4K · 24 looks"),
+  motif(MIRAGE_AUTO,"Mirage · Auto","Auto",MIRAGE.length+" scenes · "+MIRAGE_BEATS+" beats each"),
   motif(LOGO_AUTO,"Ketamind · Auto","Auto",LOGO_LOOKS.length+" looks · "+LOGO_BEATS+" beats each"),
   motif(ROCKS_AUTO,"Red Rocks · Auto","Auto","12 rotating sculptures"),
   {id:"auto",title:"Curated mix",category:"Auto",group:"Video on drops",poster:"/vj-loops/thumbs/mantissa-064.jpg",choice:{kind:"mix"}},
+  ...MIRAGE.map(({title},i)=>motif(MIRAGE_AUTO+1+i,title,"Mirage","Kinetic sculpture")),
   ...LOGO_LOOKS.map((name,i)=>motif(LOGO_FIRST+i,name,"Ketamind","KETAMIND / Live logo")),
   ...ROCKS_LOOKS.map(({name},i)=>motif(ROCKS_AUTO+1+i,name,"Red Rocks","3D sculpture")),
   ...ROCKS_SCULPTURES.map((name,i)=>motif(ROCKS_ALT+i,name,"Red Rocks","3D sculpture")),
@@ -31,7 +35,7 @@ const builtins:Tile[]=[
     poster:"/vfx/showcase/studio-"+index+".jpg",choice:{kind:"studio",index}}))
 ];
 // Interleave the live families. Do not auto-play imported or archived clips.
-const groups=["Ketamind","Red Rocks","Concert","Studio","Originals"].map(category=>builtins.filter(t=>t.category===category));
+const groups=["Ketamind","Mirage","Red Rocks","Concert","Studio","Originals"].map(category=>builtins.filter(t=>t.category===category));
 export const tourLooks=Array.from({length:Math.max(...groups.map(g=>g.length))},(_,i)=>groups.flatMap(g=>g[i]?[g[i]]:[])).flat();
 const video=(clip:VfxClip,archive:boolean):Tile=>({
   id:clip.src,title:clip.label,category:archive?"Archive":clip.src.startsWith("/api/")?"Imports":"Videos",
@@ -85,7 +89,7 @@ export function VisualLibrary({clips,active,onChoose,onStage,onTour}:{
           <button type="button" className="shelf-close" aria-label="Close visual library" onClick={()=>dialog.current?.close()}><X size={18}/></button>
         </header>
         <nav aria-label="Visual categories">
-          {["All","Auto","Ketamind","Red Rocks","Concert","Originals","Studio","Videos","Imports","Archive"].map(c=>{
+          {["All","Auto","Ketamind","Mirage","Red Rocks","Concert","Originals","Studio","Videos","Imports","Archive"].map(c=>{
             const count=c==="All"?items.length-archive.length:counts.get(c)??0;
             if(!count&&!(c==="Archive"&&error))return null;
             return <button type="button" key={c} aria-pressed={category===c}

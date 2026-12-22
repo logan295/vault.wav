@@ -120,7 +120,7 @@ void main(){
  vec2 q=local.xy-gaze;
  float radius=length(q),ang=atan(q.y,q.x);
  float iris=.59+.08*bass;
- float pupil=.25+.095*bass+.14*slam+.047*sin(t*2.);
+ float pupil=.235+.06*bass+.095*slam+.038*sin(t*2.);
  float fiber=wave(ang*77.+2.2*sin(ang*16.+radius*14.)+sin(radius*39.-t));
  float halo=exp(-abs(radius-iris+.062)*52.);
  vec3 white=mix(vec3(.92,.96,1.),bColor,smoothstep(.45,1.,length(local.xy))*.67);
@@ -131,6 +131,11 @@ void main(){
  color=mix(vec3(.003,.001,.012),color,smoothstep(pupil,pupil+.012,radius));
  color+=bColor*.68*exp(-abs(radius-pupil)*120.);
  color*=.41+.59*max(dot(n,normalize(vec3(-.2,.4,.93))),0.);
+ // A refracted limbal ring, wet corneal stripe and fine angular crypts.
+ vec3 ray=reflect(-v,n);
+ float crypt=wave(ang*142.+sin(ang*21.+radius*34.)*3.+radius*17.);
+ color+=cColor*.33*crypt*smoothstep(pupil,pupil+.028,radius)*(1.-smoothstep(iris-.15,iris,radius));
+ color+=vec3(.5,.68,.8)*exp(-abs(ray.y+.26*ray.x-.52)*65.)*smoothstep(.62,1.,ray.z);
  color+=vec3(1.7)*smoothstep(.89,1.,1.-distance(q,vec2(-.16,.23)));
  color+=vec3(1.)*smoothstep(.957,1.,1.-distance(q,vec2(-.032,.284)));
  color+=bColor*pow(1.-max(dot(v,n),0.),2.)*.85;
@@ -156,8 +161,8 @@ void main(){
  float x=st.x*TAU;
  float y=st.y;
  float spin=sin(x*5.+y*11.+t*.69);
- float phase=x*12.+y*9.+t*.5;
- float roll=y*53.+t*2.35+spin*1.36;
+ float phase=x*(5.+look)+y*(9.+look*2.)+t*.5;
+ float roll=y*(32.+look*3.)+t*1.46+spin*1.36;
  float check=sin(phase)*cos(roll);
  float trail=wave(x*24.+spin+look*2.);
  float chase=pow(wave(y*23.+beat*.785398+spin),8.);
@@ -168,7 +173,7 @@ void main(){
  float edge=exp(-13.*abs(check));
  float ripple=pow(wave(y*24.+beat*.785+spin*.68),6.);
  vec3 rgb=hue*(.012+tile*.083+edge*.14+ripple*.16)+bColor*edge*ripple*.38;
- gl_FragColor=vec4((rgb*.62+bColor*hatch*(.08+.42*chase)+hue*.075*chase)*(1.-smoothstep(.62,1.,y))*(.67+.49*bass+.16*air),1.);
+ gl_FragColor=vec4((rgb*.32+bColor*hatch*(.034+.26*chase)+hue*.034*chase)*(1.-smoothstep(.62,1.,y))*(.67+.49*bass+.16*air),1.);
 }`;
 
 // The six alternate prints have their own moving surfaces. Surface coordinates
