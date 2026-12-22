@@ -46,10 +46,14 @@ func capture() throws {
 
     let analyzer = Analyzer(rate: format.mSampleRate)
     let output = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "womp.system-audio.output"))
-    output.schedule(deadline: .now(), repeating: .milliseconds(25))
+    output.schedule(deadline: .now(), repeating: .milliseconds(20))
     output.setEventHandler {
-        guard let frame = analyzer.take() else { return }
-        print("\(frame[0]) \(frame[1]) \(frame[2]) \(frame[3])")
+        let frames = analyzer.take()
+        guard !frames.isEmpty else { return }
+        print(frames.map { frame in
+            let b = frame.bands
+            return "\(frame.tick) \(b[0]) \(b[1]) \(b[2]) \(b[3])"
+        }.joined(separator: " "))
         fflush(stdout)
     }
     var ioID: AudioDeviceIOProcID?
@@ -79,12 +83,26 @@ final class Analyzer {
     private let lowAlpha: Float
     private let midAlpha: Float
     private let lock = NSLock()
-    private var latest = SIMD4<Float>(repeating: 0)
-    private var updated = false
+    // Aggregate 10 ms windows on the audio clock. Do not time transients from
+    // Electron delivery or discard attacks between dispatch timer callbacks.
+    struct Window {
+        let tick: Int
+        let bands: SIMD4<Float>
+    }
+    private var ring = Array(repeating: Window(tick: 0, bands: .zero), count: 32)
+    private var written = 0
+    private var read = 0
+    private var tick = 0
+    private let samplesPerTick: Double
+    private var untilNext: Double
+    private var accumulated = 0
+    private var powers = SIMD4<Float>(repeating: 0)
     private var low: Float = 0
     private var belowHigh: Float = 0
 
     init(rate: Double) {
+        samplesPerTick = rate / 100
+        untilNext = samplesPerTick
         lowAlpha = Float(1 - exp(-2 * .pi * 180 / rate))
         midAlpha = Float(1 - exp(-2 * .pi * 2_500 / rate))
     }
@@ -96,32 +114,45 @@ final class Analyzer {
         let count = Int(buffer.mDataByteSize) / MemoryLayout<Float>.size / channels
         guard count > 0 else { return }
         let samples = data.assumingMemoryBound(to: Float.self)
-        var powers = SIMD4<Float>(repeating: 0)
+        let right = channels == 1 && buffers.count > 1 && buffers[1].mDataByteSize >= buffer.mDataByteSize
+            ? buffers[1].mData?.assumingMemoryBound(to: Float.self) : nil
         for frame in 0..<count {
             let first = samples[frame * channels]
-            let second = channels > 1 ? samples[frame * channels + 1] : first
+            let second = channels > 1 ? samples[frame * channels + 1] : (right?[frame] ?? first)
             // Pick the louder channel so out-of-phase stereo doesn't disappear.
             let value = abs(first) >= abs(second) ? first : second
             low += lowAlpha * (value - low)
             belowHigh += midAlpha * (value - belowHigh)
             let bands = SIMD4(value, low, belowHigh - low, value - belowHigh)
             powers += bands * bands
+            accumulated += 1
+            untilNext -= 1
+            if untilNext > 0 { continue }
+            tick += 1
+            let rms = (powers / Float(accumulated)).squareRoot()
+            powers = .zero
+            accumulated = 0
+            untilNext += samplesPerTick
+            // Audio must never block on the consumer.
+            if lock.try() {
+                ring[written % ring.count] = Window(tick: tick, bands: rms)
+                written += 1
+                lock.unlock()
+            }
         }
-        guard lock.try() else { return }
-        for i in 0..<4 {
-            let rms = sqrt(powers[i] / Float(count))
-            latest[i] = max(rms, latest[i] * 0.94)
-        }
-        updated = true
-        lock.unlock()
     }
 
-    func take() -> SIMD4<Float>? {
+    func take() -> [Window] {
+        var frames: [Window] = []
+        frames.reserveCapacity(32)
         lock.lock()
         defer { lock.unlock() }
-        guard updated else { return nil }
-        updated = false
-        return latest
+        read = max(read, written - ring.count)
+        while read < written {
+            frames.append(ring[read % ring.count])
+            read += 1
+        }
+        return frames
     }
 }
 

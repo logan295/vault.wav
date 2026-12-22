@@ -51,10 +51,10 @@ module.exports = function registerSystemAudio(ipcMain, root, origin, getWindow) 
     child.on('close', () => fail(stderr.trim() || 'Mac audio input stopped. Try connecting again.'));
     createInterface({ input: child.stdout }).on('line', line => {
       if (capture?.child !== child) return;
-      const bands = line.trim().split(' ').map(Number);
-      if (bands.length !== 4 || !bands.every(Number.isFinite)) return;
+      const windows = line.trim().split(' ').map(Number);
+      if (!windows.length || windows.length > 160 || windows.length % 5 || !windows.every(Number.isFinite)) return;
       clearTimeout(capture.timeout);
-      publish({ bands });
+      publish({ windows });
     });
   });
   return stop;

@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { SystemRhythm } from "../src/lib/live-sync/system-rhythm.ts";
+
+function session() {
+  const tracker = new SystemRhythm();
+  let tick = 0;
+  return (seconds, bpm, { offset = 0, gain = 1, manual = null, breakdown = false } = {}) => {
+    let frame;
+    for (let n = 0; n < seconds * 100; n++) {
+      const phase = (((n / 100 + offset) * bpm) / 60) % 1;
+      const kick = breakdown ? 0 : Math.exp(-18 * phase);
+      const hat = 0.04 * Math.exp(-30 * ((phase + 0.5) % 1));
+      const v = gain;
+      frame = tracker.push(
+        ++tick / 100,
+        (0.04 + kick * 0.32 + hat) * v,
+        (0.005 + kick * 0.3) * v,
+        (0.02 + kick * 0.12) * v,
+        (0.01 + kick * 0.08 + hat) * v,
+        manual,
+      );
+    }
+    return frame;
+  };
+}
+function check(frame, bpm, seconds, offset = 0) {
+  assert(frame.playing && frame.locked, "expected a beat lock at " + bpm);
+  assert(Math.abs(frame.bpm - bpm) < 0.6, "expected " + bpm + " BPM, got " + frame.bpm);
+  const error = frame.beat - ((seconds - 0.01 + offset) * bpm) / 60;
+  const ms = (Math.abs(error - Math.round(error)) * 60000) / bpm;
+  assert(ms < 30, "beat error " + ms + " ms at " + bpm);
+}
+for (const bpm of [75, 99, 120, 123.5, 128, 140, 150, 174, 185]) {
+  const frame = session()(10, bpm, { gain: 0.22 });
+  check(frame, bpm, 10);
+  assert.equal(frame.impacts, 0, "steady kicks are not drops");
+}
+const play = session();
+check(play(12, 128), 128, 12);
+check(play(6, 174, { offset: 0.15 }), 174, 6, 0.15);
+check(play(7, 174, { offset: 0.025 }), 174, 7, 0.025);
+const silence = play(1.25, 100, { gain: 0 });
+assert(!silence.locked && !silence.playing && silence.impactAt === null);
+check(play(7, 110), 110, 7);
+assert.equal(play(3, 150, { manual: 116 }).bpm, 116);
+check(play(9, 150), 150, 9);
+
+const show = session();
+show(8, 120);
+show(4, 120, { breakdown: true });
+const drop = show(0.06, 120);
+assert.equal(drop.impacts, 1);
+assert(Math.abs(drop.impactAt - 12) < 0.03);
+assert.equal(show(10, 120).impacts, 1);
+show(4, 120, { breakdown: true });
+assert.equal(show(0.06, 120).impacts, 2);
+assert.equal(show(1.25, 120, { gain: 0 }).impactAt, null);
+const flat = new SystemRhythm();
+for (let n = 0; n < 1600; n++) {
+  const result = flat.push(n / 100, 0.15, 0.045, 0.08, 0.03);
+  assert(!result.locked && result.impactAt === null);
+}
+console.log(
+  "PASS: live BPM, beat phase, gapless switches, silence, manual override, drops, steady kicks and unmetered audio.",
+);

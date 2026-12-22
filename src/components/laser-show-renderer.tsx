@@ -461,8 +461,11 @@ function useStageClock(props: StageProps) {
   const choreography=useMemo(()=>venueScore(songKey,venue,visualDropSchedule.length,offset),[songKey,venue,visualDropSchedule.length,offset]);
   const arenaFrame: ArenaFrame = useRef({ time: 0, beat: 0, hit: 0, attack: 0, dropBeat: null, cue: undefined, attackIndex: -1, bpm, laserLevel: 0, laserManual: false });
   let openingPulse=0;
+  let liveChapter: number | null = null;
+  const liveCue = useRef<(typeof choreography)[number] | null>(null);
   function sample() {
     openingPulse=0;
+    liveChapter=null;
     const demo=dropPreviewAt(dropPreviewStartedAt,Date.now(),bpm,showLoop);
     if(demo){
       const demoEnvelope=performanceEnvelopeAt(demo.time,bpm,0,visualDropSchedule,undefined,.6,demo.hit,lightContrast,true,dropBars);
@@ -478,13 +481,20 @@ function useStageClock(props: StageProps) {
     }
     const sample = getPlayback?.() ?? inlineSample?.current ?? playbackSample;
     const time = playbackTimeAt(sample,songTime,performance.timeOrigin+performance.now(),playing,duration,timingTrim);
-    const beat = Math.max(0, time - beatOffset) * bpm / 60;
     const signal = sample?.systemAudio;
+    const rate = signal?.bpm ?? bpm;
+    const beat = signal && sample
+      ? Math.max(0, signal.beat + (time-sample.time)*rate/60)
+      : Math.max(0, time-beatOffset)*rate/60;
+    if (signal) liveChapter = signal.impacts;
     const impactTime = signal?.impactAt;
-    const drop = signal
-      ? (impactTime != null && time - impactTime < dropBars * 240 / bpm ? impactTime : undefined)
-      : activeDropAt(time,bpm,arenaDropTimes,dropBars);
-    const dropBeat = drop === undefined ? null : (time - drop) * bpm / 60;
+    const liveAge = signal && impactTime!=null && time>=impactTime && playing
+      ? Math.max(0,beat-signal.impactBeat) : null;
+    const drop = signal ? undefined : activeDropAt(time,rate,arenaDropTimes,dropBars);
+    const dropBeat = signal ? (liveAge!==null && liveAge<dropBars*4 ? liveAge : null)
+      : drop === undefined ? null : (time-drop)*rate/60;
+    const origin = signal ? time-beat*60/rate : beatOffset;
+    const drops = signal ? (liveAge===null ? [] : [time-liveAge*60/rate]) : arenaDropTimes;
     let low = 0;
     let high = arenaAttackTimes.length;
     while (low < high) {
@@ -495,8 +505,8 @@ function useStageClock(props: StageProps) {
     const sinceAttack = time - (arenaAttackTimes[low - 1] ?? -Infinity);
     const onset = playing ? signal?.hit ?? Math.exp(-sinceAttack * 13) : 0;
     const manual = arenaCues.some((cue) => beat >= cue.beat && beat - cue.beat < .15) ? .9 : 0;
-    const pulse = signal || time < beatOffset ? 0 : Math.exp(-(beat % 1) * 12) * .65;
-    const attackAge=dropBeat===null?Infinity:Math.max(0,dropBeat-.020*bpm/60);
+    const pulse = (signal ? signal.automatic && !signal.locked : time < beatOffset) ? 0 : Math.exp(-(beat % 1) * 12) * .65;
+    const attackAge=dropBeat===null?Infinity:Math.max(0,dropBeat-.020*rate/60);
     const attack = Math.exp(-attackAge * 4);
     const currentCue = songCueAt(songProgram, time);
     const manualLook=laserPreview?{...laserPreview,power:laserPreview.on?laserPreview.power:0}:(patternOverride!==null||Object.values(zonePatterns).some(value=>value!==null))?null:laserCueAt(laserTimeline,time);
@@ -504,11 +514,18 @@ function useStageClock(props: StageProps) {
       ? !playing ? 0 : laserRelease === "open" ? 1 : dropBeat !== null ? .68 + .32 * signal.bass : laserRelease === "arrangement" ? signal.bass * .55 : 0
       : laserReleaseAt(laserRelease, time, bpm, arenaDropTimes, currentCue?.section, dropBars);
     const laserLevel = (manualLook?(blackout||laserRelease==="off"?0:manualLook.power):releaseLevel) * (1 + Math.exp(-attackAge * 2) * dropPunch);
-    const scanner=scannerMotionAt(time,bpm,arenaDropTimes,manualLook?.speed??laserSpeed,scannerProfile,dropSway);
-    scanner.phase -= beatOffset*bpm/60*(manualLook?.speed??laserSpeed)*(scannerProfile==="fixed"?1:.45);
-    const score=showScoreAt(time,bpm,beatOffset,arenaDropTimes,currentCue?.section,dropBars);
+    const speed=manualLook?.speed??laserSpeed;
+    const scanner=scannerMotionAt(time,rate,drops,speed,scannerProfile,dropSway);
+    scanner.phase -= origin*rate/60*speed*(scannerProfile==="fixed"?1:.45);
+    if(signal && scannerProfile!=="fixed") {
+      // Live audio has no advance warning. Integrate the surge from the actual
+      // release instead of teleporting through the offline eight-beat build.
+      scanner.phase=speed*(.45*beat+(scannerProfile==="surge"?2.5:1.6)*
+        (signal.surge+(liveAge===null?0:12*(1-Math.exp(-liveAge/12)))));
+    }
+    const score=showScoreAt(time,rate,origin,drops,currentCue?.section,dropBars);
     const liveFeatures=signal ?? featuresAt(bands,duration>0?time/duration:0,duration);
-    const showEnvelope=performanceEnvelopeAt(time,bpm,beatOffset,arenaDropTimes,currentCue,liveFeatures.energy,liveFeatures.bass,lightContrast,playing,dropBars);
+    const showEnvelope=performanceEnvelopeAt(time,rate,origin,drops,currentCue,liveFeatures.energy,liveFeatures.bass,lightContrast,playing,dropBars);
     const following=!deskFlash;
     const followLasers=following && !manualLook && laserRelease!=="open";
     if(following && !blackout)openingPulse=showEnvelope.impact*.8;
@@ -516,7 +533,7 @@ function useStageClock(props: StageProps) {
     const media=signal && signal.impacts > 0 && AUTO_DROP_SOURCES.length > 0
       ? { index: (signal.impacts - 1) % AUTO_DROP_SOURCES.length, dropCount: signal.impacts, time: time - (impactTime ?? time), active: dropBeat !== null }
       : dropMediaAt(time,arenaDropTimes,bpm,AUTO_DROP_SOURCES.length,dropBars);
-    Object.assign(arenaFrame.current, {lightOptic,beamZoom,beamFocus,opticSpeed,haze,lightGain:following?showEnvelope.lightGain:1,fanGain,screenGain:following?showEnvelope.screenGain:1,transportRate:sample?.rate??1,bass:liveFeatures.bass,energy:liveFeatures.energy,mids:liveFeatures.mids,highs:liveFeatures.highs,mediaIndex:media.index,mediaDropCount:media.dropCount,mediaTime:media.time,mediaActive:media.active, score:directedVisuals?score:undefined,autoLaserColors:laserColors.length?undefined:score.palette,autoLightColors:lightColors.length?undefined:score.palette,showStyle,lightDepth,lightContrast,scannerPhase:scanner.phase,scannerSway:scanner.sway,realisticLasers, cut:!signal&&followLasers&&showEnvelope.cut,build:showEnvelope.build, laserLevel:followLasers&&!signal?laserLevel*showEnvelope.laserGain:laserLevel,laserCue:manualLook, laserManual: !!manualLook || laserRelease === "open" || deskFlash, time, beat, dropBeat, bpm, cue: songCueAt(songProgram, time), attackIndex: low - 1, attack: onset, hit: deskFlash ? 1 : playing ? Math.max(onset, pulse, attack, manual) : 0 });
+    Object.assign(arenaFrame.current, {lightOptic,beamZoom,beamFocus,opticSpeed,haze,lightGain:following?showEnvelope.lightGain:1,fanGain,screenGain:following?showEnvelope.screenGain:1,transportRate:sample?.rate??1,bass:liveFeatures.bass,energy:liveFeatures.energy,mids:liveFeatures.mids,highs:liveFeatures.highs,mediaIndex:media.index,mediaDropCount:media.dropCount,mediaTime:media.time,mediaActive:media.active, score:directedVisuals?score:undefined,autoLaserColors:laserColors.length?undefined:score.palette,autoLightColors:lightColors.length?undefined:score.palette,showStyle,lightDepth,lightContrast,scannerPhase:scanner.phase,scannerSway:scanner.sway,realisticLasers, cut:!signal&&followLasers&&showEnvelope.cut,build:showEnvelope.build, laserLevel:followLasers&&!signal?laserLevel*showEnvelope.laserGain:laserLevel,laserCue:manualLook, laserManual: !!manualLook || laserRelease === "open" || deskFlash, time, beat, dropBeat, bpm:rate, cue: songCueAt(songProgram, time), attackIndex: low - 1, attack: onset, hit: deskFlash ? 1 : playing ? Math.max(onset, pulse, attack, manual) : 0 });
   }
   const songIdentity=useMemo(()=>({songKey,songTitle,songArtist,duration,beatOffset,program:songProgram}),[songKey,songTitle,songArtist,duration,beatOffset,songProgram]);
   function direct() {
@@ -525,7 +542,7 @@ function useStageClock(props: StageProps) {
     f.stageLook=undefined;
     f.direction=undefined;
     f.concert = playing && directedVisuals && !blackout && f.time >= (dropPreviewStartedAt===null?beatOffset:0)
-      ? concertMotion(f.beat,f.dropBeat,f.build??0,f.hit,f.bass??0,bpm) : undefined;
+      ? concertMotion(f.beat,f.dropBeat,f.build??0,f.hit,f.bass??0,f.bpm) : undefined;
     if (f.concert) {
       const {aperture,accent,opening} = f.concert;
       f.beamZoom=beamZoom*aperture;
@@ -534,9 +551,12 @@ function useStageClock(props: StageProps) {
     }
     if (!directedVisuals || dropVfxBank==="mix") return;
     const pose=ketamindAt(f,visualDropSchedule,dropPreviewStartedAt===null?songIdentity:{program:previewProgram},trippyMotif,visualSpeed,playing);
-    const cue=choreography[pose.dropOrdinal]??choreography[0];
+    if (liveChapter!==null && (liveCue.current?.ordinal!==liveChapter || liveCue.current.venue!==venue)) {
+      liveCue.current=venueScore(songKey,venue,0,liveChapter)[0];
+    }
+    const cue=liveChapter!==null && liveCue.current ? liveCue.current : choreography[pose.dropOrdinal]??choreography[0];
     if (isRocks(trippyMotif)) {
-      const show=rocksAt(trippyMotif,cue,f.beat,f.dropBeat,visualDropSchedule.length>0,f.build??0,f.hit,f.bass??0,rocksSeed);
+      const show=rocksAt(trippyMotif,cue,f.beat,f.dropBeat,liveChapter!==null || visualDropSchedule.length>0,f.build??0,f.hit,f.bass??0,rocksSeed);
       f.direction=show.direction;
       f.stageLook=[0,0,0];
       if(!laserColors.length) f.autoLaserColors=show.beams;
@@ -1089,7 +1109,7 @@ export function LaserShowRenderer({ onBrowse, trackId: localTrackId, progress: l
   const nextHit=arenaDropTimes.find(t=>t>elapsed+.05);
   const dropping=activeDropAt(elapsed,tempo,arenaDropTimes,dropBars)!==undefined;
   const previewing=dropPreviewStartedAt!==null;
-  const status=blackout?"Blackout":master===0?"Output muted":previewing?"Silent preview":system.enabled?(playing?"Live audio":"No signal"):live.enabled?(playing?"Live deck":"Waiting for deck"):dropping?(playing?"Drop active":"Paused on drop"):
+  const status=blackout?"Blackout":master===0?"Output muted":previewing?"Silent preview":system.enabled?(playing?(system.automatic?(system.locked?"Beat locked":"Finding beat…"):"Manual tempo"):"No signal"):live.enabled?(playing?"Live deck":"Waiting for deck"):dropping?(playing?"Drop active":"Paused on drop"):
     nextHit!==undefined?`Next drop in ${Math.ceil(nextHit-elapsed)}s`:arenaDropTimes.length?"Last drop passed":trackId?"No drops mapped":"Select a track";
   const previewDrop=()=>{if(!playing || previewing)setDropPreviewStartedAt(previewing?null:Date.now());};
   const quickFaders=[
@@ -1126,7 +1146,7 @@ export function LaserShowRenderer({ onBrowse, trackId: localTrackId, progress: l
     <div ref={stageCanvasRef} className={`stage-canvas relative flex-1 min-h-0 bg-[radial-gradient(circle_at_50%_15%,rgba(23,57,52,.18),transparent_45%),#010203]`}>
       {visible && !consoleOpen && <StageCanvas {...display} inlineSample={inlineSample} getPlayback={samplePlayback} />}
       <div className="stage-readout">
-        <ScanLine size={14} className="text-emerald-300"/>{liveVisual==="trippy" && isRocks(trippyMotif) ? "Red Rocks · "+(ROCKS_LOOKS[trippyMotif-ROCKS_AUTO-1]?.name??"Auto") : VENUE_SCORES[STAGE_CHOICES.indexOf(stagePreset)][0]}<span>{status}</span>{(trackId||external||previewing)&&<span>{Math.round(tempo)} BPM</span>}
+        <ScanLine size={14} className="text-emerald-300"/>{liveVisual==="trippy" && isRocks(trippyMotif) ? "Red Rocks · "+(ROCKS_LOOKS[trippyMotif-ROCKS_AUTO-1]?.name??"Auto") : VENUE_SCORES[STAGE_CHOICES.indexOf(stagePreset)][0]}<span>{status}</span>{(trackId||external||previewing)&&!(system.enabled&&system.automatic&&!system.locked)&&<span>{Math.round(tempo)} BPM</span>}
       </div>
     </div>
     {!consoleOpen && <div className="show-strip">

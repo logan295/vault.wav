@@ -131,9 +131,12 @@ body:has(.library-show:not([hidden]) .stage-desk:not([data-source="library"])) .
 .audio-impact {display:flex; align-items:center; gap:6px; color:var(--quiet);font-size:11px}
 .audio-impact:before {content:"";width:8px;height:8px;border-radius:50%;background:#495553}
 .audio-impact[data-active=true]:before {background:#ffd594;box-shadow:0 0 9px #ffbd67ab}
-.tempo-tools label span {font-size:11px;padding-left:10px}
+.stage-desk .tempo-tools button[aria-pressed=true] {color:var(--mint);background:#123628;border-color:#34604d}
+.stage-desk .tempo-tools {gap:5px}
+.stage-desk .tempo-tools label {gap:2px;margin:0;min-width:0}
+.system-monitor .input-state {min-width:104px}
 @container show (max-width:960px) {
-  .audio-impact,.tempo-tools label span {display:none}
+  .audio-impact {font-size:0;gap:0}
 }
 @container show (min-width:738px) and (max-width:910px) {
   .show-strip .show-scenes {grid-template-columns:1.34fr .83fr .9fr 1.12fr 1fr}

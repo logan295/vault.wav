@@ -1,15 +1,22 @@
-# Red Rocks • .womp 0.1.32
+# Red Rocks • .womp 0.1.33
 
 ## Live Mac audio
 
 Choose **Visuals & lighting → Input → Mac System Audio**, then **Red Rocks 3D**.
 Play music from another app or open **Perform** in the desktop app. The internal
 library deck pauses while the external input is active. The Low, Mid and High
-meters show what the controller receives. The Impact light marks a strong bass
+meters show what the controller receives. The Drop light marks a strong bass
 return. Switch back to **.womp library** to stop listening to Mac audio.
 
-Set the manual tempo or tap along to the beat. The starting value is 140 BPM.
-Mac audio reacts to the incoming signal without access to a song’s future cues.
+**Auto** listens for a repeating beat when you select Mac System Audio.
+**Finding beat** changes to **Beat locked** once a rhythm is clear. Allow a few
+seconds after changing songs. Sparse intros, overlapping songs and half-time
+drums can take longer or produce a half-speed or double-speed reading.
+Enter a BPM or use **Tap** to hold a manual tempo. Press **Auto** to follow
+the music again. Drop detection continues in both modes.
+
+The show responds to bass returning after a quieter passage. Live input has
+no advance cues, so a drop can be missed or a strong transition can trigger one.
 Use **Follow song** for continuous movement or **Drops only** for detected impacts.
 **Open stage** sends the picture to a separate window. The status changes from
 Preview to On stage when the second window acknowledges the connection.
