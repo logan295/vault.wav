@@ -57,6 +57,29 @@ assert.equal(show(10, 120).impacts, 1);
 show(4, 120, { breakdown: true });
 assert.equal(show(0.06, 120).impacts, 2);
 assert.equal(show(1.25, 120, { gain: 0 }).impactAt, null);
+// A brief kick or a bass-only swell after a quiet passage shouldn't consume
+// the cooldown before the full-band release. Check the original attack time.
+for (const gain of [1, 0.1]) {
+  const tracker = new SystemRhythm();
+  let tick = 0;
+  function windows(count, energy, bass, mid) {
+    let frame;
+    for (let i = 0; i < count; i++) {
+      frame = tracker.push(++tick / 100, energy * gain, bass * gain, mid * gain, 0.02 * gain);
+    }
+    return frame;
+  }
+  windows(400, 0.15, 0.02, 0.12);
+  assert.equal(windows(2, 0.7, 0.61, 0.35).impacts, 0);
+  assert.equal(windows(180, 0.15, 0.02, 0.12).impacts, 0);
+  assert.equal(windows(10, 0.65, 0.61, 0.08).impacts, 0);
+  windows(180, 0.15, 0.02, 0.12);
+  const onset = (tick + 1) / 100;
+  const frame = windows(4, 0.7, 0.61, 0.35);
+  assert.equal(frame.impacts, 1);
+  assert.equal(frame.impactAt, onset);
+}
+
 const flat = new SystemRhythm();
 for (let n = 0; n < 1600; n++) {
   const result = flat.push(n / 100, 0.15, 0.045, 0.08, 0.03);

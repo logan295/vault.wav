@@ -96,9 +96,7 @@ export class SystemRhythm {
   private previous = [0, 0, 0, 0];
   private flux = 0;
   private bassPeak = 0;
-  private energyPeak = 0;
-  private history: { time: number; bass: number; energy: number }[] = [];
-  private candidateDrop: number | null = null;
+  private history: { time: number; bass: number; energy: number; mid: number }[] = [];
   private lastMatch: StageLocation | null = null;
   private lastCue = 0;
   private resumeDetectionAt = -Infinity;
@@ -184,15 +182,7 @@ export class SystemRhythm {
       (time - this.audibleAt > 0.95 && this.audibleAt !== -Infinity)
     ) {
       this.grid = this.candidate = null;
-      this.surge =
-        this.pending =
-        this.correction =
-        this.beat =
-        this.flux =
-        this.hit =
-        this.bassPeak =
-        this.energyPeak =
-          0;
+      this.surge = this.pending = this.correction = this.beat = this.flux = this.hit = this.bassPeak = 0;
       this.audibleAt = -Infinity;
       this.coast = 140;
       this.lastEstimate = this.confirmed = -Infinity;
@@ -200,7 +190,6 @@ export class SystemRhythm {
       this.resumeDetectionAt = -Infinity;
       this.build = this.lastCue = 0;
       this.history = [];
-      this.candidateDrop = null;
       this.impactAt = null;
       this.events = [];
       this.previous.fill(0);
@@ -241,7 +230,6 @@ export class SystemRhythm {
     if (changed || (this.lastMatch && !match)) {
       this.finishSurge();
       this.impactAt = null;
-      this.candidateDrop = null;
       this.lastCue = this.build = 0;
     }
     // On a switch, discard pending cues immediately. Give identification
@@ -278,7 +266,7 @@ export class SystemRhythm {
       this.lastCue = cueOrdinal;
       this.build = nextDropAt === null ? 0 : unit(1 - ((nextDropAt - time) * bpm) / 1920);
     } else if (playing && time >= this.resumeDetectionAt) {
-      release = this.detectDrop(time, bass, energy, bpm, dt);
+      release = this.detectDrop(time, bass, energy, mid, bpm, dt);
     }
     if (release !== null && (this.impactAt === null || release - this.impactAt > 0.25)) {
       this.finishSurge();
@@ -288,9 +276,8 @@ export class SystemRhythm {
       this.hit = 1;
       this.build = 0;
     }
-    this.history.push({ time, bass, energy });
+    this.history.push({ time, bass, energy, mid });
     while (this.history.length && time - this.history[0].time > 4.5) this.history.shift();
-    this.energyPeak = Math.max(energy, this.energyPeak * Math.exp(-dt / 5));
     this.bassPeak = Math.max(bass, this.bassPeak * Math.exp(-dt / 5));
     return {
       playing,
@@ -310,73 +297,90 @@ export class SystemRhythm {
     };
   }
 
-  // A roll can be louder than the release. Compare sustained low-end
-  // energy across several beats and a short cut, not the maximum kick.
-  private detectDrop(time: number, bass: number, energy: number, bpm: number, dt: number) {
-    if (time - this.start < 2 || !this.history.length) return null;
+  private detectDrop(time: number, bass: number, energy: number, mid: number, bpm: number, dt: number) {
+    if (time - this.start < 3 || this.history.length < 100) return null;
     const interval = 60 / bpm;
-    let sum = 0,
-      level = 0,
-      n = 0,
+    let prior = 0,
+      mean = 0,
+      cut = 0,
       recent = 0,
-      edge = 0,
+      count = 0,
       short = 0,
-      previous = 0,
+      peak = 0,
+      maxEnergy = 0,
+      maxBass = 0,
       older = 0,
-      peak = 0;
+      olderCount = 0;
+    // Confirm that a release has body across four consecutive 10 ms
+    // windows, then timestamp its onset rather than the confirmation.
+    let body = bass,
+      loud = energy,
+      samples = 1,
+      middle = mid,
+      edge = 0,
+      edgeCount = 0;
+    const lookback = Math.max(1.25, interval * 3);
+    const onset = this.history[this.history.length - 3];
     for (let i = this.history.length - 1; i >= 0; i--) {
       const h = this.history[i],
-        age = time - h.time;
-      if (age > Math.max(1.25, 3 * interval)) {
-        previous += h.bass;
-        older++;
+        age = onset.time - h.time;
+      if (age <= 0) {
+        body += h.bass;
+        loud += h.energy;
+        middle += h.mid;
+        samples++;
         continue;
       }
-      if (age < 0.07) continue;
+      if (age <= 0.08) {
+        edge += h.bass;
+        edgeCount++;
+      }
+      if (age < 0.04) continue;
+      maxEnergy = Math.max(maxEnergy, h.energy);
+      maxBass = Math.max(maxBass, h.bass);
+      if (age > lookback) {
+        older += h.bass;
+        olderCount++;
+        continue;
+      }
       peak = Math.max(peak, h.bass);
-      sum += h.bass;
-      level += h.energy;
-      n++;
-      if (age < 0.36) {
-        recent += h.bass;
-        edge += h.energy;
+      prior += h.bass;
+      mean += h.energy;
+      count++;
+      if (age < 0.33) {
+        cut += h.bass;
+        recent += h.energy;
         short++;
       }
     }
-    if (n < 80 || !short || !level) return null;
-    const prior = sum / n,
-      cut = recent / short,
-      mean = level / n;
+    if (!count || !short || !mean || !olderCount || !edgeCount || time - onset.time > 0.045) return null;
+    prior /= count;
+    mean /= count;
+    cut /= short;
+    recent /= short;
+    body /= samples;
+    loud /= samples;
     const quiet = unit(1.25 - (prior / Math.max(0.01, this.bassPeak)) * 2);
     this.build += (quiet * unit(energy / mean - 0.4) - this.build) * (1 - Math.exp(-dt * 2));
     if (this.impactAt !== null && time - this.impactAt < Math.max(5.5, interval * 15.6)) return null;
-    // A sparse but repeating kick pattern has low average bass too.
-    // Require a real reduction over the previous phrase, or a sustained
-    // breakdown with no comparable kick.
-    const breakdown = peak < this.bassPeak * 0.45 && prior < mean * 0.24;
-    const dip =
-      older > 150 &&
-      prior < (previous / older) * 0.66 &&
-      cut < prior * 0.78 &&
-      prior < mean * 0.55 &&
-      edge / short > mean * 0.74;
-    if (!breakdown && !dip) return null;
-    const confirming = this.candidateDrop !== null && time - this.candidateDrop < 0.065;
-    const lift =
-      bass >
-      Math.max(0.016, prior * 1.85, cut * 2.7, this.bassPeak * 0.62, mean * 0.94) * (confirming ? 0.81 : 1);
-    const breath = cut < Math.max(0.01, this.bassPeak * 0.27) && (cut < prior * 0.76 || prior < mean * 0.37);
-    const strong =
-      energy > Math.max((edge / short) * 1.18, this.energyPeak * 0.7) * (confirming ? 0.8 : 1) &&
-      bass > energy * 0.67;
-    if (breath && lift && strong) {
-      if (confirming && this.candidateDrop !== null) {
-        const at = this.candidateDrop;
-        this.candidateDrop = null;
-        return at;
-      }
-      this.candidateDrop = time;
-    }
-    return null;
+    // Test the attack against the last third of a second, the preceding
+    // beats, and the peaks over the full rolling history.
+    if (
+      body < Math.max(0.016, loud * 0.62, cut * 2.6, prior * 2.7, maxBass * 0.67) ||
+      loud < Math.max(mean * 1.5, recent * 1.68, maxEnergy / 1.2) ||
+      onset.bass < body * 0.55 ||
+      bass < body * 0.5
+    )
+      return null;
+    // Sparse kicks have low average bass. Reject repeated peaks unless
+    // there was a substantial cut or a bass-light breakdown.
+    if (peak > body * 1.22 || (peak > body * 0.88 && (prior > mean * 0.52 || cut > body * 0.25))) return null;
+    if (prior > mean * 0.32 && prior > (older / olderCount) * 0.74) return null;
+    if (maxBass > body * 1.25 && cut > body * 0.2) return null;
+    // Require a clear attack in the mids as well as sub-bass. After a
+    // deep breakdown even a sparse kick can carry the release.
+    const minMidRatio = mean > loud * 0.28 ? 0.45 : 0.38;
+    if (middle / samples < loud * minMidRatio || edge / edgeCount > body * 0.32) return null;
+    return onset.time;
   }
 }
