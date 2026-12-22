@@ -2,6 +2,8 @@ import type {VenueCue} from "./venue-direction";
 
 // Menu values and OSC field 46 have different namespaces. Keep print IDs 2–21 intact.
 export const ROCKS_AUTO = 40;
+export const ROCKS_ALT = 50;
+export const ROCKS_SCULPTURES = ["Bass turbines", "Iris scales", "Flywheels", "Square spiral", "Planetary knots", "Double helix"];
 export const ROCKS_PRINT = 22;
 export const ROCKS_LOOKS = [
   {name:"Blue Stack",   hues:[220,194,237], lasers:[1,4,7,0], heads:[1,2,6,7], beams:["#edfaff","#87ddff","#f7ffff"]},
@@ -16,7 +18,7 @@ export const ROCKS_LOOKS = [
 }));
 
 export function isRocks(id:number) {
-  return Number.isInteger(id) && id>=ROCKS_AUTO && id<=ROCKS_AUTO+ROCKS_LOOKS.length;
+  return Number.isInteger(id) && ((id>=ROCKS_AUTO && id<=ROCKS_AUTO+ROCKS_LOOKS.length) || (id>=ROCKS_ALT && id<ROCKS_ALT+ROCKS_SCULPTURES.length));
 }
 
 // Reconstruct the chapter from the deck clock. No timers or mutable playlist cursor.
@@ -30,7 +32,7 @@ export function rocksAt(id:number, cue:VenueCue, beat:number, age:number|null,
                         hasDrops:boolean, build:number, hit:number, bass:number, offset=0) {
   const count=ROCKS_LOOKS.length;
   const chapter=offset+cue.ordinal+(hasDrops?0:Math.floor(beat/64));
-  const index=id===ROCKS_AUTO ? (chapter%count) : id-ROCKS_AUTO-1;
+  const index=id===ROCKS_AUTO ? (chapter%count) : id>=ROCKS_ALT ? id-ROCKS_ALT : id-ROCKS_AUTO-1;
   const look=ROCKS_LOOKS[index];
   const bar=Math.floor((age??beat)/4)%4;
   const impact=age===null?0:Math.exp(-age*2.6);

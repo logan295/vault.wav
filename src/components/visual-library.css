@@ -1,0 +1,42 @@
+.stage-desk .stage-actions .visual-launch { color:#a0f4cb; border-color:#39554b; background:#142620 }
+.stage-desk .visual-shelf {margin:auto;width:min(1120px,96vw);height:min(790px,90dvh);max-width:none;max-height:none;background:#0e1415;color:#f1f8f6;border:1px solid #354341;border-radius:18px;padding:0;overflow:hidden;box-shadow:0 18px 80px #0009}
+.visual-shelf::backdrop {background:#020508bd}
+.shelf-body {display:flex;flex-direction:column;height:100%;min-height:0;text-align:left}
+.shelf-body header,.shelf-body nav {display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:20px 22px 12px}
+.shelf-body header>div {margin-right:auto}
+.shelf-body h2 {font-size:23px;font-weight:670;letter-spacing:-.04em;color:#f5fbf9}
+.shelf-body p {color:#afbfba;font-size:13px}
+.stage-desk .stage-head .visual-shelf label {flex-direction:row;gap:9px;min-width:0;border:1px solid #334342;background:#080e10;border-radius:9px;padding:9px 12px;color:#a8c3b9}
+.shelf-body input {font-size:14px;width:clamp(150px,20vw,280px);color:white;outline:none}
+.stage-desk .stage-head .visual-shelf label:focus-within,.stage-desk .visual-shelf button:focus-visible {outline:2px solid #69efad;outline-offset:1px}
+.stage-desk .visual-shelf .shelf-close {width:36px;height:36px;justify-content:center;padding:0}
+.shelf-body nav {gap:6px;padding-top:4px;border-bottom:1px solid #ffffff17}
+.stage-desk .stage-head .visual-shelf nav button {font-size:12px;min-height:32px;padding:0 10px;gap:6px;background:#1a2325;color:#d1dedb;border:1px solid transparent}
+.stage-desk .stage-head .visual-shelf nav button[aria-pressed=true]{color:#062114;background:#79f1b7}
+.visual-shelf nav small {font-size:11px;opacity:.8}
+.shelf-note {padding:12px 22px 0}
+.shelf-grid {display:grid;grid-auto-rows:max-content;min-height:0;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:18px 12px;overflow:auto;padding:18px 22px 28px;overscroll-behavior:contain;align-content:start}
+.shelf-grid p {grid-column:1/-1}
+.stage-desk .stage-head .visual-shelf .shelf-tile {display:block;position:relative;text-align:left;min-width:0;height:max-content;min-height:max-content;border:0;background:none;padding:0;color:white}
+.shelf-tile img {display:block;border-radius:9px;aspect-ratio:16/9;width:100%;background:#0a0e10;object-fit:cover;border:1px solid #ffffff17}
+.shelf-tile strong,.shelf-tile small {display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shelf-tile strong {margin:9px 0 4px;font-weight:600}
+.shelf-tile small {font-size:11px;color:#a3b8b3}
+.shelf-tile[aria-pressed=true] img,.shelf-tile:hover img {outline:2px solid #65efab;outline-offset:1px}
+.shelf-tile i {position:absolute;top:7px;right:7px;background:#78efb0;color:#032314;border-radius:50%;padding:4px}
+@container show (max-width:830px){.visual-launch span{display:none}}
+@media(max-width:700px){.shelf-body header,.shelf-body nav,.shelf-grid{padding:11px 12px}.shelf-body header label{order:3;width:100%}.shelf-body input{flex:1}.shelf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stage-desk .stage-head .visual-shelf .shelf-tour {background:#81edb8;color:#09291c;font-weight:650}
+@container show (min-width:510px) and (max-width:630px) {
+  .show-strip .show-scenes {grid-template-columns:repeat(6,minmax(0,1fr))}
+  .show-scenes label:nth-child(n) {grid-column:span 2}
+  .show-scenes label:nth-child(n+4) {grid-column:span 3}
+  .stage-desk .show-scenes select {font-size:12px;min-height:30px;padding-left:8px}
+  .stage-desk .show-tools label {min-width:145px}
+  .stage-desk .show-tools button {padding-inline:8px;min-height:29px}
+  .stage-desk>.show-strip {max-height:45%}
+}
+@container show (max-width:576px) {
+  .stage-titlebar .stage-connection {display:none}
+  .stage-titlebar .stage-actions {margin-left:auto}
+}

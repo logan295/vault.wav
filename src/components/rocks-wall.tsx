@@ -28,8 +28,8 @@ void main(){
 
 // Render into the physical LED wall rather than drawing on top of the rig.
 // Multi-pass work is mounted only for an active Concert Red Rocks surface.
-export function RocksWall({frame,power,speed,freeze,saturation,mirror,position,wonk=1,rotateLooks=false}:{
- frame:ArenaFrame;rotateLooks?:boolean;wonk?:number;power:number;speed:number;freeze:boolean;saturation:number;mirror:boolean;
+export function RocksWall({frame,power,speed,freeze,saturation,mirror,position,wonk=1,alternate=false,rotateLooks=false}:{
+ frame:ArenaFrame;alternate?:boolean;rotateLooks?:boolean;wonk?:number;power:number;speed:number;freeze:boolean;saturation:number;mirror:boolean;
  position:[number,number,number];
 }){
  const width=useThree(s=>s.size.width<900?896:s.size.width<1500?1536:2048);
@@ -60,7 +60,7 @@ export function RocksWall({frame,power,speed,freeze,saturation,mirror,position,w
   const t=(.15*f.beat+.58*(f.cue?phase:f.beat))*speed;
   const bass=f.bass??0,build=f.build??0,opening=f.concert?.opening??0,air=f.highs??0;
   const chapter=f.direction?.cue.ordinal??0;
-  const variation=rotateLooks && (chapter+Math.floor(chapter/6))%2 ? 1+Math.floor(chapter/6)%5 : 0;
+  const variation=alternate ? 1 : rotateLooks && (chapter+Math.floor(chapter/6))%2 ? 1+Math.floor(chapter/6)%5 : 0;
   rig.update(index,t,bass,f.hit,build,opening,w,f.beat*speed,air,variation);
   rig.extra.update(index,t,f.beat*speed,bass,f.hit,air,build,opening,w,rig.uniforms.key.value,rig.uniforms.fill.value);
   const previous=gl.getRenderTarget();

@@ -1,6 +1,6 @@
 export type MenageriePalette='ink'|'acid'|'solar';
 export const MENAGERIE_TEXTURES=['logo','logo','logo','logo'].map(id=>`/vfx/adaptive-menagerie/${id}-sdf.png`);
-export type MorphClock={direction?:import("./venue-direction").CueDirection;stageLook?:number[];concert?:import("../local-audio/show-motion").ConcertMotion;time:number;bpm:number;beat?:number;beatOffset?:number;energy?:number;bass?:number;attack?:number;dropBeat?:number|null;mediaDropCount?:number;transportRate?:number;screenGain?:number};
+export type MorphClock={build?:number;direction?:import("./venue-direction").CueDirection;stageLook?:number[];concert?:import("../local-audio/show-motion").ConcertMotion;time:number;bpm:number;beat?:number;beatOffset?:number;energy?:number;bass?:number;attack?:number;dropBeat?:number|null;mediaDropCount?:number;transportRate?:number;screenGain?:number};
 const finite=(v:number|undefined,fallback=0)=>Number.isFinite(v)?v!:fallback;
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
 const smooth=(v:number)=>{const x=clamp(v);return x*x*(3-2*x);};

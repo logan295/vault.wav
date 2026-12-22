@@ -3,6 +3,7 @@ export const TRIPPY_FRAGMENT=`
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D uLogo;
+uniform float uRise;
 uniform vec4 uVenue;
 uniform vec3 uTints;
 uniform vec4 uRig,uWindow,uPreviousA,uPreviousB,uPreviousC;
@@ -23,7 +24,7 @@ vec3 ink(float mode){
 vec3 renderLook(vec2 p,float mode,float t,float hue,float drop){
  vec3 cold=ink(mode);
  vec3 hot=mix(cold.brg,vec3(1.,.15,.025),.26+.21*sin(hue));
- return venueField(p*2.,mode,t,cold,hot,uRig.w,uVenue,uTints);
+ return venueField(p*2.,mode,t,cold,hot,uRig.w,uVenue,uTints,uRise);
 }
 vec3 renderScene(vec2 p,vec4 a,vec4 b,vec4 c){
  vec2 logoP=p;

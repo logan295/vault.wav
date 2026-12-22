@@ -15,7 +15,9 @@ import { StagePlaybackBar } from "./stage-playback-bar";
 import {songMarkers} from "@/lib/local-audio/song-markers";
 import {arrangementForTrack} from "@/lib/local-audio/arrangement-profile";
 import {TrippyShowMaterial} from "./trippy-show-material";
-import {ROCKS_AUTO,ROCKS_LOOKS,isRocks,rocksAt,rocksLevel,rocksOffset} from "@/lib/vfx/red-rocks";
+import {VisualLibrary, tourLooks, visualName, type VisualChoice} from "./visual-library";
+import {ROCKS_ALT,ROCKS_SCULPTURES,ROCKS_AUTO,ROCKS_LOOKS,isRocks,rocksAt,rocksLevel,rocksOffset} from "@/lib/vfx/red-rocks";
+import {arrangeRecording,recordingAt,scoreRecording} from "@/lib/vfx/song-direction";
 import {venueScore,LASER_MOVES,VENUE_SCORES} from "@/lib/vfx/venue-direction";
 import {CONCERT_LOOKS,TRIPPY_LOOPS} from "@/lib/vfx/trippy-show";
 import {isRetiredVfx} from "@/lib/vfx/vfx-policy";
@@ -111,7 +113,14 @@ const STAGE_PRESETS: Record<StagePreset, { label: string; rig: RigLayout; screen
   halo: { label: "Halo arena", rig: "ring", screens: "orbit", camera: "arena" },
 };
 const STAGE_CHOICES=Object.keys(STAGE_PRESETS) as StagePreset[];
-const VJ_LOOPS = [...STUDIO_CLIPS, ...[
+const VJ_LOOPS = [...STUDIO_CLIPS, ...ROCKS_LOOKS.map(({name},i)=>({
+  id:"rocks-loop-"+i,label:name+" · loop",group:"Red Rocks loops",
+  src:"/vfx/showcase/loop-"+i+".mp4",poster:"/vfx/showcase/loop-"+i+".jpg"
+})), ...[
+  ["glitch-bw","Monochrome glitch"],["dark-driving-tunnel","Dark driving tunnel"],
+  ["full-kaledia","Full kaleidoscope"],["strange-kaleidoscope","Strange kaleidoscope"],
+  ["night-highway-drive","Night highway drive"],["varied-compositions","Varied compositions"],
+  ["mono-compositions","Mono compositions"],
   ["eyeinfection-spiders", "Eyeinfection Spiders", "EYEINFECTION"],
   ["eyeinfection-rotate", "Eyeinfection Rotate", "EYEINFECTION"],
   ["eyeinfection-crawl", "Eyeinfection Crawl", "EYEINFECTION"],
@@ -458,18 +467,29 @@ function useStageClock(props: StageProps) {
   ]),[dropPreviewStartedAt,visualDropSchedule,bpm]);
   const venue=Math.max(0,STAGE_CHOICES.indexOf(stagePreset));
   const offset=dropPreviewStartedAt===null ? 0 : props.previewIndex??0;
-  const rocksSeed=useMemo(()=>rocksOffset(songKey),[songKey]);
-  const choreography=useMemo(()=>venueScore(songKey,venue,visualDropSchedule.length,offset),[songKey,venue,visualDropSchedule.length,offset]);
+  const useRecording=directedVisuals && dropPreviewStartedAt===null && dropVfxBank==="trippy"
+    && (trippyMotif<0 || trippyMotif===ROCKS_AUTO) && !isHotShot({songKey,songTitle,songArtist,duration});
+  const recording=useMemo(()=>useRecording?scoreRecording(bands,duration,bpm,arenaDropTimes):null,
+    [useRecording,bands,duration,bpm,arenaDropTimes]);
+  const showKey=recording?.key??songKey;
+  const rocksSeed=useMemo(()=>rocksOffset(showKey),[showKey]);
+  const choreography=useMemo(()=>{
+    const base=venueScore(showKey,venue,visualDropSchedule.length,offset);
+    return recording?arrangeRecording(recording,base):base;
+  },[recording,showKey,venue,visualDropSchedule.length,offset]);
   const arenaFrame: ArenaFrame = useRef({ time: 0, beat: 0, hit: 0, attack: 0, dropBeat: null, cue: undefined, attackIndex: -1, bpm, laserLevel: 0, laserManual: false });
   const lastEvent=useRef("");
   let event="";
   let openingPulse=0;
   let liveChapter: number | null = null;
+  let liveKey=showKey;
+  const liveIdentity=useRef("");
   const liveCue = useRef<(typeof choreography)[number] | null>(null);
   function sample() {
     event="";
     openingPulse=0;
     liveChapter=null;
+    liveKey=showKey;
     const demo=dropPreviewAt(dropPreviewStartedAt,Date.now(),bpm,showLoop);
     if(demo){
       const schedule=demo.schedule??visualDropSchedule;
@@ -496,6 +516,7 @@ function useStageClock(props: StageProps) {
     const live = signal && sample ? liveStageAt(signal,sample.time,time,playing,dropBars) : null;
     const beat = live?.beat ?? Math.max(0,time-beatOffset)*rate/60;
     liveChapter = live?.chapter ?? null;
+    if(signal?.showKey && useRecording)liveKey=signal.showKey;
     const impactTime = live?.at;
     const liveAge = live?.age ?? null;
     const drop = signal ? undefined : activeDropAt(time,rate,arenaDropTimes,dropBars);
@@ -559,9 +580,24 @@ function useStageClock(props: StageProps) {
     f.ketamindLook=undefined;
     f.stageLook=undefined;
     f.direction=undefined;
+    const music=recording && liveChapter===null ? recordingAt(recording,f.time,f.mediaDropCount??0) : null;
+    if(music && !f.cue?.authored)f.build=music.build;
     f.concert = playing && directedVisuals && !blackout && f.time >= (dropPreviewStartedAt===null?beatOffset:0)
       ? concertMotion(f.beat,f.dropBeat,f.build??0,f.hit,f.bass??0,f.bpm) : undefined;
     if (f.concert) {
+      if(music && !deskFlash){
+        const tension=f.build??0,opening=f.concert.opening;
+        // Draw in the room, then release every fixture on the same sample.
+        const drive=music.level*.75+music.air*.25;
+        const travel=.52+.48*drive+.17*tension;
+        f.concert.sweep=f.concert.sweep*travel+music.sweep*(.12+.18*tension);
+        f.concert.aperture*=1-.19*tension+.12*music.weight*opening;
+        f.concert.lift+=music.air*.18+music.weight*opening*.23;
+        if(f.dropBeat===null){
+          f.lightGain=(f.lightGain??1)*(.5+.42*drive+.36*tension);
+          f.screenGain=(f.screenGain??1)*(.74+.28*drive+.15*tension);
+        }
+      }
       const {aperture,accent,opening} = f.concert;
       f.beamZoom=beamZoom*aperture;
       f.lightGain=(f.lightGain??1)*(.94+accent*.16+opening*.28);
@@ -569,12 +605,13 @@ function useStageClock(props: StageProps) {
     }
     if (!directedVisuals || dropVfxBank==="mix") return;
     const pose=ketamindAt(f,visualDropSchedule,dropPreviewStartedAt===null?songIdentity:{program:previewProgram},trippyMotif,visualSpeed,playing);
-    if (liveChapter!==null && (liveCue.current?.ordinal!==liveChapter || liveCue.current.venue!==venue)) {
-      liveCue.current=venueScore(songKey,venue,0,liveChapter)[0];
+    if (liveChapter!==null && (liveCue.current?.ordinal!==liveChapter || liveCue.current.venue!==venue || liveIdentity.current!==liveKey)) {
+      liveIdentity.current=liveKey;
+      liveCue.current=venueScore(liveKey,venue,0,liveChapter)[0];
     }
     const cue=liveChapter!==null && liveCue.current ? liveCue.current : choreography[pose.dropOrdinal]??choreography[0];
     if (isRocks(trippyMotif)) {
-      const show=rocksAt(trippyMotif,cue,f.beat,f.dropBeat,liveChapter!==null || visualDropSchedule.length>0,f.build??0,f.hit,f.bass??0,rocksSeed);
+      const show=rocksAt(trippyMotif,cue,f.beat,f.dropBeat,liveChapter!==null || visualDropSchedule.length>0,f.build??0,f.hit,f.bass??0,liveKey===showKey?rocksSeed:rocksOffset(liveKey));
       f.direction=show.direction;
       f.stageLook=[0,0,0];
       if(!laserColors.length) f.autoLaserColors=show.beams;
@@ -594,10 +631,17 @@ function useStageClock(props: StageProps) {
     const drop=f.dropBeat;
     const bar=drop===null?0:Math.floor(drop/4);
     // Beam paths follow the song and bar across all concert venues.
-    const laser=(cue.laser+bar*3)%8;
-    const light=(cue.light+bar*5)%8;
+    const part=music?recording?.chapters[cue.ordinal]:undefined;
+    const laser=(cue.laser+bar*(part && part.weight>.58?5:3))%8;
+    const light=(cue.light+bar*(part && part.air>.36?7:5))%8;
     const art=auto && drop!==null ? cue.motif : pose.from;
-    f.stageLook=auto && drop!==null?[art,art,0]:[pose.from,pose.to,pose.mix];
+    if(music && auto && drop===null){
+      // Stay in one visual world for a phrase, even on songs with no drops.
+      const chapter=Math.floor(f.beat/32), position=f.beat%32;
+      const from=(cue.motif+chapter*3)%10;
+      const blend=Math.max(0,(position-28)/4);
+      f.stageLook=[from,(from+3)%10,blend*blend*(3-2*blend)];
+    }else f.stageLook=auto && drop!==null?[art,art,0]:[pose.from,pose.to,pose.mix];
     // Wall selector 0 = song motif, 1 = automatic, 2 onward = concert prints.
     const manualArt=trippyMotif-TRIPPY_LOOPS.length;
     const print=manualArt>=0 && manualArt<CONCERT_LOOKS.length ? 2+manualArt
@@ -715,7 +759,7 @@ function LaserStage(props:StageProps) {
     </>}
     {!blackout && showScreens && screens.map((screen, index) => <group key={`${screenLayout}-screen-${index}`}>
       {!props.originalLayout && directedVisuals && dropVfxBank==="trippy" && isRocks(trippyMotif) ?
-        <RocksWall rotateLooks={trippyMotif===ROCKS_AUTO} wonk={props.adaptiveWildness} frame={arenaFrame} power={ledPower} speed={visualSpeed} freeze={visualFreeze} saturation={visualSaturation} mirror={visualMirror} position={CONCERT_WALL.position}/> :
+        <RocksWall alternate={trippyMotif>=ROCKS_ALT} rotateLooks={trippyMotif===ROCKS_AUTO} wonk={props.adaptiveWildness} frame={arenaFrame} power={ledPower} speed={visualSpeed} freeze={visualFreeze} saturation={visualSaturation} mirror={visualMirror} position={CONCERT_WALL.position}/> :
         directedVisuals && (dropVfxBank==="adaptive"||dropVfxBank==="ketamind"||dropVfxBank==="trippy") ? <Suspense fallback={<LedWall visualSpeed={visualSpeed} visualFreeze={visualFreeze} visualSaturation={visualSaturation} visualMirror={visualMirror} studioLook={studioLook} visualDropAuto={visualDropAuto} visualFadeBeats={visualFadeBeats} visualDrops={arenaDropTimes} arenaFrame={arenaFrame} position={screen.position} rotation={screen.rotation} scale={screen.scale} shape={screen.shape} energy={energy} bass={bass} mids={mids} highs={highs} impact={rhythmicImpact} pattern={(pattern + screen.patternOffset) % 16} time={songTime + index * .65} power={ledPower * (index ? .9 : 1)} />}><VjWall contentWindow={screen.contentWindow} visualSpeed={visualSpeed} visualFreeze={visualFreeze} visualSaturation={visualSaturation} visualMirror={visualMirror} fit={videoFit} arenaFrame={arenaFrame} src="adaptive" trippy={{drops:visualDropSchedule,motif:trippyMotif,brandEvery,connected:true,songKey:dropPreviewStartedAt===null?songKey:"preview",songTitle:dropPreviewStartedAt===null?songTitle:"",songArtist:dropPreviewStartedAt===null?songArtist:"",duration:dropPreviewStartedAt===null?duration:0,beatOffset:dropPreviewStartedAt===null?beatOffset:0,program:dropPreviewStartedAt===null?songProgram:previewProgram}} position={screen.position} rotation={screen.rotation} scale={screen.scale} shape={screen.shape} playing={playing} speed={cue.speed * sectionMotion} impact={rhythmicImpact} power={ledPower} /></Suspense> : directedVisuals ? <><AutomaticVfxSurface frame={arenaFrame} video={true} freeze={visualFreeze}><VjWall onReady={ready=>{arenaFrame.current.mediaReady=ready;}} autoSources={AUTO_DROP_SOURCES} contentWindow={screen.contentWindow} visualSpeed={visualSpeed} visualFreeze={visualFreeze} visualSaturation={visualSaturation} visualMirror={visualMirror} fit={videoFit} arenaFrame={arenaFrame} src={AUTO_DROP_SOURCES[0]} position={screen.position} rotation={screen.rotation} scale={screen.scale} shape={screen.shape} playing={playing} speed={cue.speed * sectionMotion} impact={rhythmicImpact} power={ledPower} /></AutomaticVfxSurface><AutomaticVfxSurface frame={arenaFrame} video={false} freeze={visualFreeze}><LedWall visualSpeed={visualSpeed} visualFreeze={visualFreeze} visualSaturation={visualSaturation} visualMirror={visualMirror} studioLook={studioLook} visualDropAuto={visualDropAuto} visualFadeBeats={visualFadeBeats} visualDrops={arenaDropTimes} arenaFrame={arenaFrame} position={screen.position} rotation={screen.rotation} scale={screen.scale} shape={screen.shape} energy={energy} bass={bass} mids={mids} highs={highs} impact={rhythmicImpact} pattern={(pattern + screen.patternOffset) % 16} time={songTime + index * .65} power={ledPower * (index ? .9 : 1)} /></AutomaticVfxSurface></> : screenContent === "vj-pack" ? <VjWall contentWindow={screen.contentWindow} visualSpeed={visualSpeed} visualFreeze={visualFreeze} visualSaturation={visualSaturation} visualMirror={visualMirror} fit={videoFit} arenaFrame={arenaFrame} src={selectedVj && !isRetiredVfx({src:selectedVj}) ? selectedVj : STUDIO_CLIPS[(mediaScene + (linkScreens ? 0 : index * 3)) % STUDIO_CLIPS.length].src} position={screen.position} rotation={screen.rotation} scale={screen.scale} shape={screen.shape} playing={playing} speed={cue.speed * sectionMotion} impact={rhythmicImpact} power={ledPower} /> : <LedWall visualSpeed={visualSpeed} visualFreeze={visualFreeze} visualSaturation={visualSaturation} visualMirror={visualMirror} studioLook={studioLook} visualDropAuto={visualDropAuto} visualFadeBeats={visualFadeBeats} visualDrops={arenaDropTimes} arenaFrame={arenaFrame} position={screen.position} rotation={screen.rotation} scale={screen.scale} shape={screen.shape} energy={energy} bass={bass} mids={mids} highs={highs} impact={rhythmicImpact} pattern={(pattern + screen.patternOffset) % 16} time={songTime + index * .65} power={ledPower * (index ? .9 : 1)} />}
       {props.originalLayout && !(screen.shape==="club-wall" || screen.shape==="canopy" || screen.shape==="portal" || circular && (screen.shape === "diamond" || screen.shape === "chevron")) && <ScreenPracticalLights screen={screen} color={lightPalette[(index + pattern) % lightPalette.length]} energy={energy} impact={rhythmicImpact} power={(blackout ? 0 : ledPower) * fixtureGate(showBeat, index, screens.length, pattern, true, rhythmStyle)} />}
     </group>)}
@@ -854,8 +898,11 @@ export function LaserShowRenderer({ onBrowse, trackId: localTrackId, progress: l
   const saveDropMarks=(marks:Record<string,number[]>)=>{setMarkedDrops(marks);localStorage.setItem("womp-drop-marks-v1",JSON.stringify(marks));};
   const [showLoop,setShowLoop]=useState(false);
   const [previewIndex,setPreviewIndex]=useState(-1);
-  const [dropPreviewStartedAt,setPreviewStart]=useState<number|null>(null);
+  const [previewStart,setPreviewStart]=useState<number|null>(null);
+  const dropPreviewStartedAt=playing?null:previewStart;
+  const [tourStep,setTourStep]=useState<number|null>(null);
   const setDropPreviewStartedAt=useCallback((at:number|null,loop=false)=>{
+    setTourStep(null);
     setShowLoop(loop && at!==null);
     if(at!==null)setPreviewIndex(n=>n+1);
     setPreviewStart(at);
@@ -895,7 +942,7 @@ export function LaserShowRenderer({ onBrowse, trackId: localTrackId, progress: l
   const [beamWidth, setBeamWidth] = useState(1); const [beamShape, setBeamShape] = useState<BeamShape>("straight");
   const [floorPattern, setFloorPattern] = useState<FloorPattern>("grid"); const [floorPower, setFloorPower] = useState(.72); const [floorDepth, setFloorDepth] = useState(.65); const [lightMovement, setLightMovement] = useState(1.1); const [renderQuality, setRenderQuality] = useState<RenderQuality>("balanced"); const [zonePatterns, setZonePatterns] = useState<Record<LaserZone, number | null>>({ left: null, right: null, floor: null });
   useEffect(() => { if (!trackId) return; let active = true; void fetch(`/api/local/tracks/${trackId}/waveform`, { cache: "no-store" }).then(async (response) => { const body = await response.json(); if (!response.ok) throw new Error(body.error); if (active) { setError(""); setAnalysis({ trackId, stageCues:body.stageCues, bpm: Number(body.bpm) || 0, beatOffset: Number(body.beatOffsetSecs) || 0, bands: Array.isArray(body.peaks) ? { full: body.peaks, low: body.peaks, mid: body.peaks, high: body.peaks } : body.peaks }); } }).catch((reason: Error) => { if (active) setError(reason.message); }); return () => { active = false; }; }, [trackId]);
-  useEffect(() => { if (!expanded) return; const previous = document.body.style.overflow; document.body.style.overflow = "hidden"; const close = (event: KeyboardEvent) => { if (event.key === "Escape") setExpanded(false); }; window.addEventListener("keydown", close); return () => { document.body.style.overflow = previous; window.removeEventListener("keydown", close); }; }, [expanded]);
+  useEffect(() => { if (!expanded) return; const previous = document.body.style.overflow; document.body.style.overflow = "hidden"; const close = (event: KeyboardEvent) => { if (event.key === "Escape" && !document.querySelector("dialog[open]")) setExpanded(false); }; window.addEventListener("keydown", close); return () => { document.body.style.overflow = previous; window.removeEventListener("keydown", close); }; }, [expanded]);
   const importedTempo = player.currentTrack?.id === trackId ? player.currentTrack.rekordbox?.bpm : null; const rawTempo = (player.currentTrack?.id === trackId ? player.currentTrack.performance?.bpm : null) || importedTempo || bpm || (analysis?.trackId === trackId ? analysis.bpm : 0) || 120; const arenaAttackTimes = useMemo(() => arenaAttacks(bands.low, bands.full, duration), [bands, duration]); const savedPerformance=player.currentTrack?.id===trackId?player.currentTrack.performance:undefined;
   const stageCues=analysis?.trackId===trackId ? analysis?.stageCues : null;
   const {bpm:tempo, anchor:beatOffset} = useMemo(() => {
@@ -988,8 +1035,32 @@ export function LaserShowRenderer({ onBrowse, trackId: localTrackId, progress: l
     setZonePatterns({ left: look.top, right: null, floor: look.bottom });
   }
   const flashLive = deskFlash && !blackout && master > 0;
-  useEffect(() => { if (playing) setDropPreviewStartedAt(null); }, [playing,setDropPreviewStartedAt]);
+  useEffect(() => {
+    if(!playing || previewStart===null)return;
+    const clear=window.setTimeout(()=>setDropPreviewStartedAt(null),0);
+    return ()=>window.clearTimeout(clear);
+  },[playing,previewStart,setDropPreviewStartedAt]);
+  const touring=tourStep!==null && dropPreviewStartedAt!==null;
+  useEffect(()=>{
+    if(!touring || dropPreviewStartedAt===null)return;
+    const length=64*60000/Math.max(60,tempo);
+    const update=()=>setTourStep(Math.max(0,Math.floor((Date.now()-dropPreviewStartedAt)/length)));
+    const timer=window.setInterval(update,160);
+    return ()=>window.clearInterval(timer);
+  },[touring,dropPreviewStartedAt,tempo]);
+  const tour=touring?tourLooks[tourStep%tourLooks.length]:null;
   const display: StageDisplay = { preset, renderQuality, scene: { scanMode,originalLayout,previewIndex,showLoop,trippyMotif,brandEvery,fossilLift,fossilDimmer,fanGain,songKey:trackId??(external?"external":"preview"),songTitle:player.currentTrack?.title??"",songArtist:player.currentTrack?.artist??"",adaptiveWildness,adaptivePalette,lightOptic,beamZoom,beamFocus,opticSpeed,smokeMode,smokePower:smokePower*master,smokeHeight,smokeManualAt,dropVfxBank,directedVisuals: screenContent === "auto",laserTimeline,laserPreview,showStyle,lightDepth,lightContrast, scannerProfile,dropSway,realisticLasers, bands, progress, duration, timelineTime: external ? live.time : progress * duration, playing: (playing || dropPreviewStartedAt!==null) && !reducedMotion, dropPreviewStartedAt, bpm: tempo, beatOffset, spread, intensity: intensity * master * laserGain, lighting: lighting * master, haze, ledPower: ledPower * master, motion: motionAmount, density: fixtureDensity, rhythmStyle, patternOverride, blackout: blackout || master === 0, layout: resolvedLayout, screenLayout: resolvedScreenLayout, screenContent: resolvedScreenContent, selectedVj, layer, laserColors, lightColors, beamWidth, beamShape, stagePreset, floorPattern, floorPower, floorDepth, lightMovement, lightSpeed, zonePatterns, arenaCues: automaticShow ? EMPTY_CUES : arenaCues, arenaDropTimes, arenaAttackTimes, ceilingColor, ceilingPattern, playbackSample: null, timingTrim, deskFlash: flashLive, laserSpeed, songProgram, videoFit, ambient: ambient * master, laserRelease, exposure, fogDensity, floorSpill, bloom, visualSpeed, visualFreeze, visualSaturation, visualMirror, studioLook, visualDropAuto,visualFadeBeats,dropBars, dropPunch, linkScreens, visualBars, mapping: mapping * master, mappingMode, mappingScale, mappingSpeed, eyesOnly } };
+  // Override the preview only. Stopping the tour or starting music restores the desk.
+  if(tour && tourStep!==null){
+    const look=tour.choice;
+    const studio=look.kind==="studio";
+    Object.assign(display.scene,{
+      stagePreset:STAGE_CHOICES[(tourStep+2)%STAGE_CHOICES.length],originalLayout:false,
+      screenContent:"generative",directedVisuals:!studio,dropVfxBank:"trippy",
+      trippyMotif:look.kind==="motif"?look.index:-1,studioLook:studio?look.index:-1,
+      visualDropAuto:false,visualFreeze:false,layer:"all",laserRelease:laserRelease==="off"?"off":"arrangement",
+    });
+  }
   const latestDisplay = useRef(display);
   const { samplePlayback } = player;
   const inlineSample = useRef<PlaybackSample | null>(null);
@@ -1087,11 +1158,32 @@ export function LaserShowRenderer({ onBrowse, trackId: localTrackId, progress: l
   </fieldset>;
   const visualLooks = <StudioLookBrowser selected={studioLook} auto={visualDropAuto} fadeBeats={visualFadeBeats} onFade={setVisualFadeBeats} onAuto={()=>{setVisualDropAuto(!visualDropAuto);setScreenContent("generative");}} onSelect={look=>{setVisualDropAuto(false);setStudioLook(look);setScreenContent("generative");}}/>;
   function chooseMotif(id:number) {
+    setTourStep(null);
     setTrippyMotif(id);setScreenContent("auto");setDropVfxBank("trippy");setSelectedVj(null);setVisualFreeze(false);
+  }
+  const [archiveClip,setArchiveClip]=useState<VfxClip|null>(null);
+  const activeVisual=liveVisual==="trippy"?"motif:"+trippyMotif:screenContent==="generative"&&!visualDropAuto?"studio:"+studioLook:liveVisual;
+  const visualLabel=visualName(activeVisual,availableVfx,archiveClip);
+  function chooseVisual(item:VisualChoice){
+    setTourStep(null);
+    setVisualFreeze(false);
+    if(item.kind==="motif"){
+      if(isRocks(item.index)) selectDesign(false);
+      chooseMotif(item.index);
+    }else if(item.kind==="studio"){
+      setVisualDropAuto(false);setStudioLook(item.index);setScreenContent("generative");setSelectedVj(null);
+    }else if(item.kind==="clip"){
+      setArchiveClip(item.archive?item.clip:null);
+      setSelectedVj(item.clip.src);setScreenContent("vj-pack");setVisualDropAuto(false);
+    }else{
+      setDropVfxBank("mix");setScreenContent("auto");setSelectedVj(null);setVisualDropAuto(true);
+    }
+    if(!playing && !previewing)setDropPreviewStartedAt(Date.now(),true);
   }
   const rocksOptions=<optgroup label="Red Rocks">
     <option value={ROCKS_AUTO}>Red Rocks · Auto</option>
     {ROCKS_LOOKS.map(({name},i)=><option key={name} value={ROCKS_AUTO+1+i}>RR · {name}</option>)}
+    {ROCKS_SCULPTURES.map((name,i)=><option key={name} value={ROCKS_ALT+i}>RR · {name}</option>)}
   </optgroup>;
   const visualControls = <div className="desk-show-actions">
     <button className="desk-pad" aria-pressed={screenContent==="auto"} onClick={()=>{setScreenContent(screenContent==="auto"?"generative":"auto");setSelectedVj(null);}}>Follow song visuals</button><label className="desk-select">Show bank<select aria-label="Auto drop bank" value={dropVfxBank} onChange={event=>{setDropVfxBank(event.target.value as DropVfxBank);setScreenContent("auto");setSelectedVj(null);}}><option value="mix">Curated mix</option><option value="trippy">KETAMIND continuous show</option></select></label>{dropVfxBank==="trippy"&&<><label className="desk-select">Trippy loop<select aria-label="Trippy loop motif" value={trippyMotif} onChange={event=>chooseMotif(Number(event.target.value))}><option value={-1}>Follow musical sections</option>{rocksOptions}{[...TRIPPY_LOOPS,...CONCERT_LOOKS].map((name,index)=><option key={name} value={index}>{name}</option>)}</select></label><label className="desk-select">KETAMIND reveal<select aria-label="KETAMIND drop accents" value={brandEvery} onChange={event=>setBrandEvery(Number(event.target.value))}><option value={0}>No logo accents</option><option value={1}>Every drop</option><option value={2}>Every second drop</option><option value={4}>Every fourth drop</option></select></label></>}{dropVfxBank==="adaptive"&&<><DeskFader label="Wonky depth" value={adaptiveWildness} min={.2} max={1.5} onChange={setAdaptiveWildness}/><label className="desk-select">Trip palette<select aria-label="Trip palette" value={adaptivePalette} onChange={event=>setAdaptivePalette(event.target.value as MenageriePalette)}><option value="ink">Hypnotic ink</option><option value="acid">Acid lime / pink</option><option value="solar">Solar orange / cyan</option></select></label><small className="desk-hint">Clean KETAMIND forms · bass shapes the movement · sections guide the show.</small></>}<small className="desk-hint">Connected show follows musical sections and carries its motion across songs. Trippy loops and held clips remain selectable.</small>
@@ -1142,6 +1234,7 @@ export function LaserShowRenderer({ onBrowse, trackId: localTrackId, progress: l
     return ()=>window.removeEventListener("keydown",close);
   },[consoleOpen,displaySession]);
   const applyStagePreset = (choice: StagePreset) => {
+    setTourStep(null);
     const stage=STAGE_PRESETS[choice];
     setStagePreset(choice);setRigChoice(stage.rig);setScreenChoice(stage.screens);setEyesOnly(false);
   };
@@ -1149,7 +1242,7 @@ export function LaserShowRenderer({ onBrowse, trackId: localTrackId, progress: l
   const nextHit=arenaDropTimes.find(t=>t>elapsed+.05);
   const dropping=activeDropAt(elapsed,tempo,arenaDropTimes,dropBars)!==undefined;
   const previewing=dropPreviewStartedAt!==null;
-  const status=blackout?"Blackout":master===0?"Output muted":previewing?showLoop?"Long reel":"Silent preview":system.enabled?(playing?(system.automatic?(system.locked?"Beat locked":"Finding beat…"):"Manual tempo"):"No signal"):live.enabled?(playing?"Live deck":"Waiting for deck"):dropping?(playing?"Drop active":"Paused on drop"):
+  const status=blackout?"Blackout":master===0?"Output muted":tour?"Stage tour":previewing?showLoop?"Long reel":"Silent preview":system.enabled?(playing?(system.automatic?(system.locked?"Beat locked":"Finding beat…"):"Manual tempo"):"No signal"):live.enabled?(playing?"Live deck":"Waiting for deck"):dropping?(playing?"Drop active":"Paused on drop"):
     nextHit!==undefined?`Next drop in ${Math.ceil(nextHit-elapsed)}s`:arenaDropTimes.length?"Last drop passed":trackId?"No drops mapped":"Select a track";
   const previewDrop=()=>{if(!playing || previewing)setDropPreviewStartedAt(previewing?null:Date.now());};
   const quickFaders=[
@@ -1166,6 +1259,8 @@ export function LaserShowRenderer({ onBrowse, trackId: localTrackId, progress: l
           {blackout?"Blackout":master===0?"Muted":displaySession?(stageConnected?"On stage":"Connecting…"):"Preview"}
         </span>
         <div className="stage-actions">
+          <VisualLibrary clips={availableVfx} active={tour?.id??activeVisual} onChoose={chooseVisual} onStage={!!displaySession}
+            onTour={!playing&&!nativeStage?()=>{setDropPreviewStartedAt(Date.now()-24*60000/Math.max(60,tempo),true);setTourStep(0);}:undefined}/>
           <button className="show-native" aria-label={displaySession?"Close stage window":"Open stage window"} aria-pressed={!!displaySession} onClick={()=>{
           if(displaySession){displayWindow.current?.close();displayWindow.current=null;setDisplaySession(null);}
           else openStageDisplay();
@@ -1186,12 +1281,12 @@ export function LaserShowRenderer({ onBrowse, trackId: localTrackId, progress: l
     <div ref={stageCanvasRef} className={`stage-canvas relative flex-1 min-h-0 bg-[radial-gradient(circle_at_50%_15%,rgba(23,57,52,.18),transparent_45%),#010203]`}>
       {visible && !consoleOpen && <StageCanvas {...display} inlineSample={inlineSample} getPlayback={samplePlayback} />}
       <div className="stage-readout">
-        <ScanLine size={14} className="text-emerald-300"/>{liveVisual==="trippy" && isRocks(trippyMotif) ? "Red Rocks · "+(ROCKS_LOOKS[trippyMotif-ROCKS_AUTO-1]?.name??"Auto") : VENUE_SCORES[STAGE_CHOICES.indexOf(stagePreset)][0]}<span>{status}</span>{(trackId||external||previewing)&&!(system.enabled&&system.automatic&&!system.locked)&&<span>{Math.round(tempo)} BPM</span>}
+        <ScanLine size={14} className="text-emerald-300"/>{tour?.title || visualLabel || VENUE_SCORES[STAGE_CHOICES.indexOf(stagePreset)][0]}<span>{status}</span>{(trackId||external||previewing)&&!(system.enabled&&system.automatic&&!system.locked)&&<span>{Math.round(tempo)} BPM</span>}
       </div>
     </div>
     {!consoleOpen && <div className="show-strip">
       <div className="show-line show-scenes">
-        <label><span><PanelsTopLeft size={14}/>Venue</span><select aria-label="Preview venue" value={stagePreset} onChange={e=>applyStagePreset(e.target.value as StagePreset)}>
+        <label><span><PanelsTopLeft size={14}/>Venue</span><select aria-label="Preview venue" value={display.scene.stagePreset} onChange={e=>applyStagePreset(e.target.value as StagePreset)}>
           {STAGE_CHOICES.map(key=><option key={key} value={key}>{STAGE_PRESETS[key].label}</option>)}
         </select></label>
         <label><span><Radio size={14}/>Lasers</span><select aria-label="Lasers" value={laserRelease} onChange={e=>setLaserRelease(e.target.value as LaserRelease)}>
@@ -1200,10 +1295,10 @@ export function LaserShowRenderer({ onBrowse, trackId: localTrackId, progress: l
         <label><span><Zap size={14}/>Laser shape</span><select aria-label="Laser shape" value={scanMode} onChange={e=>setScanMode(e.target.value as ScanMode)}>
           <option value="auto">Music sync</option><option value="fans">Fan sheets</option><option value="rays">Rays only</option>
         </select></label>
-        <label><span><Orbit size={14}/>Visuals</span><select aria-label="Visuals" value={screenContent==="auto" && dropVfxBank==="trippy"?trippyMotif:-2} onChange={e=>{
+        <label><span><Orbit size={14}/>Visuals</span><select aria-label="Visuals" value={tour?(tour.choice.kind==="motif"?tour.choice.index:-2):screenContent==="auto" && dropVfxBank==="trippy"?trippyMotif:-2} onChange={e=>{
           chooseMotif(Number(e.target.value));
         }}>
-          <option value={-2} disabled>Custom mix</option><option value={-1}>Auto · song sync</option>
+          <option value={-2} disabled>{tour?.title || visualLabel || "Custom mix"}</option><option value={-1}>Auto · song sync</option>
           {rocksOptions}
           <optgroup label="Concert artwork">{CONCERT_LOOKS.map((name,i)=><option key={name} value={i+TRIPPY_LOOPS.length}>{name}</option>)}</optgroup>
           <optgroup label="Original loops">{TRIPPY_LOOPS.map((name,i)=><option key={name} value={i}>{name}</option>)}</optgroup>
@@ -1216,7 +1311,7 @@ export function LaserShowRenderer({ onBrowse, trackId: localTrackId, progress: l
         {liveVisual==="trippy" && isRocks(trippyMotif) && !originalLayout &&
           <label>Wonk<input aria-label="Wonk" type="range" min={0} max={1} step={.01} value={adaptiveWildness} onChange={e=>setAdaptiveWildness(+e.target.value)}/><output>{Math.round(adaptiveWildness*100)}%</output></label>}
         {!playing && !previewing && <button title="Continuous silent Red Rocks show. Music takes over when it starts." onClick={()=>{runAutomaticShow(true);setDropPreviewStartedAt(Date.now(),true);}}>Long reel</button>}
-        {(!playing || previewing) && <button onClick={previewDrop} disabled={playing&&!previewing} title="Pause playback to preview a silent build and drop" aria-pressed={previewing}>{previewing?showLoop?"Stop reel":"Stop preview":"Preview drop"}</button>}
+        {(!playing || previewing) && <button onClick={previewDrop} disabled={playing&&!previewing} title="Pause playback to preview a silent build and drop" aria-pressed={previewing}>{tour?"Stop tour":previewing?showLoop?"Stop reel":"Stop preview":"Preview drop"}</button>}
         {!external && trackId && arenaDropTimes.length>0 && <label className="cue-jump"><select aria-label="Jump to" disabled={previewing} value="" onChange={e=>{if(e.target.value)player.seek(Number(e.target.value))}}>
           <option value="" disabled>Jump to…</option><option value="0">Intro</option>
           {arenaDropTimes.map((time,i)=><optgroup key={i} label={"Drop "+(i+1)}>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LiveShowKey } from "@/lib/vfx/song-direction";
 import { StageMatcher, type ShowReference } from "@/lib/live-sync/stage-match";
 import { SystemRhythm } from "@/lib/live-sync/system-rhythm";
 import type { PlaybackSample } from "./local-playback-provider";
@@ -24,6 +25,7 @@ export type SystemShowFrame = ReturnType<SystemRhythm["push"]> & {
   highs: number;
   automatic: boolean;
   scanLift: number;
+  showKey?: string;
 };
 
 export function useSystemShowAudio() {
@@ -54,6 +56,7 @@ export function useSystemShowAudio() {
       .then(response => response.ok ? response.json() : [])
       .then(refs => { if (!abort.signal.aborted && Array.isArray(refs)) matcher.load(refs); })
       .catch(() => {});
+    let identity = new LiveShowKey();
     let scanLift = 0;
     let lastTime = 0;
     const levels = [0, 0, 0, 0];
@@ -75,6 +78,7 @@ export function useSystemShowAudio() {
       matcher.resetCapture();
       lastRef = null;
       setRecognized(null);
+      identity = new LiveShowKey();
       scanLift = 0;
       published = null;
       setDetected(null);
@@ -98,11 +102,12 @@ export function useSystemShowAudio() {
       const { windows } = message;
       let frame;
       let reference: ShowReference | null = null;
+      let showKey = "";
       let time = 0;
       for (let i = 0; i < windows.length; i += 5) {
         time = windows[i] / 100;
-        const match = matcher.push(time, windows[i + 2], windows[i + 4]);
-        reference = match?.ref ?? null;
+        const location = matcher.push(time, windows[i + 2], windows[i + 4]);
+        reference = location?.ref ?? null;
         frame = rhythm.push(
           time,
           windows[i + 1],
@@ -110,8 +115,9 @@ export function useSystemShowAudio() {
           windows[i + 3],
           windows[i + 4],
           manual.current,
-          match,
+          location,
         );
+        showKey = identity.push(frame.playing,windows[i + 2],windows[i + 4],location?.ref);
         // Integrate the final two bars once per audio window. Keeping the
         // integral after the release avoids a scanner phase jump on the hit.
         const ramp = Math.min(1, Math.max(0, frame.build * 4 - 3));
@@ -150,6 +156,7 @@ export function useSystemShowAudio() {
         advancing: audible,
         systemAudio: {
           ...frame,
+          showKey,
           scanLift,
           automatic: manual.current === null,
           energy: levels[0],

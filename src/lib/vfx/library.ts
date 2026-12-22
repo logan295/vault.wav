@@ -7,9 +7,27 @@ import type { VfxClip } from "./types";
 
 export const VFX_LIMIT = 150 * 1024 * 1024;
 export const vfxRoot = () => join(dirname(process.env.VAULT_WAV_INDEX_PATH || join(process.cwd(), "var", "local-library.json")), "vfx");
-export function vfxPath(id: string, asset: "video" | "poster") {
+// Read legacy imports in place. Their file paths and metadata never enter a package.
+const archiveRoot = () => join(dirname(vfxRoot()), "Archived visuals - 2026-12-21");
+export async function listArchivedVfx(): Promise<VfxClip[]> {
+  const files = new Set(await readdir(archiveRoot()).catch(() => [] as string[]));
+  const clips: VfxClip[] = [];
+  for (const name of files) {
+    if (!/^[a-f0-9]{24}\.json$/.test(name)) continue;
+    const id = name.slice(0,24);
+    if (!files.has(id+".mp4") || !files.has(id+".jpg")) continue;
+    try {
+      const {label, group} = JSON.parse(await readFile(join(archiveRoot(), name), "utf8"));
+      if (typeof label !== "string") continue;
+      const src = "/api/local/vfx/"+id+"?archive=1";
+      clips.push({id, label, group: typeof group === "string" ? group : "Archive", src, poster:src+"&poster=1"});
+    } catch { continue; }
+  }
+  return clips.sort((a,b)=>a.label.localeCompare(b.label));
+}
+export function vfxPath(id: string, asset: "video" | "poster", archive=false) {
   if (!/^[a-f0-9]{24}$/.test(id)) throw new Error("Clip not found.");
-  return join(vfxRoot(), `${id}.${asset === "poster" ? "jpg" : "mp4"}`);
+  return join(archive ? archiveRoot() : vfxRoot(), `${id}.${asset === "poster" ? "jpg" : "mp4"}`);
 }
 export async function listVfx(): Promise<VfxClip[]> {
   await mkdir(vfxRoot(), { recursive: true });

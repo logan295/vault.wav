@@ -8,7 +8,7 @@ export async function GET(request: Request,context: {params:Promise<{id:string}>
   try {
     assertLocalRequest(request); const {id}=await context.params;
     const poster=new URL(request.url).searchParams.has("poster");
-    const path=vfxPath(id,poster?"poster":"video");
+    const path=vfxPath(id,poster?"poster":"video",new URL(request.url).searchParams.get("archive")==="1");
     const headers=new Headers({"content-type":poster?"image/jpeg":"video/mp4","cache-control":"private, max-age=86400","x-content-type-options":"nosniff"});
     if(poster) return new Response(new Uint8Array(await readFile(path)),{headers});
     const {size}=await stat(path); headers.set("accept-ranges","bytes");

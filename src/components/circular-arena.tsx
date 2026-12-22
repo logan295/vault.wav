@@ -499,9 +499,16 @@ export function ArenaLasers({ scanMode="auto", concertRig=false, flash, frame, p
       const sheetBank=fanOverride && concertRig;
       const mainFan=lane===(floor?1:2) || lane===(floor?5:4);
       const fanPower=mainFan ? 1 : .032;
-      const level = sheetBank ? (pair<Math.ceil(density*3)?intensity*frame.current.laserLevel*fanPower:0)
+      const rawLevel = sheetBank ? (pair<Math.ceil(density*3)?intensity*frame.current.laserLevel*fanPower:0)
         : paired ? (pair<Math.ceil(density*3)?intensity*frame.current.laserLevel*pairGain:0)
         : (!eyesOnly || eye) && programEnabled && open && Math.min(lane, 5 - lane) < Math.ceil(density * 3) ? intensity * frame.current.laserLevel * (.72 + beatHit * .28) : 0;
+      // Preserve all projectors on the attack, then alternate emphasis
+      // between pairs. Crossed planes otherwise add up over the LED subject.
+      const autoConcert=concertRig && frame.current.direction?.auto && dropBeat!==null
+        && !fanOverride && !flash && master===null && banks[bank]===null && !frame.current.laserManual;
+      const response=autoConcert ? .5+.5*Math.cos(dropBeat*Math.PI/2-pair*2.094+(floor?Math.PI:0)) : 1;
+      const balance=autoConcert ? .48+.52*Math.max(response,frame.current.concert?.opening??0) : 1;
+      const level=rawLevel*balance;
       const autoColors = programmed?.section === "Drop" ? ["#ffffff", "#00e5ff", "#9a70ff"] : programmed?.section === "Build" ? ["#ff3d98", "#ff9100", "#9a70ff"] : ["#00e5ff", "#2a8cff", "#45ffe2"];
       const colorSlot=(pair+(paired?Number(floor):row))%3;
       const autoColor=frame.current.autoLaserColors?.[colorSlot];
@@ -635,7 +642,7 @@ export function ArenaLasers({ scanMode="auto", concertRig=false, flash, frame, p
         const near=Math.max(0,Math.min(1,(distance-.35)/.9));const observerFade=near*near*(3-2*near);
         if(filled && level>0 && rayEnabled){
           if(previousRay>=0){
-            const gain=(fanOverride?2.48:paired?1.25:.75)*Math.min(previousFade,observerFade);
+            const gain=(fanOverride?2.48:paired?1.25:autoConcert?.36:.75)*Math.min(previousFade,observerFade);
             fans.add(fixtures[index],targets,(index*rays+previousRay)*3,targetIndex,previousRay/(rays-1),ray/(rays-1),color,level*gain);
           }
           previousRay=ray;previousFade=observerFade;
@@ -659,7 +666,7 @@ export function ArenaLasers({ scanMode="auto", concertRig=false, flash, frame, p
         // with lower interior cores so the LED artwork remains legible.
         const coreGain=filled?(ray===0||ray===rays-1?.84:fanOverride?.31:.39):1;
         mesh.setColorAt(beamIndex, tint.copy(color).multiplyScalar(level * coreGain * (paired ? 1.94 : eye && drop ? 2.35 : drop ? 1.65 : 1.25)));
-        if(halos.current){const halo=concertRocks?4.5:5.5;transform.scale.x*=halo;transform.scale.z*=halo;transform.updateMatrix();halos.current.setMatrixAt(beamIndex,transform.matrix);halos.current.setColorAt(beamIndex,tint);}
+        if(halos.current){const halo=concertRocks?4.5:autoConcert?3.8:5.5;transform.scale.x*=halo;transform.scale.z*=halo;transform.updateMatrix();halos.current.setMatrixAt(beamIndex,transform.matrix);halos.current.setColorAt(beamIndex,tint);}
       }
     });
     fans.flush();

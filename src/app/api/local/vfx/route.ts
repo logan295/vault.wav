@@ -1,9 +1,11 @@
 import {isRetiredVfx} from '@/lib/vfx/vfx-policy';
 import { assertLocalRequest } from "@/lib/local-audio/library";
-import { listVfx, saveVfx, VFX_LIMIT } from "@/lib/vfx/library";
+import { listArchivedVfx, listVfx, saveVfx, VFX_LIMIT } from "@/lib/vfx/library";
 export const runtime = "nodejs";
 export async function GET(request: Request) {
-  try { assertLocalRequest(request); return Response.json({clips:(await listVfx()).filter(clip=>!isRetiredVfx(clip))}); }
+  try { assertLocalRequest(request);
+    if (new URL(request.url).searchParams.get("archive")==="1") return Response.json({clips:await listArchivedVfx()});
+    return Response.json({clips:(await listVfx()).filter(clip=>!isRetiredVfx(clip))}); }
   catch { return Response.json({error:"Could not read local VFX."},{status:400}); }
 }
 export async function POST(request: Request) {

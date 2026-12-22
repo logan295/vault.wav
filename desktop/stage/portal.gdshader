@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
 uniform float saturation=1.;
 uniform bool mirror_x=false;
+uniform float song_rise;
 uniform vec4 direction=vec4(-1.,0.,0.,-1.);
 uniform vec3 cue_hues;
 uniform vec3 ink;
@@ -673,7 +674,57 @@ vec3 rocksWall(vec2 p,float id,float t,float kick,vec3 hues){
  col+=ice*neonLine(r-.19-1.4*(1.-kick),.012)*kick*.55;
  return col*(.93+.07*cos(322.*p.y))*(1.-smoothstep(2.18,2.65,x));
 }
-vec3 venueField(vec2 p,float mode,float t,vec3 cold,vec3 hot,float kick,vec4 cue,vec3 hues){
+// A rising phrase closes around the subject. The four families share the
+// same aperture but move in different directions as the arrangement develops.
+vec3 gatherLight(vec2 p,float clockPhase,float variant,float amount,vec3 c,vec3 h){
+ float r=max(.001,length(p));
+ float angle=atan(p.y,p.x+.0001);
+ float family=mod(variant,4.);
+ float windup=clockPhase*.74+amount*amount*6.283185;
+ float focus=1.13-.98*amount;
+ float rim=r-focus;
+ float depth=r;
+ float line=0.;
+ float detail=0.;
+ float tint=.5;
+ if(family<.5){
+  // Elastic membrane with braided harmonics.
+  float lobe=sin(6.*angle+windup+sin(3.*angle-windup)*1.4);
+  depth+=lobe*.09;
+  line=rim+.13*lobe*(1.-amount*.8);
+  detail=sin(11.*angle-4.*r+windup*2.);
+  tint=.5+.5*lobe;
+ }else if(family<1.5){
+  // Two opposed banks of graphite shutters and a moving waveform.
+  float strip=floor(p.x*23.);
+  float teeth=sin(strip*.68+windup*2.)*.11+.047*cos(strip*1.8-windup);
+  depth=abs(p.y)+.23*abs(p.x);
+  line=depth-.65*focus-teeth;
+  detail=sin(p.x*144.5);
+  tint=.5+.5*cos(strip*.3-windup);
+ }else if(family<2.5){
+  // Nested cut crystal, with a counter-rotating inner facet.
+  vec2 facet=abs(turn2(p,windup*.22-.4*log(.12+r)));
+  depth=max(facet.x,facet.y)+.23*min(facet.x,facet.y);
+  line=depth-focus;
+  detail=sin(8.*angle+windup-r*7.);
+  tint=smoothstep(-.08,.08,facet.x-facet.y);
+ }else{
+  // A double helix pulling the edges into a central vortex.
+  float coil=angle*2.+4.5*log(.04+r)+windup;
+  depth=r+.13*cos(coil);
+  line=rim+.18*cos(coil);
+  detail=cos(coil*4.-windup);
+  tint=.5+.5*sin(coil);
+ }
+ float ribs=abs(fract(depth*3.+windup*.37)-.5);
+ float threads=exp(-ribs*21.)*smoothstep(-.09,.24,line);
+ float dust=pow(.5+.5*detail,4.)*exp(-abs(line)*3.);
+ vec3 pigment=mix(c,h,tint);
+ return pigment*(threads*.52+dust*.54+exp(-abs(line)*14.)*.6)
+       +mix(pigment,vec3(1.),.6)*edgeGlow(line,.008);
+}
+vec3 venueField(vec2 p,float mode,float t,vec3 cold,vec3 hot,float kick,vec4 cue,vec3 hues,float tension){
  if(cue.z>=22. && cue.z<28.)return rocksWall(p,cue.z-22.,t,kick,hues);
  if(cue.x<0. || cue.z<.5)return lightField(p,mode,t,cold,hot,kick);
  float id=cue.x;
@@ -854,13 +905,28 @@ vec3 venueField(vec2 p,float mode,float t,vec3 cold,vec3 hot,float kick,vec4 cue
   else plate=bassGallery(p,printId,stamp,push,c,h,e);
   float wings=smoothstep(1.15,1.91,x);
   float sideFade=smoothstep(1.03,1.55,x);
-  float ripple=exp(-abs(r-.26-2.1*rush)*19.)*activeDrop*exp(-age*1.9);
+  // The reveal travels away from the attack. Change the wavefront as
+  // well as the subject and the colour on each new drop.
+  float front=r;
+  if(family<.5)front+=.085*sin(a*7.-age*4.);
+  else if(family<1.5)front=abs(p.y)*1.6+abs(p.x)*.24;
+  else if(family<2.5)front=boxArc(turn2(p,age*.27))+.23*min(x,y);
+  else front+=.18*sin(3.*a+age*3.);
+  float shock=front-.16-2.32*rush;
+  float ripple=(exp(-abs(shock)*20.)+.45*exp(-abs(shock+.16)*32.))*activeDrop*exp(-age*1.35);
   return plate*(1.+.19*beatWave)+base*(.021+.12*wings)+art*(.047+.36*wings)
-     +surround*sideFade*(.44+.28*beatWave)+ice*.48*ripple;
+     +surround*sideFade*(.44+.28*beatWave)+ice*.88*ripple;
  }
  float spoke=abs(fract(a*(9.+v)+phase*.11)-.5);
  float streaks=haloEdge(spoke,25.)*smoothstep(.35,1.,r)*haloEdge(r-.48-rush*1.5,2.7);
- return base*coverage+art*(.61+.21*activeDrop+.16*beatWave)+ice*streaks*activeDrop;
+ vec3 space=base*coverage+art*(.61+.21*activeDrop+.16*beatWave)+ice*streaks*activeDrop;
+ if(tension>.001){
+  float pull=smoothstep(0.,1.,tension);
+  float iris=1.-smoothstep(.21,1.4,r+pull*.54);
+  space*=mix(1.,.22+.66*iris,pull);
+  space+=gatherLight(p,phase,v,pull,c,h)*pull;
+ }
+ return space;
 }
 // END SHARED
 void fragment(){
@@ -870,8 +936,8 @@ void fragment(){
  q.y-=.018*lift;
  q=turn2(q,clamp(-spin*.042,-.06,.06));
  q/=1.+min(.076,.028*hit+.034*bloom+.014*bass);
- vec3 col=venueField(q,motif,t,ink,fire,bloom,direction,cue_hues);
- if(blend_art>.001)col=mix(col,venueField(q,next_art,t,ink,fire,bloom,direction,cue_hues),blend_art);
+ vec3 col=venueField(q,motif,t,ink,fire,bloom,direction,cue_hues,song_rise);
+ if(blend_art>.001)col=mix(col,venueField(q,next_art,t,ink,fire,bloom,direction,cue_hues,song_rise),blend_art);
  float wings=abs(q.x);
  float side=abs(q.y+.16*sin(wings*6.-t*1.34)+.16*cos(wings*2.+t));
  float comb=sin((side+.05*sin(wings*5.+t))*19.+t);
