@@ -84,10 +84,13 @@ export function createPlaylist(name: string) { return transaction(async () => {
   const playlist: LocalPlaylist = { id: randomUUID(), name, trackIds: [], createdAt: now, updatedAt: now };
   playlists.push(playlist); await save(playlists); return playlist;
 }); }
-export function updatePlaylist(id: string, changes: { name?: string; description?: string; coverColor?: string; trackIds?: string[]; usbVolumeName?: string }) { return transaction(async () => {
+export function updatePlaylist(id: string, changes: { name?: string; description?: string; coverColor?: string; trackIds?: string[]; addTrackIds?:string[]; usbVolumeName?: string }) { return transaction(async () => {
   const playlists = await merged(); const index = playlists.findIndex(p => p.id === id); if (index < 0) return null;
   if (changes.usbVolumeName && playlists[index].usbVolumeName && changes.usbVolumeName !== playlists[index].usbVolumeName) throw new Error("This playlist is already linked to a USB. Create another playlist for a different drive.");
-  const playlist = { ...playlists[index], ...changes, updatedAt: new Date().toISOString() };
+  const {addTrackIds,...fields}=changes;
+  const trackIds=addTrackIds?[...new Set([...playlists[index].trackIds,...addTrackIds])]:fields.trackIds;
+  if(trackIds&&trackIds.length>10000)throw new Error("A playlist can contain up to 10,000 tracks.");
+  const playlist = { ...playlists[index], ...fields,...(trackIds?{trackIds}:{}), updatedAt: new Date().toISOString() };
   await writeToDrive(playlist); playlist.usbConnected = playlist.usbVolumeName ? true : undefined;
   playlists[index] = playlist; await save(playlists); return playlist;
 }); }

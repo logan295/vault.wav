@@ -1,0 +1,102 @@
+{
+  "group": "Horse Tinder / Meme",
+  "authoredBpm": 120,
+  "clips": [
+    {
+      "id": "horse-tinder-neigh-storm",
+      "label": "Neigh Storm",
+      "group": "Horse Tinder / Meme",
+      "src": "/vj-loops/horse-tinder/neigh-storm-1080p.mp4",
+      "poster": "/vj-loops/horse-tinder/neigh-storm-poster.jpg"
+    },
+    {
+      "id": "horse-tinder-horse-tinder-swiper",
+      "label": "Horse Tinder Swiper",
+      "group": "Horse Tinder / Meme",
+      "src": "/vj-loops/horse-tinder/horse-tinder-swiper-1080p.mp4",
+      "poster": "/vj-loops/horse-tinder/horse-tinder-swiper-poster.jpg"
+    },
+    {
+      "id": "horse-tinder-stable-match",
+      "label": "Stable Match",
+      "group": "Horse Tinder / Meme",
+      "src": "/vj-loops/horse-tinder/stable-match-1080p.mp4",
+      "poster": "/vj-loops/horse-tinder/stable-match-poster.jpg"
+    },
+    {
+      "id": "horse-tinder-neigh-dms",
+      "label": "Neigh DMs",
+      "group": "Horse Tinder / Meme",
+      "src": "/vj-loops/horse-tinder/neigh-dms-1080p.mp4",
+      "poster": "/vj-loops/horse-tinder/neigh-dms-poster.jpg"
+    }
+  ],
+  "verification": [
+    {
+      "file": "neigh-storm-1080p.mp4",
+      "width": 1920,
+      "height": 1080,
+      "fps": "30/1",
+      "frames": 240,
+      "durationSeconds": 8,
+      "bytes": 20740374,
+      "sha256": "a5cbcbe447daa26fde8893837c096f45cffc7231ebb8538f41b8ab4fd413e1c1",
+      "fullDecode": "pass",
+      "fastStart": true,
+      "seamMeanAbsoluteDifference": 20.992048611111112,
+      "firstAdjacentDifference": 17.19670138888889,
+      "lastAdjacentDifference": 16.356018518518518,
+      "midpointDifference": 21.347384259259258
+    },
+    {
+      "file": "horse-tinder-swiper-1080p.mp4",
+      "width": 1920,
+      "height": 1080,
+      "fps": "30/1",
+      "frames": 240,
+      "durationSeconds": 8,
+      "bytes": 7178051,
+      "sha256": "ab9c379ec9617495f3c0a653aed40c7cc94a14b37965e2ce7ea5d210f8d9ca26",
+      "fullDecode": "pass",
+      "fastStart": true,
+      "seamMeanAbsoluteDifference": 6.75425925925926,
+      "firstAdjacentDifference": 5.554571759259259,
+      "lastAdjacentDifference": 5.674166666666666,
+      "midpointDifference": 16.414866898148148
+    },
+    {
+      "file": "stable-match-1080p.mp4",
+      "width": 1920,
+      "height": 1080,
+      "fps": "30/1",
+      "frames": 240,
+      "durationSeconds": 8,
+      "bytes": 7630585,
+      "sha256": "7b304264ce3af77881fd20d61c093fed46cffb9d610bed88b355f95542a22b4f",
+      "fullDecode": "pass",
+      "fastStart": true,
+      "seamMeanAbsoluteDifference": 6.6221296296296295,
+      "firstAdjacentDifference": 6.8560590277777775,
+      "lastAdjacentDifference": 6.8778125,
+      "midpointDifference": 8.870306712962963
+    },
+    {
+      "file": "neigh-dms-1080p.mp4",
+      "width": 1920,
+      "height": 1080,
+      "fps": "30/1",
+      "frames": 240,
+      "durationSeconds": 8,
+      "bytes": 6677997,
+      "sha256": "4d5f7dcc963029bb32bfbf3181cba0fe979b6f4372a93920fa494aff8690955d",
+      "fullDecode": "pass",
+      "fastStart": true,
+      "seamMeanAbsoluteDifference": 5.73359375,
+      "firstAdjacentDifference": 4.971313657407407,
+      "lastAdjacentDifference": 6.091851851851852,
+      "midpointDifference": 3.496255787037037
+    }
+  ],
+  "status": "Four verified Horse Tinder video/poster pairs imported into shared source/catalog for next coordinated desktop build. Not yet installed.",
+  "provenance": "Original horse meme artwork generated with built-in image_gen using user-supplied horse dating-app screenshots as concept references. New parody UI/wording and deterministic Canvas animation, FFmpeg encoding; reference screenshots not embedded. Transparent source stickers and generation prompts preserved in go-x20 outputs/horse-tinder."
+}

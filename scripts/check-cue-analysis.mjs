@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {suggestCues,mergeCueSuggestions,barEnergy,defaultCueAnalysis} from '../src/lib/perform/cue-analysis.ts';
+const energy=Array.from({length:128},(_,i)=>i<24?.12:i<32?.2+(i-24)*.025:i<64?.7:i<88?.15:i<96?.18+(i-88)*.02:i<112?.8:.13);
+const suggestions=suggestCues(energy,2,.125,256.125,defaultCueAnalysis);
+for(const label of ['Intro','Build','Drop','Outro'])assert.ok(suggestions.some(c=>c.label.startsWith(label)),label);
+assert.ok(suggestions.every(c=>Math.abs((c.time-.125)/2-Math.round((c.time-.125)/2))<1e-8));
+const existing=[3,null,null,77,null,null,null,null],labels=['My intro',null,null,'My drop',null,null,null,null];
+const merged=mergeCueSuggestions(existing,labels,suggestions,8,.5);assert.equal(merged.cues[0],3);assert.equal(merged.cues[3],77);assert.equal(merged.labels[0],'My intro');assert.equal(merged.labels[3],'My drop');assert.deepEqual(existing,[3,null,null,77,null,null,null,null]);
+const repeat=mergeCueSuggestions(merged.cues,merged.labels,suggestions,8,.5);assert.equal(repeat.added,0,'reanalysis must be idempotent');
+assert.equal(mergeCueSuggestions(existing,labels,suggestions,2,.5).added,0,'existing pads count toward limit');
+assert.equal(mergeCueSuggestions(Array(8).fill(1),Array(8).fill('mine'),suggestions,8,.5).added,0);
+assert.deepEqual(suggestCues(Array(64).fill(0),2,0,128,defaultCueAnalysis),[]);
+assert.ok(!suggestCues(Array(64).fill(.4),2,0,128,defaultCueAnalysis).some(c=>c.label.startsWith('Drop')));
+assert.ok(barEnergy(new Float32Array(100).fill(.5),100,1,240,0).every(v=>v===.5));
+console.log('PASS: section transitions, beat alignment, existing cue/label protection, repeat analysis, pad limits, silence and uncertain drops.');

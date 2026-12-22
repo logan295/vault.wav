@@ -10,18 +10,23 @@ export function CueButton({
   index: number;
 }) {
   const held = useRef(false);
+  const [pressed,setPressed]=useState(false);
   const down = () => {
     if (held.current) return;
     held.current = true;
+    setPressed(true);
     engine.cueDown(index);
   };
   const up = () => {
     held.current = false;
+    setPressed(false);
     engine.cueUp(index);
   };
   return (
     <button
       className="dj-cue"
+      aria-pressed={pressed}
+      data-held={pressed}
       aria-label={`Cue deck ${index + 1}`}
       disabled={!engine.decks[index].buffer}
       title="Playing: stop and return to cue. Paused: hold to preview, release to return."
@@ -64,6 +69,7 @@ export function HotPads({
   const d = engine.decks[index];
   const [setting, setSetting] = useState(false);
   const [clearing,setClearing]=useState(false);
+  const trigger=(slot:number,shift:boolean)=>(shift||clearing)?engine.hotCue(index,slot,true):setting?engine.setHotCue(index,slot):engine.hotCue(index,slot);
   return (
     <div className="dj-pad-bank">
       <div className="dj-pad-help">
@@ -97,17 +103,13 @@ export function HotPads({
             title={
               cue === null
                 ? "Set at current position"
-                : `${cue.toFixed(2)}s · Shift-click to clear`
+                : `${d.hotCueLabels[slot]||""} · ${cue.toFixed(2)}s · Shift-click to clear`
             }
-            onClick={(e) =>
-              (e.shiftKey || clearing)
-                ? engine.hotCue(index, slot, true)
-                : setting
-                  ? engine.setHotCue(index, slot)
-                  : engine.hotCue(index, slot)
-            }
+            onPointerDown={event=>{if(event.button!==0)return;event.preventDefault();trigger(slot,event.shiftKey);}}
+            onClick={event=>{if(event.detail===0)trigger(slot,event.shiftKey);}}
           >
             <b>{String.fromCharCode(65 + slot)}</b>
+            {d.hotCueLabels[slot]&&<span className="dj-cue-label">{d.hotCueLabels[slot]}</span>}
             <small>
               {cue === null
                 ? "+ SET"

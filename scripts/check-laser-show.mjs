@@ -1,3 +1,4 @@
+import { activeDropAt } from '../src/lib/local-audio/scanner-motion.ts';
 import { dropLookAt, dropShutterAt, eyeDropTarget } from '../src/lib/local-audio/drop-choreography.ts';
 import { arenaDrops } from '../src/lib/local-audio/arena-drops.ts';
 import assert from 'node:assert/strict';
@@ -13,7 +14,7 @@ assert.equal(laserReleaseAt('drops',34,120,[32],undefined,1),0);
 assert.equal(laserReleaseAt('drops',47.9,120,[32],undefined,8),1);
 assert.equal(laserReleaseAt('off',32,120,drops,'Drop'),0);
 assert.equal(laserReleaseAt('open',0,120,[]),1);
-assert.equal(laserReleaseAt('arrangement',0,120,[]),1);
+assert.equal(laserReleaseAt('arrangement',0,120,[]),.65);
 const values=Array.from({length:1280},(_,i)=>i<320?.2:i<400?.95:.4);
 const cues=programSong({full:values,low:values,mid:values,high:values},128,120,0,drops,'test');
 assert.equal(songCueAt(cues,31.999).section,'Build');
@@ -27,9 +28,9 @@ console.log('Laser release boundaries, seeks, modes, buildup/drop contrast and m
 
 assert.equal(dropShutterAt(null,false,1),false);
 assert.equal(dropShutterAt(0,false,1),true);
-assert.equal(dropShutterAt(.8,false,1),false);
-assert.notEqual(dropShutterAt(2.1,false,1),dropShutterAt(2.1,true,1));
-assert.equal(dropLookAt(.2,5),31);assert.equal(dropLookAt(2,5),1);assert.equal(dropLookAt(6,5),20);assert.equal(dropLookAt(12,5),32);assert.equal(dropLookAt(20,5),34);
+assert.equal(dropShutterAt(.55,false,1),false);
+assert.notEqual(dropShutterAt(2.25,false,1),dropShutterAt(2.25,true,1));
+assert.equal(dropLookAt(.2,5),31);assert.equal(dropLookAt(2,5),1);assert.equal(dropLookAt(6,5),28);assert.equal(dropLookAt(12,5),32);assert.equal(dropLookAt(20,5),30);
 console.log('Drop reveal, negative space, alternating banks and multi-bar pattern progression passed.');
 
 const duration=60, bins=2400;
@@ -53,3 +54,24 @@ assert.equal(dropPreviewAt(1000,3000,120).dropBeat,0);
 assert.equal(dropPreviewAt(1000,11000,120),null);
 assert.equal(dropPreviewAt(1000,5000,60).dropBeat,0);
 console.log('Silent preview build, drop boundary, tempo and automatic end passed.');
+
+// Tight timing is measured against actual audio edges, including off-grid quiet drops.
+for(const at of [12.137,32.413,45.029]){
+ const duration=64,count=12800;
+ const bass=Array.from({length:count},(_,i)=>i*duration/count<at?.07:.36);
+ const energy=bass.map(v=>v+.15);
+ const found=arenaDrops(bass,energy,duration,137);
+ assert.ok(found.some(t=>Math.abs(t-at)<=.021),`edge ${at}: ${found}`);
+}
+const rolling=Array.from({length:12000},(_,i)=>{const t=i*.005;return t<20?.65:.9;});
+assert.ok(arenaDrops(rolling,rolling,60,140).some(at=>Math.abs(at-20)<=.025),'loud bass return without a silent breakdown');
+console.log('Onset alignment stays within 21 ms on off-grid quiet reference edges.');
+
+assert.equal(activeDropAt(36,120,[32,36],4),36,'a second drop inside the first hold retriggers immediately');
+assert.equal(activeDropAt(35.99,120,[32,36],4),32);
+assert.equal(activeDropAt(44,120,[32,36],4),undefined);
+
+const stagedBuild=Array.from({length:12000},(_,i)=>{const t=i*.005;return t<16?.1:t<24?.1+(t-16)/8*.13:t<32?.06:.8;});
+const structuralDrops=arenaDrops(stagedBuild,stagedBuild,60,140);
+assert(!structuralDrops.some(at=>Math.abs(at-16)<1),'a moderate buildup step is not the main drop');
+assert(structuralDrops.some(at=>Math.abs(at-32)<.03),'major sustained return still triggers at its leading edge');

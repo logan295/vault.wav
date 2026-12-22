@@ -1,0 +1,41 @@
+{
+  "description": "Code-native morph textures: original RGB with signed alpha-distance fields, generated from existing transparent artwork. Alpha encodes shape distance and is not display opacity.",
+  "textures": [
+    {
+      "id": "logo",
+      "file": "public/vfx/adaptive-menagerie/logo-sdf.png",
+      "source": "ketamind/ketamind-wordmark-art.png",
+      "width": 1024,
+      "height": 576,
+      "signedDistanceSpan": 24,
+      "sha256": "8b11aa840c6db111eb002de31e1e6c86795044bcd6e375308b5701a34e9452bf"
+    },
+    {
+      "id": "rat",
+      "file": "public/vfx/adaptive-menagerie/rat-sdf.png",
+      "source": "ketamind/ketamind-rat-art.png",
+      "width": 1024,
+      "height": 576,
+      "signedDistanceSpan": 24,
+      "sha256": "552f5d69daf8d1d1edc3c8fe76783458af6185830a8f36280cf2f754706714ba"
+    },
+    {
+      "id": "goofy-horse",
+      "file": "public/vfx/adaptive-menagerie/goofy-horse-sdf.png",
+      "source": "horse-tinder/horse-goofy.png",
+      "width": 1024,
+      "height": 576,
+      "signedDistanceSpan": 24,
+      "sha256": "b324dda37cc7f3fbd811f6b51ebf230c6e079ed6cd9d7416144f300719433927"
+    },
+    {
+      "id": "dancing-horse",
+      "file": "public/vfx/adaptive-menagerie/dancing-horse-sdf.png",
+      "source": "horse-tinder/horse-dancer.png",
+      "width": 1024,
+      "height": 576,
+      "signedDistanceSpan": 24,
+      "sha256": "adc2bb25c58597f12b344f9d0303c96c73364741e1dd2222b2e471652d8c0754"
+    }
+  ]
+}

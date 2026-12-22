@@ -1,0 +1,35 @@
+.stage-expanded>:not(.stage-canvas){flex-shrink:0}.stage-expanded>.stage-canvas{flex:1 1 0%;min-height:0}.stage-expanded>.stage-canvas canvas{display:block}
+.show-strip{background:#101514;color:#eef6f3;padding:14px 16px 12px;border-bottom:1px solid #ffffff14;font-size:12px;overflow:auto;max-height:48vh}
+.show-line,.show-strip label,.show-strip button{display:flex;align-items:center;gap:8px}
+.show-line{flex-wrap:wrap;align-items:flex-end;gap:10px}
+.show-strip label{min-width:105px;flex:1;color:#acbdb8;font-weight:600}
+.show-line:not(.show-tools)>label{align-items:stretch;flex-direction:column;gap:5px}
+.show-line:first-child>label:first-child{flex:1.45}
+.show-strip select,.show-strip button{min-height:37px;min-width:0;padding:0 12px;background:#1b2321;border:1px solid #ffffff20;color:#f4f8f7;border-radius:9px;font-size:13px;font-weight:600;text-overflow:ellipsis}
+.show-strip button:hover:enabled,.show-strip button[aria-expanded=true]{background:#32443e}
+.show-strip button:disabled{opacity:.42}
+.show-strip .show-native,.show-strip .show-native:hover:enabled{background:#38df86;color:#052714}
+.show-strip .show-black{border-color:#f188885e;color:#ffc1c1}
+.show-strip .show-black[aria-pressed=true]{background:#be3348;color:white}
+.show-tools{align-items:center;margin-top:10px;gap:6px}
+.show-tools button{min-height:31px;background:transparent;border-color:transparent;font-size:12px}
+.show-tools label{min-width:170px;margin-right:10px}
+.show-strip input{min-width:50px;width:50px;flex:1;accent-color:#38df86}
+.show-strip output{width:36px;font-variant-numeric:tabular-nums;text-align:right;color:#fff}
+.show-mix{margin-top:10px;padding-top:14px;border-top:1px solid #ffffff1a}
+.show-levels{display:grid;gap:12px 28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));margin:0 0 16px}
+
+/* Size the stage against the actual library pane, excluding its toolbar and
+   now-playing row. Opening Mix should never push the LED wall off the page. */
+.library-browse-scroll:has(> .library-show:not([hidden])){padding-bottom:0}
+.library-show:not([hidden]){height:100%;min-height:370px;display:flex;flex-direction:column;padding-bottom:8px}
+.library-show>.stage-inline{flex:1;min-height:0;display:flex;flex-direction:column}
+.stage-inline>.stage-sticky-transport{flex:none}
+.stage-inline>.show-strip{flex:none;max-height:43%;scrollbar-gutter:stable}
+.stage-inline>.stage-canvas{flex:1 1 0%;min-height:0}
+.stage-inline>.stage-canvas canvas{display:block}
+@media(max-height:750px){
+ .library-show>div:first-child{padding-block:3px}
+ .stage-inline>.show-strip{padding-block:7px}
+ .stage-inline .show-tools{margin-top:4px}
+}

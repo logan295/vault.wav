@@ -1,6 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import {useWaveformStyle,WaveformStyleSelect} from "./waveform-style";
+import {DeckAlignment} from "./deck-alignment";
+import { ConsoleDialog } from "./console-dialog";
 import { useWaveScrub } from "./use-wave-scrub";
+import "./beatgrid-controls.css";
+import { gridTicks } from "@/lib/perform/beat-grid";
 import { drawWaveform } from "@/lib/perform/draw-waveform";
 import type { Deck, PerformEngine } from "@/lib/perform/engine";
 export function DeckWaveform({
@@ -16,6 +21,7 @@ export function DeckWaveform({
   compact?: boolean;
   labelPrefix?: string;
 }) {
+  const [waveStyle]=useWaveformStyle();
   const canvas = useRef<HTMLCanvasElement>(null);
   const overlays=useRef<HTMLDivElement>(null),needle=useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1),
@@ -50,7 +56,7 @@ export function DeckWaveform({
       if(width>0&&height>0){
         if(frameStart!==lastStart||lastBands!==deck.bands){
           c.clearRect(0,0,width,height);
-          if(deck.buffer)drawWaveform(c,deck.buffer,deck.bands,frameStart,span,["#e0b952","#77b4ec","#ac8adf","#65c892"][index],width,height,ratio);
+          if(deck.buffer)drawWaveform(c,deck.buffer,deck.bands,frameStart,span,["#e0b952","#77b4ec","#ac8adf","#65c892"][index],width,height,ratio,waveStyle,deck.peaks);
           lastStart=frameStart;lastBands=deck.bands;
         }
         if(overlays.current){
@@ -66,23 +72,16 @@ export function DeckWaveform({
     };
     frame=requestAnimationFrame(paint);
     return()=>{cancelAnimationFrame(frame);observer.disconnect();};
-  }, [deck,engine,index,duration,span,follow,pan]);
+  }, [deck,engine,index,duration,span,follow,pan,compact,waveStyle]);
   const markers = [
-    { time: deck.settings.cue, label: "CUE", main: true },
+    { time: deck.settings.cue, label: "CUE", main: true, color:"#f2bd45" },
     ...deck.hotCues.flatMap((time, i) =>
       time === null
         ? []
-        : [{ time, label: String.fromCharCode(65 + i), main: false }],
+        : [{ time, label: String.fromCharCode(65 + i), main: false, color:["#ff6b72","#71c2ff","#7dde85","#ba91fa","#50d4c2","#ffac65","#7c9cff","#e8d16a"][i] }],
     ),
   ];
-  const tickStep = Math.max(1, Math.ceil(span / beat / 90));
-  const first = Math.ceil((start - anchor) / beat / tickStep) * tickStep;
-  const ticks = Array.from(
-    { length: Math.min(100, Math.ceil(span / beat / tickStep) + 1) },
-    (_, i) => first + i * tickStep,
-  )
-    .map((n) => ({ n, time: anchor + n * beat }))
-    .filter((t) => t.time >= start && t.time <= start + span);
+  const ticks = gridTicks(anchor,beat,start,span);
   return (
     <div className={`dj-waveform ${compact ? "dj-mini-overview" : ""}`}>
       <div className="dj-wave-tools">
@@ -125,7 +124,7 @@ export function DeckWaveform({
             className={`dj-beat-line ${t.n % 4 === 0 ? "bar" : ""}`}
             style={{ left: `${((t.time - start) / span) * 100}%` }}
           >
-            {t.n % 4 === 0 && <small>{Math.floor(t.n / 4) + 1}.1</small>}
+            {(t.bar || span / beat <= 16) && <small>{t.label}</small>}
           </div>
         ))}
         {deck.settings.loop && (
@@ -143,7 +142,7 @@ export function DeckWaveform({
             <button
               key={m.label}
               className={`dj-cue-marker ${m.main ? "main" : ""}`}
-              style={{ left: `${((m.time - start) / span) * 100}%` }}
+              style={{ left: `${((m.time - start) / span) * 100}%`,"--marker-color":m.color } as React.CSSProperties}
               aria-label={`${labelPrefix}Deck ${index + 1} marker ${m.label} at ${m.time.toFixed(2)} seconds`}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
@@ -195,114 +194,40 @@ export function DeckWaveform({
     </div>
   );
 }
-export function TrackPreparation({
-  engine,
-  index,
-}: {
-  engine: PerformEngine;
-  index: number;
-}) {
-  const d = engine.decks[index];
-  return (
-    <details className="dj-preparation">
-      <summary>Analyze / edit beat grid</summary>
-      <DeckWaveform
-        deck={d}
-        engine={engine}
-        index={index}
-        labelPrefix="Preparation "
-      />
-      <div>
-        <button
-          disabled={!d.buffer || d.status.startsWith("Analyzing")}
-          onClick={() => void engine.analyze(index)}
-        >
-          Analyze BPM + key
-        </button>
-        <label>
-          Native BPM
-          <input
-            aria-label={`Deck ${index + 1} native BPM`}
-            key={`${d.track?.id}-${d.track?.bpm}`}
-            type="number"
-            min={20}
-            max={400}
-            step={0.01}
-            defaultValue={d.track?.bpm || 128}
-            onBlur={(e) => {
-              const bpm = Number(e.target.value);
-              if (bpm >= 20 && bpm <= 400)
-                void engine.saveMetadata(index, { bpm });
-            }}
-          />
-        </label>
-        <button
-          disabled={!d.track?.bpm}
-          onClick={() =>
-            void engine.saveMetadata(index, { bpm: (d.track?.bpm || 128) / 2 })
-          }
-        >
-          ½ BPM
-        </button>
-        <button
-          disabled={!d.track?.bpm || (d.track?.bpm || 0) > 200}
-          onClick={() =>
-            void engine.saveMetadata(index, { bpm: (d.track?.bpm || 128) * 2 })
-          }
-        >
-          2× BPM
-        </button>
-        <button
-          disabled={!d.buffer}
-          onClick={() =>
-            void engine.saveMetadata(index, {
-              firstBeatSecs: engine.position(index),
-            })
-          }
-        >
-          Set 1.1 here
-        </button>
-        <label>
-          Key
-          <input
-            aria-label={`Deck ${index + 1} source key`}
-            key={`${d.track?.id}-${d.track?.musicalKey}`}
-            defaultValue={d.track?.musicalKey || ""}
-            placeholder="e.g. F#m"
-            onBlur={(e) =>
-              void engine.saveMetadata(index, {
-                musicalKey: e.target.value.trim(),
-              })
-            }
-          />
-        </label>
-      </div>
-      <div className="dj-grid-nudge">
-        <span>GRID ALIGN</span>
-        {[-0.01, 0.01].map((delta) => (
-          <button
-            key={delta}
-            disabled={!d.buffer}
-            onClick={() =>
-              void engine.saveMetadata(index, {
-                firstBeatSecs: Math.max(
-                  0,
-                  (d.track?.performance?.firstBeatSecs ??
-                    (d.track?.rekordbox?.firstBeatMs || 0) / 1000) + delta,
-                ),
-              })
-            }
-          >
-            {delta < 0 ? "−10 ms" : "+10 ms"}
-          </button>
-        ))}
-      </div>
-      <p>
-        Position the playhead on the first downbeat, set 1.1, then check bar
-        lines at the start and end. Auto analysis is an estimate; this grid
-        assumes a constant tempo. Changes save on this Mac and the connected
-        USB.
-      </p>
-    </details>
-  );
+export function TrackPreparation({engine,index}:{engine:PerformEngine;index:number}) {
+  const d=engine.decks[index];
+  const [open,setOpen]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState(''),[step,setStep]=useState(.01);
+  const pending=useRef(false);
+  const busy=saving||d.status.startsWith("Analyzing"),disabled=!d.buffer||busy;
+  async function save(patch:Parameters<PerformEngine['saveMetadata']>[1]){
+    if(pending.current||!d.track)return;
+    const id=d.track.id;pending.current=true;setSaving(true);setNotice('Saving grid…');
+    try{await engine.saveMetadata(index,patch);if(engine.decks[index].track?.id===id)setNotice(engine.decks[index].status);}
+    finally{pending.current=false;setSaving(false);}
+  }
+  async function autoGrid(){
+    if(pending.current||!d.buffer)return;
+    const id=d.track?.id;pending.current=true;setSaving(true);setNotice('Finding tempo and beat alignment…');
+    try{await engine.analyze(index,{gridOnly:true});if(engine.decks[index].track?.id===id)setNotice(engine.decks[index].status);}
+    finally{pending.current=false;setSaving(false);}
+  }
+  const anchor=d.track?.performance?.firstBeatSecs??(d.track?.rekordbox?.firstBeatMs||0)/1000;
+  return <><div className="dj-grid-actions" aria-label={`Deck ${index+1} grid tools`}>
+    <button type="button" disabled={disabled} onClick={()=>void autoGrid()} aria-label={`Auto beat grid deck ${index+1}`} title="Analyze BPM and grid; preserve cues and key">{saving?'Working…':'Auto grid'}</button>
+    <button type="button" className="dj-preparation-open" aria-label={`Analyze or edit deck ${index+1} beat grid`} onClick={()=>{setNotice('');setOpen(true);}}>Grid / Analyze</button>
+    <WaveformStyleSelect label={`Deck ${index+1} waveform color style`}/>
+    {(busy||notice)&&<span role="status" title={notice||d.status}>{busy?(d.status.startsWith('Analyzing')?d.status:'Saving…'):notice}</span>}
+  </div><ConsoleDialog open={open} onClose={()=>setOpen(false)} title={`Deck ${index+1} beat grid`} subtitle={d.track?.title||"Load a track"} footer={<><span role="status">{notice||d.status}</span><button type="button" onClick={()=>setOpen(false)}>Done</button></>}>
+    <div className="dj-preparation-content">
+      <DeckAlignment engine={engine} index={index}/>
+      <DeckWaveform deck={d} engine={engine} index={index} labelPrefix="Preparation "/>
+      <div className="dj-grid-primary"><button disabled={disabled} onClick={()=>void autoGrid()}>Auto grid · preserve cues</button><button disabled={disabled} onClick={()=>{setNotice('Analyzing BPM, key and cues…');void engine.analyze(index);}}>Analyze BPM + key + cues</button></div>
+      <div><label>Native BPM<input aria-label={`Deck ${index+1} native BPM`} key={`${d.track?.id}-${d.track?.bpm}`} type="number" min={20} max={400} step={.01} defaultValue={d.track?.bpm||128} disabled={disabled} onBlur={e=>{const bpm=Number(e.target.value);if(bpm>=20&&bpm<=400&&bpm!==d.track?.bpm)void save({bpm});}}/></label>
+      <button disabled={disabled||!d.track?.bpm||(d.track.bpm<40)} onClick={()=>void save({bpm:(d.track?.bpm||128)/2})}>½ BPM</button><button disabled={disabled||!d.track?.bpm||d.track.bpm>200} onClick={()=>void save({bpm:(d.track?.bpm||128)*2})}>2× BPM</button>
+      <button disabled={disabled} onClick={()=>void save({firstBeatSecs:engine.position(index)})}>Set 1.1 here</button>
+      <button disabled={disabled||!d.track?.rekordbox?.bpm||d.track.rekordbox.firstBeatMs==null} onClick={()=>void save({bpm:d.track!.rekordbox!.bpm!,firstBeatSecs:d.track!.rekordbox!.firstBeatMs!/1000})}>Use Rekordbox grid</button>
+      <label>Key<input aria-label={`Deck ${index+1} source key`} key={`${d.track?.id}-${d.track?.musicalKey}`} defaultValue={d.track?.musicalKey||''} placeholder="e.g. F#m" disabled={disabled} onBlur={e=>{const musicalKey=e.target.value.trim();if(musicalKey!==d.track?.musicalKey)void save({musicalKey});}}/></label>
+      </div><div className="dj-grid-nudge" role="group" aria-label={`Deck ${index+1} grid alignment`}><span>GRID ALIGN</span><button disabled={disabled} onClick={()=>void save({firstBeatSecs:Math.max(0,anchor-step)})}>−</button><select aria-label={`Deck ${index+1} grid shift amount`} value={step} onChange={e=>setStep(Number(e.target.value))}><option value={.001}>1 ms</option><option value={.01}>10 ms</option><option value={.05}>50 ms</option></select><button disabled={disabled} onClick={()=>void save({firstBeatSecs:anchor+step})}>+</button><output>1.1 at {anchor.toFixed(3)} s</output></div>
+      <p>Auto grid estimates a constant tempo. Check the first downbeat and a later section by ear; use Set 1.1 here or shift the grid to correct alignment. Playback position and hot cues stay in place. Saved grid metadata is included in the Rekordbox XML export.</p>
+    </div></ConsoleDialog></>;
 }

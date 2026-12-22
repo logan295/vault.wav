@@ -1,0 +1,112 @@
+.dj-browser .rb-primary-table {
+  container: track-browser / inline-size;
+  min-width: 0;
+  --preview-column: clamp(55px, 16cqw, 168px);
+}
+
+.dj-browser[data-previews=false] .rb-primary-table {
+  --preview-column: 0px;
+}
+
+.perform-workspace .dj-browser[data-previews] .rb-primary-table :is(.dj-track-head, .perform-library-row) {
+  display: grid;
+  grid-template-columns: 37px var(--preview-column) minmax(0, 2fr) minmax(0, 1fr) 50px 60px 40px 60px !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.perform-workspace .dj-browser[data-previews=false] .rb-primary-table :is(.dj-track-head, .perform-library-row) {
+  grid-template-columns: 37px minmax(0, 2fr) minmax(0, 1fr) 50px 60px 40px 60px !important;
+}
+
+.perform-workspace .dj-browser[data-previews][data-sub-browser] .rb-primary-table .perform-library-row {
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden;
+}
+
+.perform-workspace .dj-browser[data-previews][data-sub-browser] .rb-primary-table :is(.dj-track-head, .perform-library-row) > * {
+  display: block !important;
+  min-width: 0;
+  padding-inline: 6px !important;
+  height: auto;
+  line-height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px !important;
+}
+
+.perform-workspace .rb-primary-table :is(.dj-row-number, .perform-library-row > span:nth-last-child(-n+4)) {
+  font-variant-numeric: tabular-nums;
+}
+
+.perform-workspace .dj-browser[data-previews][data-sub-browser] .rb-primary-table .dj-track-name {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+}
+
+.perform-workspace .rb-primary-table .dj-track-name b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.perform-workspace .rb-primary-table .dj-track-name .record-art {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.perform-workspace .dj-browser[data-previews][data-sub-browser] .rb-primary-table .dj-row-load {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  gap: 3px;
+  padding-inline: 3px !important;
+}
+
+.perform-workspace .dj-browser[data-previews][data-sub-browser] .rb-primary-table .dj-row-load button {
+  width: 25px;
+  height: 21px;
+  min-height: 0 !important;
+  line-height: 19px;
+}
+
+.perform-workspace .dj-browser[data-previews][data-sub-browser] .rb-primary-table .rb-track-preview {
+  margin-inline: 3px;
+  padding-inline: 0 !important;
+  height: 22px !important;
+  border-radius: 2px;
+}
+
+.perform-workspace.perform-dj .dj-browser .rb-primary-table .perform-library-row[data-alternate=true] {
+  background-color: #22272d;
+}
+
+.perform-workspace.perform-dj .dj-browser .rb-primary-table .perform-library-row:hover {
+  background-color: #273746;
+}
+
+.perform-workspace .rb-primary-table :is(button, .perform-library-row):focus-visible {
+  outline: 1px solid #91caff;
+  outline-offset: -2px;
+}
+
+@container track-browser (max-width: 540px) {
+  .perform-workspace .dj-browser[data-previews][data-sub-browser] .rb-primary-table :is(.dj-track-head, .perform-library-row) {
+    grid-template-columns: 33px var(--preview-column) minmax(0, 2fr) minmax(0, 1fr) 44px 45px 34px 53px !important;
+  }
+
+  .perform-workspace .dj-browser[data-previews=false][data-sub-browser] .rb-primary-table :is(.dj-track-head, .perform-library-row) {
+    grid-template-columns: 33px minmax(0, 2fr) minmax(0, 1fr) 44px 45px 34px 53px !important;
+  }
+
+  .perform-workspace .dj-browser[data-previews][data-sub-browser] .rb-primary-table :is(.dj-track-head, .perform-library-row) > * {
+    padding-inline: 3px !important;
+  }
+}

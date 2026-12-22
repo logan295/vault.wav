@@ -1,0 +1,23 @@
+/* Browsing owns its scroll area. Menus remain portaled outside the clipped pane. */
+.library-dashboard .library-toolbar{position:relative;top:auto;flex:none;background:#171717}
+.library-dashboard .library-browse-scroll{min-width:0;scroll-padding-block:12px;scrollbar-width:thin;scrollbar-color:#666 transparent}
+.library-dashboard .vault-track-list .track-scroll{scrollbar-gutter:stable;overscroll-behavior-y:auto;border-radius:8px;background:#141414;isolation:isolate}
+.library-dashboard .track-scroll-heading{position:sticky;top:0;height:36px;z-index:5;background:#1c1c1c;box-shadow:0 1px 0 #ffffff16}
+.library-dashboard .track-scroll-heading>.vault-track-row{height:36px;box-sizing:border-box;background:inherit}
+.library-dashboard .track-scroll-heading button{min-height:28px;align-items:center}
+.library-dashboard select{min-width:0;max-width:100%;color-scheme:dark;background-color:#282828;border:1px solid #ffffff20;border-radius:999px;cursor:pointer;transition:border-color .15s,background-color .15s}
+.library-dashboard select:hover{background-color:#323232;border-color:#ffffff55}
+.library-dashboard :is(button,a,input,select):focus-visible{outline:2px solid #fff;outline-offset:3px}
+.library-dashboard .library-home{padding-top:24px;padding-bottom:4px}
+.library-dashboard .library-home h1{line-height:1.1}
+.library-dashboard .library-home section h2,.library-dashboard .library-playlist-shelf h1{font-size:22px;letter-spacing:-.025em}
+.library-dashboard .library-playlist-shelf{padding-bottom:24px;border-top:1px solid #ffffff0b;padding-top:24px}
+.library-dashboard .library-playlist-shelf>div:first-child{align-items:center}
+.library-dashboard .library-playlist-shelf>div:nth-of-type(2){gap:10px}
+.library-dashboard .library-playlist-shelf button.group{background:#ffffff03;border-radius:10px}
+.library-dashboard .library-playlist-shelf button.group:hover{background:#ffffff0b}
+@media(max-width:760px){.library-dashboard .library-toolbar{padding-block:10px}.library-dashboard .library-toolbar nav{gap:6px}.library-dashboard .library-toolbar nav>button,.library-dashboard .library-toolbar nav>a{min-height:34px;padding-inline:13px;font-size:12px}.library-dashboard .library-toolbar nav>select{height:34px;font-size:12px;max-width:160px}.library-dashboard .library-home h1{font-size:32px}.library-dashboard .library-playlist-shelf h1{font-size:20px}}
+@media(max-width:440px){.library-dashboard .library-home>div:nth-child(2){grid-template-columns:minmax(0,1fr)}.library-dashboard .library-playlist-shelf>div:first-child{flex-wrap:wrap}.library-dashboard .library-playlist-shelf button.group{padding:8px}.library-dashboard .library-playlist-shelf strong{font-size:14px}.library-dashboard .library-toolbar input[type=search]{font-size:13px;height:42px}}
+/* Size the track viewport from the browsing pane, including when the player is docked. */
+.library-dashboard .library-browse-scroll{container-type:size}
+.library-dashboard .vault-track-list .track-scroll{max-height:max(56px,calc(100cqh - 116px))}

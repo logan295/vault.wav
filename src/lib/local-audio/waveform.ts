@@ -3,6 +3,8 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import MusicTempo from "music-tempo";
+import {balanceSpectralPeaks} from "./spectral-balance";
+import { previewPeaks } from "./preview-peaks";
 
 const CACHE_ROOT = join(
   dirname(
@@ -24,6 +26,7 @@ export type WaveformAnalysis = {
   bpm: number | null;
   musicalKey: string | null;
   beatOffsetSecs: number;
+  gridBpm?: number | null;
 };
 const analysesInFlight = new Map<string, Promise<WaveformAnalysis>>();
 
@@ -43,8 +46,13 @@ export async function waveformAnalysis(
       cached.sourceSize === source.size &&
       cached.sourceModifiedAt === source.mtimeMs &&
       cached.peaks.full.length > 0 && cached.peaks.low.length===cached.peaks.full.length && cached.peaks.mid.length===cached.peaks.full.length && cached.peaks.high.length===cached.peaks.full.length
-    )
-      return cached;
+    ) {
+      if((cached as {spectralVersion?:number}).spectralVersion===3)return cached;
+      const inFlight=analysesInFlight.get(trackId);if(inFlight)return inFlight;
+      const upgraded=upgradeSpectral(filePath,cachePath,cached);
+      analysesInFlight.set(trackId,upgraded);
+      try{return await upgraded;}finally{if(analysesInFlight.get(trackId)===upgraded)analysesInFlight.delete(trackId);}
+    }
   } catch {
     /* generate */
   }
@@ -83,29 +91,31 @@ async function generateAnalysis(
     keySamples,
   ] = await Promise.all([
     decodeMonoSamples(filePath, 800),
-    decodeMonoSamples(filePath, 800, undefined, "lowpass=f=220"),
+    decodeMonoSamples(filePath, 800, undefined, "lowpass=f=220,aeval=abs(val(0)),lowpass=f=120"),
     decodeMonoSamples(
       filePath,
       800,
       undefined,
-      "highpass=f=220,lowpass=f=4200",
+      "highpass=f=220,lowpass=f=4200,aeval=abs(val(0)),lowpass=f=120",
     ),
-    decodeMonoSamples(filePath, 800, undefined, "highpass=f=4200"),
+    decodeMonoSamples(filePath, 800, undefined, "highpass=f=4200,aeval=abs(val(0)),lowpass=f=120"),
     decodeStereoSamples(filePath, 800),
     decodeMonoSamples(filePath, 44100, 60),
     decodeMonoSamples(filePath, 4000, 60),
   ]);
   const tempo = estimateTempo(tempoSamples);
   const stereo = analyzeStereo(stereoSamples, 24000);
+  const spectral=balanceSpectralPeaks([createPeaks(lowSamples,48000),createPeaks(midSamples,48000),createPeaks(highSamples,48000)]);
   const analysis = {
     peaks: {
       full: createPeaks(fullSamples, 48000),
-      low: normalizePeaks(createPeaks(lowSamples, 48000)),
-      mid: normalizePeaks(createPeaks(midSamples, 48000)),
-      high: normalizePeaks(createPeaks(highSamples, 48000)),
+      low: spectral[0],
+      mid: spectral[1],
+      high: spectral[2],
     },
     stereo,
     bpm: tempo.bpm,
+    gridBpm: tempo.gridBpm,
     beatOffsetSecs: tempo.beatOffsetSecs,
     musicalKey: estimateKey(keySamples, 4000),
   };
@@ -114,7 +124,7 @@ async function generateAnalysis(
   try {
     await writeFile(
       temporary,
-      JSON.stringify({ ...analysis, sourceSize, sourceModifiedAt }),
+      JSON.stringify({ ...analysis, spectralVersion:3,sourceSize, sourceModifiedAt }),
       "utf8",
     );
     await rename(temporary, cachePath);
@@ -122,6 +132,18 @@ async function generateAnalysis(
     await rm(temporary, { force: true });
   }
   return analysis;
+}
+
+async function upgradeSpectral(filePath:string,cachePath:string,cached:WaveformAnalysis){
+  // Rectify BEFORE downsampling: otherwise 800 Hz resampling discards the mids/highs.
+  const filters=["lowpass=f=220","highpass=f=220,lowpass=f=4200","highpass=f=4200"];
+  const values=await Promise.all(filters.map(filter=>decodeMonoSamples(filePath,800,undefined,`${filter},aeval=abs(val(0)),lowpass=f=120`)));
+  const count=cached.peaks.full.length;
+  const bands=balanceSpectralPeaks(values.map(samples=>Array.from({length:count},(_,index)=>{const from=Math.floor(index*samples.length/count),to=Math.max(from+1,Math.floor((index+1)*samples.length/count));let peak=0;for(let i=from;i<Math.min(to,samples.length);i++)peak=Math.max(peak,samples[i]);return peak;})));
+  const upgraded={...cached,spectralVersion:3,peaks:{full:cached.peaks.full,low:bands[0],mid:bands[1],high:bands[2]}};
+  const temporary=`${cachePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  try{await writeFile(temporary,JSON.stringify(upgraded),"utf8");await rename(temporary,cachePath);}finally{await rm(temporary,{force:true});}
+  return upgraded;
 }
 
 function createPeaks(samples: Float32Array, count: number) {
@@ -138,14 +160,6 @@ function createPeaks(samples: Float32Array, count: number) {
     peaks.push(Number(Math.min(1, peak).toFixed(4)));
   }
   return peaks;
-}
-function normalizePeaks(peaks: number[]) {
-  const sorted = [...peaks].sort((a, b) => a - b);
-  const ceiling = Math.max(
-    0.0001,
-    sorted[Math.floor(sorted.length * 0.985)] || 1,
-  );
-  return peaks.map((peak) => Number(Math.min(1, peak / ceiling).toFixed(4)));
 }
 function analyzeStereo(samples: Float32Array, count: number): StereoAnalysis {
   const frames = Math.floor(samples.length / 2);
@@ -190,6 +204,7 @@ function estimateTempo(samples: Float32Array) {
     const numericTempo = Number(tempo.tempo);
     return {
       bpm: Number.isFinite(numericTempo) ? Math.round(numericTempo) : null,
+      gridBpm: Number.isFinite(numericTempo) ? Math.round(numericTempo*100)/100 : null,
       beatOffsetSecs: tempo.beats[0] || 0,
     };
   } catch {
@@ -326,4 +341,36 @@ function decodeStereoSamples(filePath: string, sampleRate: number) {
       );
     });
   });
+}
+
+/** Small browser overview; never runs tempo/key analysis or rewrites metadata. */
+const previewsInFlight = new Map<string, Promise<number[]>>();
+let previewTail: Promise<unknown> = Promise.resolve();
+export async function trackPreview(trackId: string, filePath: string): Promise<number[]> {
+  const existing = previewsInFlight.get(trackId);
+  if (existing) return existing;
+  const task = previewTail.catch(() => {}).then(async () => {
+    const source = await stat(filePath);
+    const previewPath = join(CACHE_ROOT, `${trackId}.preview-v2.json`);
+    for (const path of [previewPath, join(CACHE_ROOT, `${trackId}.json`)]) {
+      try {
+        const cached = JSON.parse(await readFile(path, 'utf8'));
+        if (cached.sourceSize === source.size && cached.sourceModifiedAt === source.mtimeMs) {
+          const peaks = cached.preview || cached.peaks?.full;
+          if (Array.isArray(peaks) && peaks.length) return previewPeaks(peaks, 180);
+        }
+      } catch { /* Build the overview once when its source changes. */ }
+    }
+    const preview = previewPeaks(await decodeMonoSamples(filePath, 800), 180);
+    await mkdir(CACHE_ROOT, {recursive:true});
+    const temporary = `${previewPath}.${crypto.randomUUID()}.tmp`;
+    try {
+      await writeFile(temporary, JSON.stringify({preview,sourceSize:source.size,sourceModifiedAt:source.mtimeMs}));
+      await rename(temporary, previewPath);
+    } finally { await rm(temporary,{force:true}); }
+    return preview;
+  });
+  previewsInFlight.set(trackId,task);
+  previewTail = task;
+  try { return await task; } finally { previewsInFlight.delete(trackId); }
 }

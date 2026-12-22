@@ -15,6 +15,7 @@
 
 # next.js
 /.next/
+/.next-*/
 /out/
 
 # production
@@ -46,3 +47,8 @@ next-env.d.ts
 /work/
 
 /desktop/audio/womp-audio
+
+# Local Python tools and Godot editor state
+__pycache__/
+*.pyc
+/desktop/stage/.godot/

@@ -1,0 +1,9 @@
+.womp-identity{display:inline-flex;align-items:center;gap:10px;flex-shrink:0;white-space:nowrap;line-height:1;user-select:none}
+.womp-identity>img{display:block;width:34px;height:34px;flex-shrink:0;filter:drop-shadow(0 2px 3px #0004)}
+.womp-identity>strong{font-size:23px;font-weight:750;letter-spacing:-.055em;color:#f5f7fa!important;line-height:1;padding-bottom:2px}
+.womp-identity>strong>span{color:#31cb71}
+.womp-identity-compact{gap:7px}.womp-identity-compact>img{width:26px;height:26px}.womp-identity-compact>strong{font-size:20px}
+.womp-home-brand{display:flex;height:68px;align-items:center;padding:0 20px;border-radius:8px;outline-offset:-4px}
+.womp-home-brand:focus-visible{outline:2px solid #75b9ff}.womp-home-brand:hover .womp-identity>strong{color:white!important}
+.perform-brand .womp-identity{text-transform:none!important;letter-spacing:normal!important}
+.perform-brand .womp-identity>strong>span{font-size:inherit!important;letter-spacing:inherit!important;text-transform:none!important}

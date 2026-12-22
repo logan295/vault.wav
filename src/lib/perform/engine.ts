@@ -1,3 +1,5 @@
+import {A9FxRack,createDefaultA9FxState,normalizeA9FxState,type A9FxState} from "./a9-fx";
+import { barEnergy, suggestCues, mergeCueSuggestions, readCueAnalysisSettings } from "./cue-analysis";
 import type { HardwareBridge } from "./hardware";
 import type { FrequencyPeaks } from "./draw-waveform";
 import type { SoundTouchNode } from "@soundtouchjs/audio-worklet";
@@ -43,6 +45,7 @@ export type Deck = {
   cueHeld: boolean;
   scrubPlaying: boolean | null;
   hotCues: (number | null)[];
+  hotCueLabels: (string | null)[];
   settings: DeckSettings;
   peaks: number[];
   bands: FrequencyPeaks | null;
@@ -79,6 +82,9 @@ export class PerformEngine {
   quantum = 1;
   crossfader = 0;
   djMode = false;
+  fullMixMode = false;
+  fxRack:A9FxRack;
+  a9Fx=createDefaultA9FxState();
   master: GainNode;
   limiter: DynamicsCompressorNode;
   meter: AnalyserNode;
@@ -114,6 +120,7 @@ export class PerformEngine {
   }[];
   decks: Deck[];
   shifterClass: typeof SoundTouchNode | null = null;
+  pitchRoutes = new Map<number, boolean>();
   metadataCache = new Map<string, NonNullable<LocalTrack["performance"]>>();
   disposed = false;
   onChange: () => void;
@@ -153,7 +160,9 @@ export class PerformEngine {
     this.headphones.connect(phonesLimiter);
     // The headphone bus remains disconnected until a distinct physical output is selected.
     this.headphonesOutput = phonesLimiter;
-    this.channels = Array.from({ length: 4 }, () => {
+    this.fxRack=new A9FxRack(this.context);
+    this.fxRack.beatOutput.connect(this.master);
+    this.channels = Array.from({ length: 4 }, (_,index) => {
       const c = {
         preFader: this.context.createGain(),
         cue: this.context.createGain(),
@@ -191,11 +200,13 @@ export class PerformEngine {
         .connect(c.mid)
         .connect(c.high)
         .connect(c.hp)
-        .connect(c.lp)
-        .connect(c.preFader);
+        .connect(c.lp);
+      c.lp.connect(this.fxRack.colorInputs[index]);
+      this.fxRack.colorOutputs[index].connect(c.preFader);
       c.level
         .connect(c.meter)
-        .connect(this.master);
+        .connect(this.fxRack.beatInputs[index]);
+      this.fxRack.beatDryOutputs[index].connect(this.master);
       return c;
     });
     this.decks = Array.from({ length: 4 }, (_, i) => ({
@@ -213,6 +224,7 @@ export class PerformEngine {
       cueHeld: false,
       scrubPlaying: null,
       hotCues: Array(8).fill(null),
+      hotCueLabels: Array(8).fill(null),
       settings: {...defaults(),crossfade:i%2===0?"A":"B"},
       peaks: [],
       bands: null,
@@ -227,6 +239,7 @@ export class PerformEngine {
       this.context,
       "/audio/soundtouch-processor.js",
     );
+    await this.fxRack.initialize();
     this.shifterClass = SoundTouchNode;
     this.decks.forEach((d, i) => {
       const shifter = new SoundTouchNode({ context: this.context });
@@ -235,8 +248,7 @@ export class PerformEngine {
         seekWindowMs: 15,
         overlapMs: 8,
       });
-      this.channels[i].input.disconnect();
-      this.channels[i].input.connect(shifter).connect(this.channels[i].low);
+      // Unity playback stays on the direct path; engage stretching only when needed.
       d.shifter = shifter;
       this.updatePitch(i);
     });
@@ -247,6 +259,7 @@ export class PerformEngine {
   position(index: number) {
     const d = this.decks[index];
     if (!d.buffer) return d.offset;
+    if(d.playing&&d.pending&&this.context.currentTime>=d.startedAt){d.pending=false;if(d.status==="Queued")d.status="Playing";}
     let value =
       d.offset +
       (d.playing
@@ -260,6 +273,7 @@ export class PerformEngine {
     return Math.min(d.buffer.duration, Math.max(0, value));
   }
   async load(index: number, track: LocalTrack) {
+    this.fxRack.reset();
     const cached = this.metadataCache.get(track.id);
     if (cached)
       track = {
@@ -279,6 +293,7 @@ export class PerformEngine {
     d.settings.loopEnd = null;
     d.cueHeld = false;
     d.hotCues = Array(8).fill(null);
+    d.hotCueLabels = Array(8).fill(null);
     for (const cue of track.rekordbox?.cues || []) {
       if (
         cue.kind === "hot" &&
@@ -286,13 +301,14 @@ export class PerformEngine {
         cue.slot >= 1 &&
         cue.slot <= 8
       )
-        d.hotCues[cue.slot - 1] = cue.timeMs / 1000;
+        {d.hotCues[cue.slot - 1] = cue.timeMs / 1000;d.hotCueLabels[cue.slot-1]=cue.label;}
     }
     try {
       const saved = JSON.parse(
         localStorage.getItem(`womp-cues-v1:${track.id}`) || "null",
       );
       if (saved) {
+        if(Array.isArray(saved.hotCueLabels))d.hotCueLabels=Array.from({length:8},(_,i)=>typeof saved.hotCueLabels[i]==="string"?saved.hotCueLabels[i]:null);
         if (Number.isFinite(saved.cue) && saved.cue >= 0)
           d.settings.cue = saved.cue;
         if (Array.isArray(saved.hotCues))
@@ -307,6 +323,7 @@ export class PerformEngine {
       if (track.performance.cue !== undefined)
         d.settings.cue = track.performance.cue;
       if (track.performance.hotCues) d.hotCues = [...track.performance.hotCues];
+      if (track.performance.hotCueLabels) d.hotCueLabels = [...track.performance.hotCueLabels];
     }
     d.buffer = null;
     d.peaks = [];
@@ -402,22 +419,23 @@ export class PerformEngine {
     source.playbackRate.value = d.rate;
     const when = quantized
       ? nextBoundary(this.clock, this.context.currentTime, this.quantum)
-      : this.context.currentTime + 0.005;
+      : this.context.currentTime;
     d.offset = Math.min(
       d.buffer.duration - 0.001,
       Math.max(0, offset ?? (d.offset >= d.buffer.duration ? 0 : d.offset)),
     );
     d.startedAt = when;
     envelope.gain.setValueAtTime(0, when);
-    envelope.gain.linearRampToValueAtTime(1, when + 0.006);
+    envelope.gain.linearRampToValueAtTime(1, when + 0.0015);
     source.connect(envelope);
     this.updatePitch(index);
+    if (this.pitchRoutes.get(index)) this.resetPitchBuffer(index);
     envelope.connect(this.channels[index].input);
     d.source = source;
     d.envelope = envelope;
     d.playing = true;
-    d.pending = true;
-    d.status = "Queued";
+    d.pending = when > this.context.currentTime;
+    d.status = d.pending ? "Queued" : "Playing";
     this.applyLoop(index);
     source.onended = () => {
       source.disconnect();
@@ -431,12 +449,12 @@ export class PerformEngine {
         d.status = "Ended";
         this.handoff(index);
         this.updateMix();
-        this.onChange();
+        if (d.scrubPlaying === null) this.onChange();
       }
     };
     this.updateMix();
     source.start(when, d.offset);
-    this.onChange();
+    if (d.scrubPlaying === null) this.onChange();
   }
   stop(index: number, handoff = true, preserveOutput = false) {
     const d = this.decks[index];
@@ -451,12 +469,13 @@ export class PerformEngine {
       source.onended = null;
       const now = this.context.currentTime;
       envelope?.gain.cancelScheduledValues(now);
+      const fade = preserveOutput ? .0015 : .004;
       if (envelope) {
         envelope.gain.setValueAtTime(envelope.gain.value, now);
-        envelope.gain.linearRampToValueAtTime(0, now + 0.008);
+        envelope.gain.linearRampToValueAtTime(0, now + fade);
       }
       try {
-        source.stop(now + 0.009);
+        source.stop(now + fade + .001);
       } catch {}
       setTimeout(() => {
         source.disconnect();
@@ -466,7 +485,7 @@ export class PerformEngine {
     d.status = d.buffer ? "Paused" : d.status;
     if (handoff) this.handoff(index);
     if (!preserveOutput) this.updateMix();
-    this.onChange();
+    if (d.scrubPlaying === null) this.onChange();
   }
   toggle(index: number) {
     if (this.decks[index].cueHeld) {
@@ -474,9 +493,10 @@ export class PerformEngine {
       return;
     }
     if (this.decks[index].playing) this.stop(index);
-    else void this.play(index);
+    else void this.play(index, undefined, !this.djMode);
   }
   seek(index: number, seconds: number) {
+    this.fxRack.reset();
     const d = this.decks[index];
     const playing = d.playing;
     this.stop(index, false);
@@ -494,13 +514,13 @@ export class PerformEngine {
     const target = Math.max(0, Math.min(d.buffer.duration - 0.001, seconds));
     if (d.scrubPlaying) void this.play(index, target, false);
     else {
-      this.stop(index, false);
       d.offset = target;
-      this.onChange();
+      d.status = "Paused";
     }
   }
   endScrub(index: number) {
     this.decks[index].scrubPlaying = null;
+    this.onChange();
   }
   cue(index: number) {
     const d = this.decks[index];
@@ -516,10 +536,13 @@ export class PerformEngine {
       this.cue(index);
       return;
     }
-    d.settings.cue = this.snapPosition(index,this.position(index));
-    this.persistCues(index);
+    const cue = this.snapPosition(index,this.position(index));
+    const changed = cue !== d.settings.cue;
+    d.settings.cue = cue;
     d.cueHeld = true;
-    void this.play(index, d.settings.cue, false);
+    void this.play(index, cue, false);
+    // Trigger audio before local storage or metadata persistence.
+    if (changed) this.persistCues(index);
   }
   cueUp(index: number) {
     const d = this.decks[index];
@@ -541,12 +564,13 @@ export class PerformEngine {
     try {
       localStorage.setItem(
         `womp-cues-v1:${d.track.id}`,
-        JSON.stringify({ cue: d.settings.cue, hotCues: d.hotCues }),
+        JSON.stringify({ cue: d.settings.cue, hotCues: d.hotCues, hotCueLabels:d.hotCueLabels }),
       );
     } catch {}
     void this.saveMetadata(index, {
       cue: d.settings.cue,
       hotCues: [...d.hotCues],
+      hotCueLabels: [...d.hotCueLabels],
     });
   }
   async saveMetadata(
@@ -556,6 +580,7 @@ export class PerformEngine {
     const d = this.decks[index],
       track = d.track;
     if (!track) return;
+    const metadataGeneration=d.generation;
     try {
       const response = await fetch(`/api/local/tracks/${track.id}/metadata`, {
         method: "PATCH",
@@ -565,7 +590,7 @@ export class PerformEngine {
       const result = await response.json();
       if (!response.ok) throw Error(result.error);
       this.metadataCache.set(track.id, result.metadata);
-      if (d.track?.id === track.id) {
+      if (d.track?.id === track.id&&d.generation===metadataGeneration) {
         d.track = {
           ...track,
           ...(result.metadata.bpm ? { bpm: result.metadata.bpm } : {}),
@@ -584,26 +609,28 @@ export class PerformEngine {
         this.onChange();
       }
     } catch {
-      if (d.track?.id === track.id) {
-        d.status = "Cue kept in browser · reconnect USB to save metadata";
+      if (d.track?.id === track.id&&d.generation===metadataGeneration) {
+        d.status = "Metadata was not saved · reconnect the source and try again";
         this.onChange();
       }
     }
   }
-  async analyze(index: number) {
+  async analyze(index: number,options:{gridOnly?:boolean}={}) {
     const d = this.decks[index],
       track = d.track;
     if (!track) return;
-    d.status = "Analyzing BPM, key and grid…";
+    const analysisGeneration=d.generation;
+    d.status = options.gridOnly?"Analyzing beat grid…":"Analyzing BPM, key and grid…";
     this.onChange();
     try {
       const response = await fetch(`/api/local/tracks/${track.id}/metadata`, {
         method: "POST",
+        ...(options.gridOnly?{headers:{"content-type":"application/json"},body:JSON.stringify({mode:"grid"})}:{}),
       });
       const result = await response.json();
       if (!response.ok) throw Error(result.error);
       this.metadataCache.set(track.id, result.metadata);
-      if (d.track?.id === track.id) {
+      if (d.track?.id === track.id&&d.generation===analysisGeneration) {
         d.track = {
           ...track,
           bpm: result.metadata.bpm || track.bpm,
@@ -612,15 +639,35 @@ export class PerformEngine {
         };
         if (this.clock.owner === index) this.setTempo(d.track.bpm || 128);
         void this.loadBands(index);
+        const cueOptions=readCueAnalysisSettings();
+        if(!options.gridOnly&&cueOptions.enabled)this.analyzeCues(index,cueOptions);
+        const analysisLabel=options.gridOnly&&result.gridSource==="rekordbox"?"Rekordbox grid restored":options.gridOnly?"Grid analyzed":"Analyzed";
         d.status = result.usbSaved
-          ? "Analyzed · saved on Mac + USB"
-          : "Analyzed · saved on Mac";
+          ? `${analysisLabel} · saved on Mac + USB`
+          : `${analysisLabel} · saved on Mac`;
         this.onChange();
       }
     } catch (error) {
+      if(d.track?.id!==track.id||d.generation!==analysisGeneration)return;
       d.status = error instanceof Error ? error.message : "Analysis failed";
       this.onChange();
     }
+  }
+  analyzeCues(index:number,options=readCueAnalysisSettings()) {
+    const d=this.decks[index];if(!d.buffer||!d.track)return;
+    const bpm=d.track.bpm||this.clock.bpm,anchor=d.track.performance?.firstBeatSecs??(d.track.rekordbox?.firstBeatMs||0)/1000;
+    const energy=barEnergy(d.buffer.getChannelData(0),d.buffer.sampleRate,d.buffer.duration,bpm,anchor);
+    const suggestions=suggestCues(energy,240/bpm,anchor,d.buffer.duration,options).map(c=>({...c,label:options.labels?c.label:''}));
+    const merged=mergeCueSuggestions(d.hotCues,d.hotCueLabels,suggestions,options.limit,60/bpm);
+    d.hotCues=merged.cues;d.hotCueLabels=merged.labels;
+    if(merged.added)this.persistCues(index);
+    d.status=`${merged.added} auto cues added · existing cues protected · review by ear`;
+    this.onChange();
+    return merged.added;
+  }
+  renameHotCue(index:number,slot:number,label:string){
+    const d=this.decks[index];if(d.hotCues[slot]===null)return;
+    d.hotCueLabels[slot]=label.slice(0,64)||null;this.persistCues(index);this.onChange();
   }
   setHotCue(index: number, slot: number) {
     const d = this.decks[index];
@@ -652,6 +699,7 @@ export class PerformEngine {
     if (!d.buffer || slot < 0 || slot > 7) return;
     if (clear) {
       d.hotCues[slot] = null;
+      d.hotCueLabels[slot] = null;
       this.persistCues(index);
       this.onChange();
       return;
@@ -661,7 +709,7 @@ export class PerformEngine {
       d.hotCues[slot] = this.snapPosition(index,this.position(index));
       this.persistCues(index);
       this.onChange();
-    } else void this.play(index, cue);
+    } else void this.play(index, cue, false);
   }
   snapPosition(index:number,seconds:number){
     const d=this.decks[index],beat=60/(d.track?.bpm||this.clock.bpm),anchor=d.track?.performance?.firstBeatSecs??(d.track?.rekordbox?.firstBeatMs||0)/1000;
@@ -703,6 +751,20 @@ export class PerformEngine {
       this.onChange();
     }
   }
+  /** Match the nearest beat phase immediately, without changing tempo or grid metadata. */
+  alignPhase(index: number) {
+    const d = this.decks[index];
+    if (!d.buffer || this.clock.owner === index) return;
+    const anchor = (i: number) => this.decks[i].track?.performance?.firstBeatSecs ?? (this.decks[i].track?.rekordbox?.firstBeatMs ?? 0) / 1000;
+    const beat = 60 / (d.track?.bpm || this.clock.bpm);
+    const owner = this.clock.owner;
+    const reference = typeof owner === "number" && this.decks[owner].buffer
+      ? (this.position(owner) - anchor(owner)) / (60 / (this.decks[owner].track?.bpm || this.clock.bpm))
+      : this.beat();
+    const phase = (this.position(index) - anchor(index)) / beat;
+    const delta = ((reference - phase + .5) % 1 + 1) % 1 - .5;
+    this.jog(index, delta * beat);
+  }
   setDjMode(enabled: boolean) {
     if (enabled) {
       this.stop(2);
@@ -712,6 +774,15 @@ export class PerformEngine {
     this.updateMix();
     this.onChange();
   }
+  setFullMixMode(enabled:boolean){this.fullMixMode=enabled;this.updateMix();this.onChange();}
+  setA9Fx(changes:{color?:Partial<A9FxState['color']>;beat?:Partial<A9FxState['beat']>}){
+    this.a9Fx=normalizeA9FxState({color:{...this.a9Fx.color,...changes.color},beat:{...this.a9Fx.beat,...changes.beat}});
+    this.updateMix();this.onChange();
+  }
+  setColorFxAmount(index:number,value:number){
+    if(index<0||index>3||!Number.isFinite(value))return;
+    const amounts=[...this.a9Fx.color.amounts] as A9FxState['color']['amounts'];amounts[index]=value;this.setA9Fx({color:{amounts}});
+  }
   setCrossfader(value: number) {
     if (!Number.isFinite(value)) return;
     this.crossfader = Math.max(-1, Math.min(1, value));
@@ -719,6 +790,7 @@ export class PerformEngine {
     this.onChange();
   }
   eject(index: number) {
+    this.fxRack.reset();
     this.stop(index);
     const d = this.decks[index];
     d.generation++;
@@ -795,12 +867,24 @@ export class PerformEngine {
     this.updateMix();
     this.onChange();
   }
+  resetPitchBuffer(index: number) {
+    this.decks[index].shifter?.port.postMessage?.({type:"womp-reset"});
+  }
   updatePitch(index: number) {
     const d = this.decks[index];
     if (!d.shifter) return;
     d.shifter.playbackRate.value = d.rate;
     d.shifter.pitch.value = d.settings.keyLock ? 1 : d.rate;
     d.shifter.pitchSemitones.value = d.settings.keyShift;
+    const processing = Math.abs(d.settings.keyShift) > .0001 || (d.settings.keyLock && Math.abs(d.rate - 1) > .0001);
+    if ((this.pitchRoutes.get(index) ?? false) !== processing) {
+      const channel = this.channels[index];
+      channel.input.disconnect();
+      d.shifter.disconnect();
+      if (processing) {this.resetPitchBuffer(index);channel.input.connect(d.shifter).connect(channel.low);}
+      else channel.input.connect(channel.low);
+      this.pitchRoutes.set(index, processing);
+    }
   }
   beatSync(index: number) {
     const d = this.decks[index];
@@ -816,7 +900,13 @@ export class PerformEngine {
       this.context.currentTime,
       this.quantum || 1,
     );
-    const phase = ((beatAt(this.clock, when) % 1) + 1) % 1;
+    const masterIndex=this.clock.owner;
+    const master=typeof masterIndex==="number"&&masterIndex!==index?this.decks[masterIndex]:null;
+    const masterAnchor=master?.track?.performance?.firstBeatSecs??(master?.track?.rekordbox?.firstBeatMs||0)/1000;
+    const masterBeat=master?.buffer&&master.track?.bpm
+      ?(this.position(masterIndex as number)+(master.playing?Math.max(0,when-Math.max(this.context.currentTime,master.startedAt))*master.rate:0)-masterAnchor)/(60/master.track.bpm)
+      :beatAt(this.clock,when);
+    const phase=((masterBeat%1)+1)%1;
     const sourceBeat =
       (this.position(index) +
         (when - this.context.currentTime) * this.desiredRate(index) -
@@ -887,6 +977,7 @@ export class PerformEngine {
   updateMix() {
     const solo = this.decks.some((d) => d.settings.solo);
     const now = this.context.currentTime;
+    this.fxRack.update(this.a9Fx,{bpm:this.clock.bpm,beat:this.beat()},this.decks.map(d=>d.settings.crossfade));
     this.cueMix.gain.setTargetAtTime(1 - this.phonesMix,now,0.01);
     this.masterToPhones.gain.setTargetAtTime(this.masterCue ? this.phonesMix : 0,now,0.01);
     this.headphones.gain.setTargetAtTime(this.phonesLevel,now,0.01);
@@ -905,16 +996,16 @@ export class PerformEngine {
         !d.playing || s.muted || (solo && !s.solo)
           ? 0
           : s.level *
-              ((this.hardwareCrossfader ? s.crossfade !== "thru" : this.djMode && i < 2)
-                ? (this.hardwareCrossfader ? s.crossfade === "A" : i === 0)
+              (((this.hardwareCrossfader||this.fullMixMode) ? s.crossfade !== "thru" : this.djMode && i < 2)
+                ? ((this.hardwareCrossfader||this.fullMixMode) ? s.crossfade === "A" : i === 0)
                   ? Math.cos(((this.crossfader + 1) * Math.PI) / 4)
                   : Math.sin(((this.crossfader + 1) * Math.PI) / 4)
                 : 1),
         d.playing && !s.muted ? Math.max(now, d.startedAt) : now,
-        0.006,
+        0.001,
       );
       c.cue.gain.cancelScheduledValues(now);
-      c.cue.gain.setTargetAtTime(d.playing && s.headphoneCue ? 1 : 0, d.playing ? Math.max(now,d.startedAt) : now, 0.006);
+      c.cue.gain.setTargetAtTime(d.playing && s.headphoneCue ? 1 : 0, d.playing ? Math.max(now,d.startedAt) : now, 0.001);
       c.low.gain.setTargetAtTime(s.low, now, 0.01);
       c.mid.gain.setTargetAtTime(s.mid, now, 0.01);
       c.high.gain.setTargetAtTime(s.high, now, 0.01);
@@ -984,6 +1075,7 @@ export class PerformEngine {
     this.onChange();
   }
   stopAll() {
+    this.fxRack.reset();
     this.decks.forEach((d) => {
       d.cueHeld = false;
       d.scrubPlaying = null;
@@ -1001,6 +1093,7 @@ export class PerformEngine {
       d.shifter?.port.close();
       d.shifter = null;
     });
+    this.fxRack.dispose();
     await this.context.close();
   }
 }

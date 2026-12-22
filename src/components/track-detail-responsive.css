@@ -1,0 +1,20 @@
+/* Let content determine the docked panel height; never crop playlist actions. */
+.track-detail-panel[data-docked=true]{max-height:none!important;overflow:visible!important}
+.track-detail-panel[data-docked=true] .track-detail-scroll{overflow:visible!important;flex:none;padding:5px 14px 12px!important}
+.track-detail-panel[data-docked=true] .track-detail-extras{flex:none;max-height:none!important;overflow:visible!important;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start;gap:12px!important;margin-top:9px}
+.track-detail-panel[data-docked=true] .track-detail-extras>section{margin-top:0!important;padding:9px!important}
+.track-detail-panel[data-docked=true] .track-detail-extras>section h3{font-size:12px;margin:0 0 7px!important;padding:0 3px!important}
+.track-detail-panel[data-docked=true] .track-detail-extras>section dl{font-size:11px;gap:6px 10px!important;line-height:16px}
+.track-detail-panel[data-docked=true] .track-detail-extras>p{display:none}
+.track-detail-panel[data-docked=true] .track-playlist-picker>div{max-height:none!important;overflow:visible!important;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px}
+.track-detail-panel[data-docked=true] .track-playlist-picker>div>button{padding:6px!important;gap:7px;min-height:45px;background:#ffffff04;border:1px solid #ffffff08}
+.track-detail-panel[data-docked=true] .track-playlist-picker>div>button strong{font-size:12px}.track-detail-panel[data-docked=true] .track-playlist-picker>div>button small{font-size:10px}.track-detail-panel[data-docked=true] .track-playlist-picker>div>button>span:first-child{width:26px;height:26px}
+.track-detail-panel[data-docked=true] .track-playlist-picker form{margin-top:6px;padding:6px 0 0!important}.track-detail-panel[data-docked=true] .track-playlist-picker form input{font-size:11px;padding:5px 8px;min-height:30px}.track-detail-panel[data-docked=true] .track-playlist-picker form button{width:30px;height:30px}
+.track-detail-panel[data-docked=true] .track-playlist-picker>p:empty{display:none}
+.track-detail-panel[data-docked=true] .track-detail-extras>section dl dd{overflow-wrap:anywhere}
+@media(min-width:900px){.track-detail-panel[data-docked=true] .track-detail-extras>section dl{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr)}}
+@media(max-height:800px){.track-detail-panel[data-docked=true] .track-showcase-art{width:94px!important}.track-detail-panel[data-docked=true] .track-showcase{grid-template-columns:minmax(0,1fr) 94px!important}.track-detail-panel[data-docked=true] .track-waveform-surface{height:64px!important}.track-detail-panel[data-docked=true] .track-detail-extras{gap:8px!important}.track-detail-panel[data-docked=true] .track-detail-extras>section{padding:7px!important}}
+@media(max-width:850px){.track-detail-panel[data-docked=true] .track-detail-extras{grid-template-columns:1fr 1fr!important}.track-detail-panel[data-docked=true] .track-detail-extras>section dl{grid-template-columns:auto minmax(0,1fr)}}
+@media(max-width:600px){.track-detail-panel[data-docked=true] .track-showcase{grid-template-columns:1fr!important}.track-detail-panel[data-docked=true] .track-showcase-art{display:none!important}.track-detail-panel[data-docked=true] .track-detail-extras>section dl{grid-template-columns:auto minmax(0,1fr)}}
+
+.track-detail-panel[data-docked=true] .track-detail-extras>a{font-size:11px!important;line-height:16px;margin-top:0!important}

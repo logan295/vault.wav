@@ -38,6 +38,9 @@ export function useWaveScrub(
         active.start + ((e.clientX - active.left) / active.width) * active.span,
       );
     }
+    if (active.moved && !cancel) {
+      pending.current = active.position + ((direction * (e.clientX-active.x)) / active.width) * active.span;
+    }
     flush();
     drag.current = null;
     engine.endScrub(index);
@@ -88,7 +91,10 @@ export function useWaveScrub(
       active.moved = true;
       pending.current =
         active.position + ((direction * delta) / active.width) * active.span;
-      if (!frame.current) frame.current = requestAnimationFrame(flush);
+      // Paused transport is only an offset write: update immediately so the
+      // canvas animation reads the newest pointer position in the same frame.
+      if (!engine.decks[index].scrubPlaying) flush();
+      else if (!frame.current) frame.current = requestAnimationFrame(flush);
     },
     onPointerUp: (e: ReactPointerEvent<HTMLElement>) => finish(e),
     onPointerCancel: (e: ReactPointerEvent<HTMLElement>) => finish(e, true),

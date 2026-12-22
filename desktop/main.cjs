@@ -2,15 +2,17 @@
 const { app, BrowserWindow, Menu, dialog, shell, ipcMain, session } = require('electron');
 const { spawn } = require('node:child_process');
 const { join } = require('node:path');
-const { existsSync, mkdirSync, copyFileSync, cpSync, appendFileSync } = require('node:fs');
+const { readFileSync,existsSync, mkdirSync, copyFileSync, cpSync, appendFileSync } = require('node:fs');
 const http = require('node:http');
 const children = [];
 let mainWindow;
 let root;
 let serverRoot;
+let expectedBuildId="";
 let stopAudio = () => {};
+let stopUsb = () => {};
 const origin = 'http://127.0.0.1:3147';
-function request(url) { return new Promise(resolve => { const req = http.get(url, res => { let data = ''; res.on('data', chunk => data += chunk); res.on('end', () => resolve(res.statusCode === 200 && data.includes('"app":".womp"'))); }); req.setTimeout(1000, () => { req.destroy(); resolve(false); }); req.on('error', () => resolve(false)); }); }
+function request(url) { return new Promise(resolve => { const req = http.get(url, res => { let data = ''; res.on('data', chunk => data += chunk); res.on('end', () => resolve(res.statusCode === 200 && (()=>{try{const health=JSON.parse(data);return health.app==='.womp'&&health.buildId===expectedBuildId;}catch{return false;}})())); }); req.setTimeout(1000, () => { req.destroy(); resolve(false); }); req.on('error', () => resolve(false)); }); }
 function fork(file, args = [], env = {}) {
   const log = join(app.getPath('logs'), 'runtime.log'); mkdirSync(app.getPath('logs'), {recursive:true});
   const child = spawn(process.execPath, [file, ...args], { cwd:serverRoot, env:{...process.env, ELECTRON_RUN_AS_NODE:'1', PATH:`/opt/homebrew/bin:/usr/local/bin:${process.env.PATH || ''}`, ...env}, stdio:['ignore','pipe','pipe'] });
@@ -23,7 +25,7 @@ async function ensureServer() {
   const original = join(root,app.isPackaged?'seed':'var');
   for (const name of ['local-library.json','local-playlists.json']) if (!existsSync(join(dataRoot,name)) && existsSync(join(original,name))) copyFileSync(join(original,name),join(dataRoot,name));
   if (!existsSync(join(dataRoot,'playlist-covers')) && existsSync(join(original,'playlist-covers'))) cpSync(join(original,'playlist-covers'),join(dataRoot,'playlist-covers'),{recursive:true});
-  const env = { NODE_ENV:'production', PORT:'3147', HOSTNAME:'127.0.0.1', VAULT_WAV_INDEX_PATH:join(dataRoot,'local-library.json'), VAULT_WAV_PLAYLIST_PATH:join(dataRoot,'local-playlists.json') };
+  const env = { WOMP_DESKTOP_BUILD_ID:expectedBuildId,NODE_ENV:'production', PORT:'3147', HOSTNAME:'127.0.0.1', VAULT_WAV_INDEX_PATH:join(dataRoot,'local-library.json'), VAULT_WAV_PLAYLIST_PATH:join(dataRoot,'local-playlists.json') };
   if (app.isPackaged) fork(join(serverRoot,'server.js'),[],env);
   else fork(join(root,'node_modules/next/dist/bin/next'),['start','--hostname','127.0.0.1','--port','3147'],env);
   fork(join(root,'scripts/live-sync-bridge.mjs'));
@@ -47,9 +49,33 @@ async function convertAudio() {
 }
 if(!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance',()=>{if(mainWindow){mainWindow.restore();mainWindow.focus();}});
+  let serverReady = false;
+  async function showMainWindow() {
+    if (!serverReady) return;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+      return;
+    }
+    mainWindow=new BrowserWindow(windowOptions());
+    mainWindow.on('page-title-updated',(event,title)=>{event.preventDefault();mainWindow.setTitle(`${title} · v${app.getVersion()}`);});
+    mainWindow.webContents.setWindowOpenHandler(({url})=>{if(url.startsWith(origin+'/stage-display?')) return {action:'allow',overrideBrowserWindowOptions:windowOptions()};if(/^https?:/.test(url)) void shell.openExternal(url);return {action:'deny'};});
+    mainWindow.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith(origin+'/perform'))stopAudio();if(new URL(url).origin!==origin){event.preventDefault();if(/^https?:/.test(url))void shell.openExternal(url);}});
+    mainWindow.once('closed', () => { mainWindow = undefined; });
+    await mainWindow.loadURL(origin);
+  }
+  const reopen = () => showMainWindow().catch(error => dialog.showErrorBox('Womp could not reopen', error.message));
+  app.on('second-instance', reopen);
+  app.on('activate', reopen);
   app.whenReady().then(async()=>{
-    root=app.isPackaged?app.getAppPath():join(__dirname,".."); serverRoot=app.isPackaged?join(root,'runtime'):root;
+    root=app.isPackaged?app.getAppPath():join(__dirname,"..");
+    // An in-use installation may retain the old runtime for the live session.
+    const versioned = join(root, 'runtime-' + app.getVersion());
+    serverRoot = app.isPackaged
+      ? (existsSync(join(versioned, 'server.js')) ? versioned : join(root, 'runtime'))
+      : root;
+    expectedBuildId=readFileSync(join(serverRoot,'.next','BUILD_ID'),'utf8').trim();
     stopAudio = require('./audio-bridge.cjs')(ipcMain,root,origin);
     const allowMidi = (contents, permission, requestingOrigin) => {
       const url = requestingOrigin || contents?.getURL() || '';
@@ -57,20 +83,26 @@ else {
     };
     session.defaultSession.setPermissionCheckHandler(allowMidi);
     session.defaultSession.setPermissionRequestHandler((contents,permission,callback)=>callback(allowMidi(contents,permission)));
+    const output = require('./show-output.cjs').registerOutput(ipcMain,()=>mainWindow,origin,root,join(app.getPath('logs'),'runtime.log'));
+    app.on('before-quit',output.close);
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       {label:'.womp',submenu:[{role:'about'},{type:'separator'},{role:'hide'},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit'}]},
       {label:'File',submenu:[{label:'Convert local audio to FLAC…',click:convertAudio},{label:'Open app data folder',click:()=>shell.openPath(app.getPath('userData'))},{type:'separator'},{role:'close'}]},
-      {role:'editMenu'},{label:'Mode',submenu:[{label:'Library',accelerator:'CmdOrCtrl+1',click:()=>mainWindow?.loadURL(origin)},{label:'Perform',accelerator:'CmdOrCtrl+2',click:()=>mainWindow?.loadURL(origin+'/perform')}]},{label:'View',submenu:[{role:'reload'},{role:'togglefullscreen'},{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'}]},{role:'windowMenu'},
+      {role:'editMenu'},{label:'Mode',submenu:[{label:'Library',accelerator:'CmdOrCtrl+1',click:()=>mainWindow?.loadURL(origin)},{label:'Perform',accelerator:'CmdOrCtrl+2',click:()=>mainWindow?.loadURL(origin+'/perform')},{label:'Visuals & lighting',accelerator:'CmdOrCtrl+3',click:()=>mainWindow?.loadURL(origin+'/?view=laser')},{type:'separator'},{label:'Send local OSC (port 9010)',type:'checkbox',checked:false,click:item=>output.setOsc(item.checked)}]},{label:'View',submenu:[{role:'reload'},{role:'togglefullscreen'},{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'}]},{role:'windowMenu'},
       {label:'Help',submenu:[{label:'Audio capture and quality',click:()=>dialog.showMessageBox({message:'Audio tools',detail:'Use File → Convert local audio to FLAC for recordings and files you own or are authorized to convert. .womp does not download Spotify tracks or bypass protected playback. A native audio driver and system-audio capture are not included in this build.'})},{label:'Open logs',click:()=>shell.openPath(app.getPath('logs'))}]}
     ]));
     try {
-      await ensureServer(); mainWindow=new BrowserWindow(windowOptions());
-      mainWindow.webContents.setWindowOpenHandler(({url})=>{if(url.startsWith(origin+'/stage-display?')) return {action:'allow',overrideBrowserWindowOptions:windowOptions()};if(/^https?:/.test(url)) void shell.openExternal(url);return {action:'deny'};});
-      mainWindow.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith(origin+'/perform'))stopAudio();if(new URL(url).origin!==origin){event.preventDefault();if(/^https?:/.test(url))void shell.openExternal(url);}});
-      await mainWindow.loadURL(origin);
-      app.on('activate',()=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.show();});
+      await ensureServer();
+      serverReady = true;
+      await showMainWindow();
+      if (process.platform === 'darwin') {
+        stopUsb = require('./usb-monitor.cjs').monitorUsb(origin, error => {
+          if (error) appendFileSync(join(app.getPath('logs'), 'runtime.log'), 'USB: ' + error + '\n');
+          if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('womp:usb-changed', error);
+        });
+      }
     }catch(error){dialog.showErrorBox('.womp could not open',error.message);app.quit();}
   });
   app.on('window-all-closed',()=>app.quit());
-  app.on('before-quit',()=>{stopAudio();for(const child of children) child.kill('SIGTERM');});
+  app.on('before-quit',()=>{stopUsb();stopAudio();for(const child of children) child.kill('SIGTERM');});
 }

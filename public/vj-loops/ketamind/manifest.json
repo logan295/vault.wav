@@ -1,0 +1,784 @@
+{
+  "group": "KETAMIND / Custom",
+  "clips": [
+    {
+      "id": "ketamind-mono-funk-menagerie",
+      "label": "KETAMIND / Monochrome Menagerie",
+      "group": "KETAMIND / Custom",
+      "src": "/vj-loops/ketamind/ketamind-mono-funk-menagerie-1080p.mp4",
+      "poster": "/vj-loops/ketamind/ketamind-mono-funk-menagerie-poster.jpg"
+    },
+    {
+      "id": "ketamind-acid-stampede",
+      "label": "KETAMIND / Acid Stampede",
+      "group": "KETAMIND / Custom",
+      "src": "/vj-loops/ketamind/ketamind-acid-stampede-1080p.mp4",
+      "poster": "/vj-loops/ketamind/ketamind-acid-stampede-poster.jpg"
+    },
+    {
+      "id": "ketamind-neon-rat-race",
+      "label": "KETAMIND / Neon Rat Race",
+      "group": "KETAMIND / Custom",
+      "src": "/vj-loops/ketamind/ketamind-neon-rat-race-1080p.mp4",
+      "poster": "/vj-loops/ketamind/ketamind-neon-rat-race-poster.jpg"
+    },
+    {
+      "id": "ketamind-hypno-carousel",
+      "label": "KETAMIND / Hypno Carousel",
+      "group": "KETAMIND / Custom",
+      "src": "/vj-loops/ketamind/ketamind-hypno-carousel-1080p.mp4",
+      "poster": "/vj-loops/ketamind/ketamind-hypno-carousel-poster.jpg"
+    },
+    {
+      "id": "ketamind-rubber-rodeo",
+      "label": "KETAMIND / Rubber Rodeo",
+      "group": "KETAMIND / Custom",
+      "src": "/vj-loops/ketamind/ketamind-rubber-rodeo-1080p.mp4",
+      "poster": "/vj-loops/ketamind/ketamind-rubber-rodeo-poster.jpg"
+    },
+    {
+      "id": "ketamind-mono-funk-ink-vortex",
+      "label": "KETAMIND / Ink Vortex",
+      "group": "KETAMIND / Custom",
+      "src": "/vj-loops/ketamind/ketamind-mono-funk-ink-vortex-1080p.mp4",
+      "poster": "/vj-loops/ketamind/ketamind-mono-funk-ink-vortex-poster.jpg"
+    },
+    {
+      "id": "ketamind-acid-rat",
+      "label": "KETAMIND / Acid Rat",
+      "group": "KETAMIND / Custom",
+      "src": "/vj-loops/ketamind/ketamind-acid-rat-1080p.mp4",
+      "poster": "/vj-loops/ketamind/ketamind-acid-rat-poster.jpg"
+    },
+    {
+      "id": "ketamind-logo-orbit",
+      "label": "KETAMIND / Logo Orbit",
+      "group": "KETAMIND / Custom",
+      "src": "/vj-loops/ketamind/ketamind-logo-orbit-1080p.mp4",
+      "poster": "/vj-loops/ketamind/ketamind-logo-orbit-poster.jpg"
+    },
+    {
+      "id": "ketamind-hypnotic-swallow",
+      "label": "KETAMIND / Hypnotic Swallow",
+      "group": "KETAMIND / Custom",
+      "src": "/vj-loops/ketamind/ketamind-hypnotic-swallow-1080p.mp4",
+      "poster": "/vj-loops/ketamind/ketamind-hypnotic-swallow-poster.jpg"
+    },
+    {
+      "id": "ketamind-mono-funk-swallow",
+      "label": "KETAMIND / Mono Funk Swallow",
+      "group": "KETAMIND / Custom",
+      "src": "/vj-loops/ketamind/ketamind-mono-funk-swallow-1080p.mp4",
+      "poster": "/vj-loops/ketamind/ketamind-mono-funk-swallow-poster.jpg"
+    },
+    {
+      "id": "ketamind-acid-melt",
+      "label": "KETAMIND / Acid Melt",
+      "group": "KETAMIND / Custom",
+      "src": "/vj-loops/ketamind/ketamind-acid-melt-1080p.mp4",
+      "poster": "/vj-loops/ketamind/ketamind-acid-melt-poster.jpg"
+    },
+    {
+      "id": "ketamind-chrome-liquify",
+      "label": "KETAMIND / Chrome Liquify",
+      "group": "KETAMIND / Custom",
+      "src": "/vj-loops/ketamind/ketamind-chrome-liquify-1080p.mp4",
+      "poster": "/vj-loops/ketamind/ketamind-chrome-liquify-poster.jpg"
+    },
+    {
+      "id": "ketamind-solar-taffy",
+      "label": "KETAMIND / Solar Taffy",
+      "group": "KETAMIND / Custom",
+      "src": "/vj-loops/ketamind/ketamind-solar-taffy-1080p.mp4",
+      "poster": "/vj-loops/ketamind/ketamind-solar-taffy-poster.jpg"
+    },
+    {
+      "id": "ketamind-mono-funk-mutation",
+      "label": "KETAMIND / Mono Mutation",
+      "group": "KETAMIND / Custom",
+      "src": "/vj-loops/ketamind/ketamind-mono-funk-mutation-1080p.mp4",
+      "poster": "/vj-loops/ketamind/ketamind-mono-funk-mutation-poster.jpg"
+    },
+    {
+      "id": "ketamind-super-wonky-horse-morph",
+      "label": "KETAMIND / Super Wonky Horse Morph",
+      "group": "KETAMIND / Custom",
+      "src": "/vj-loops/ketamind/ketamind-super-wonky-horse-morph-1080p.mp4",
+      "poster": "/vj-loops/ketamind/ketamind-super-wonky-horse-morph-poster.jpg"
+    }
+  ],
+  "sourceDirectory": "ketamind",
+  "status": "15 verified KETAMIND loops registered for coordinated desktop0.1.8.",
+  "verification": [
+    {
+      "file": "ketamind-acid-rat-1080p.mp4",
+      "width": 1920,
+      "height": 1080,
+      "fps": "30/1",
+      "frames": 240,
+      "durationSeconds": 8,
+      "bytes": 16319364,
+      "sha256": "477c0acbd216c4b6159168db2133451b7446b0fb6f6207c7bcb701143ce13436",
+      "fullDecode": "pass",
+      "fastStart": true,
+      "seamMeanAbsoluteDifference": 7.628252314814815,
+      "firstAdjacentDifference": 7.6736458333333335,
+      "lastAdjacentDifference": 11.511956018518518,
+      "midpointDifference": 14.454554398148149
+    },
+    {
+      "file": "ketamind-logo-orbit-1080p.mp4",
+      "width": 1920,
+      "height": 1080,
+      "fps": "30/1",
+      "frames": 240,
+      "durationSeconds": 8,
+      "bytes": 8660889,
+      "sha256": "b52f9069874ba24a84c23c6a79c602ea3479755905bd8ba0deefe759f3e1ef2a",
+      "fullDecode": "pass",
+      "fastStart": true,
+      "seamMeanAbsoluteDifference": 5.282233796296296,
+      "firstAdjacentDifference": 5.742337962962963,
+      "lastAdjacentDifference": 6.282025462962963,
+      "midpointDifference": 14.49795138888889
+    },
+    {
+      "file": "ketamind-hypnotic-swallow-1080p.mp4",
+      "width": 1920,
+      "height": 1080,
+      "fps": "30/1",
+      "frames": 240,
+      "durationSeconds": 8,
+      "bytes": 6759562,
+      "sha256": "9a706155771c95c7aa71f914ea729c5fbc19fb34d3b03a2aa993e46b22cc4d54",
+      "fullDecode": "pass",
+      "fastStart": true,
+      "seamMeanAbsoluteDifference": 7.314131944444444,
+      "firstAdjacentDifference": 7.151811342592593,
+      "lastAdjacentDifference": 9.489890046296296,
+      "midpointDifference": 78.85715277777778
+    },
+    {
+      "file": "ketamind-mono-funk-swallow-1080p.mp4",
+      "width": 1920,
+      "height": 1080,
+      "fps": "30/1",
+      "frames": 240,
+      "durationSeconds": 8,
+      "bytes": 8088946,
+      "sha256": "fcc7f75eb5d991b37e8bc86c022291e70ef0901157e503a0c742913d98768393",
+      "fullDecode": "pass",
+      "maxChromaChannelDifference": 0,
+      "fastStart": true,
+      "seamMeanAbsoluteDifference": 15.56625,
+      "firstAdjacentDifference": 18.335850694444446,
+      "lastAdjacentDifference": 13.95545138888889,
+      "midpointDifference": 72.81345486111111
+    },
+    {
+      "file": "ketamind-acid-melt-1080p.mp4",
+      "sha256": "8a39ab28135a571fe5fd4ff6fda42549e95cd38a4a8a05c854b0e78402995d74",
+      "bytes": 6376794,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "frames": 240,
+      "durationSeconds": 8,
+      "authoredBpm": 120,
+      "fullDecode": "pass",
+      "fastStart": true,
+      "maxChromaChannelDifference": 164,
+      "sourceBoundaryMean": 4.219714506172839e-06,
+      "encodedSeamDifference": 6.6267303240740745,
+      "firstAdjacentDifference": 6.668287037037037,
+      "lastAdjacentDifference": 6.128819444444445,
+      "minimumLogoRegionAdjacentDifference": 5.9348824786324785,
+      "meanLogoRegionAdjacentDifference": 7.671704886814725,
+      "contactFrames": [
+        0,
+        40,
+        80,
+        120,
+        160,
+        200
+      ],
+      "meshBounds": {
+        "minX": 63.96368949039311,
+        "minY": 186.86961498116574,
+        "maxX": 1856.036310509607,
+        "maxY": 990.6375142295567
+      },
+      "sourceFile": "ketamind-acid-melt-1080p.mp4"
+    },
+    {
+      "file": "ketamind-chrome-liquify-1080p.mp4",
+      "sha256": "8c31ec64dc64f8c6162a637a408af4af17c1947757849f0f6e0714cf927e99ae",
+      "bytes": 5178284,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "frames": 240,
+      "durationSeconds": 8,
+      "authoredBpm": 120,
+      "fullDecode": "pass",
+      "fastStart": true,
+      "maxChromaChannelDifference": 167,
+      "sourceBoundaryMean": 0,
+      "encodedSeamDifference": 10.519560185185185,
+      "firstAdjacentDifference": 10.773234953703703,
+      "lastAdjacentDifference": 10.027291666666667,
+      "minimumLogoRegionAdjacentDifference": 4.236121794871795,
+      "meanLogoRegionAdjacentDifference": 9.607601473375533,
+      "contactFrames": [
+        0,
+        40,
+        80,
+        120,
+        160,
+        200
+      ],
+      "meshBounds": {
+        "minX": 188.94233361922977,
+        "minY": 48.32969723441696,
+        "maxX": 1731.0576663807701,
+        "maxY": 1036.0755040937993
+      },
+      "sourceFile": "ketamind-chrome-liquify-1080p.mp4"
+    },
+    {
+      "file": "ketamind-solar-taffy-1080p.mp4",
+      "sha256": "fc35182a11c3fe4c1f110cd3380c3af374fead15bff21ffd136236528ffd0be2",
+      "bytes": 6692135,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "frames": 240,
+      "durationSeconds": 8,
+      "authoredBpm": 120,
+      "fullDecode": "pass",
+      "fastStart": true,
+      "maxChromaChannelDifference": 134,
+      "sourceBoundaryMean": 0,
+      "encodedSeamDifference": 5.269253472222222,
+      "firstAdjacentDifference": 5.2898958333333335,
+      "lastAdjacentDifference": 4.8509317129629625,
+      "minimumLogoRegionAdjacentDifference": 5.557222222222222,
+      "meanLogoRegionAdjacentDifference": 7.62058631048171,
+      "contactFrames": [
+        0,
+        40,
+        80,
+        120,
+        160,
+        200
+      ],
+      "meshBounds": {
+        "minX": 83.22942442056637,
+        "minY": 92.80967904455383,
+        "maxX": 1830.0729474351176,
+        "maxY": 975.6971597851258
+      },
+      "sourceFile": "ketamind-solar-taffy-1080p.mp4"
+    },
+    {
+      "file": "ketamind-mono-funk-mutation-1080p.mp4",
+      "sha256": "b979909ea3a0a5e1bded30089ad2d9178a5382f055aa3d906aff2b07faef6f1c",
+      "bytes": 7340489,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "frames": 240,
+      "durationSeconds": 8,
+      "authoredBpm": 120,
+      "fullDecode": "pass",
+      "fastStart": true,
+      "maxChromaChannelDifference": 0,
+      "sourceBoundaryMean": 0,
+      "encodedSeamDifference": 5.2868055555555555,
+      "firstAdjacentDifference": 5.213385416666667,
+      "lastAdjacentDifference": 4.798298611111111,
+      "minimumLogoRegionAdjacentDifference": 4.762660256410256,
+      "meanLogoRegionAdjacentDifference": 11.072115652826948,
+      "contactFrames": [
+        0,
+        40,
+        80,
+        120,
+        160,
+        200
+      ],
+      "meshBounds": {
+        "minX": 120.67152751670585,
+        "minY": 101.3346653439649,
+        "maxX": 1800.572498881448,
+        "maxY": 957.3242842761565
+      },
+      "sourceFile": "ketamind-mono-mutation-1080p.mp4"
+    },
+    {
+      "file": "ketamind-super-wonky-horse-morph-1080p.mp4",
+      "sha256": "3d0f68c2f8ff4bdf85df0179a2ca662b2b469984b7e184506519dc6216d64823",
+      "bytes": 21481711,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "frames": 480,
+      "durationSeconds": 16,
+      "authoredBpm": 120,
+      "fullDecode": "pass",
+      "fastStart": true,
+      "maxChromaChannelDifference": 194,
+      "sourceBoundaryMean": 0,
+      "encodedSeamDifference": 4.268541666666667,
+      "firstAdjacentDifference": 4.187204861111111,
+      "lastAdjacentDifference": 4.160266203703704,
+      "minimumLogoRegionAdjacentDifference": 4.370459401709402,
+      "meanLogoRegionAdjacentDifference": 12.777003238584653,
+      "contactFrames": [
+        0,
+        30,
+        60,
+        90,
+        120,
+        180,
+        240,
+        300,
+        360,
+        420,
+        450,
+        479
+      ],
+      "cycleBoundaryChecks": [
+        {
+          "frame": 120,
+          "change": 4.15443287037037,
+          "neighbor": 4.085688657407408
+        },
+        {
+          "frame": 240,
+          "change": 4.455561342592593,
+          "neighbor": 4.3895023148148145
+        },
+        {
+          "frame": 360,
+          "change": 4.501996527777778,
+          "neighbor": 4.425086805555556
+        }
+      ],
+      "meshBounds": {
+        "minX": 178.93073512730666,
+        "maxX": 1766.9261193291081,
+        "minY": 63.06573725558076,
+        "maxY": 1016.9342627444192
+      },
+      "morphCycles": 4,
+      "minimumFitScale": 0.793443172849705
+    },
+    {
+      "file": "ketamind-mono-funk-menagerie-1080p.mp4",
+      "sha256": "986cc5600310d3d409542cbe62bfd227f603490160b59c1c3854190fad088b60",
+      "bytes": 21279501,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "frames": 480,
+      "durationSeconds": 16,
+      "authoredBpm": 120,
+      "fullDecode": "pass",
+      "fastStart": true,
+      "maxChromaChannelDifference": 0,
+      "sourceBoundaryMean": 0,
+      "encodedSeamDifference": 6.413211805555555,
+      "firstAdjacentDifference": 6.309618055555555,
+      "lastAdjacentDifference": 6.21109375,
+      "minimumLogoRegionAdjacentDifference": 6.115128205128205,
+      "meanLogoRegionAdjacentDifference": 13.519130801348956,
+      "contactFrames": [
+        0,
+        30,
+        60,
+        90,
+        120,
+        180,
+        240,
+        300,
+        360,
+        420,
+        450,
+        479
+      ],
+      "cycleBoundaryChecks": [
+        {
+          "frame": 120,
+          "change": 9.387604166666666,
+          "neighbor": 9.250208333333333
+        },
+        {
+          "frame": 240,
+          "change": 7.195434027777778,
+          "neighbor": 7.088107638888889
+        },
+        {
+          "frame": 360,
+          "change": 6.646857638888889,
+          "neighbor": 6.5235763888888885
+        }
+      ],
+      "meshBounds": {
+        "minX": 174.152449751546,
+        "maxX": 1762.9877049007282,
+        "minY": 63.06573725558076,
+        "maxY": 1016.9342627444192
+      },
+      "morphSegments": 4,
+      "sequence": [
+        "outputs/ketamind/ketamind-wordmark-art.png",
+        "outputs/ketamind/ketamind-rat-art.png",
+        "outputs/horse-tinder/horse-goofy.png",
+        "outputs/horse-tinder/horse-rizz.png",
+        "outputs/ketamind/ketamind-wordmark-art.png"
+      ],
+      "minimumFitScale": 0.7763523527346653,
+      "sourceFile": "ketamind-monochrome-menagerie-1080p.mp4"
+    },
+    {
+      "file": "ketamind-acid-stampede-1080p.mp4",
+      "sha256": "3497019a064d986e98d9eacc7e2b3274fdad77342a31673ce075dd933539ae81",
+      "bytes": 20856351,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "frames": 480,
+      "durationSeconds": 16,
+      "authoredBpm": 120,
+      "fullDecode": "pass",
+      "fastStart": true,
+      "maxChromaChannelDifference": 255,
+      "sourceBoundaryMean": 0,
+      "encodedSeamDifference": 4.231371527777778,
+      "firstAdjacentDifference": 4.152662037037037,
+      "lastAdjacentDifference": 4.05322337962963,
+      "minimumLogoRegionAdjacentDifference": 4.338066239316239,
+      "meanLogoRegionAdjacentDifference": 11.870897346680223,
+      "contactFrames": [
+        0,
+        30,
+        60,
+        90,
+        120,
+        180,
+        240,
+        300,
+        360,
+        420,
+        450,
+        479
+      ],
+      "cycleBoundaryChecks": [
+        {
+          "frame": 120,
+          "change": 5.1356828703703705,
+          "neighbor": 5.082199074074074
+        },
+        {
+          "frame": 240,
+          "change": 4.792309027777778,
+          "neighbor": 4.730642361111111
+        },
+        {
+          "frame": 360,
+          "change": 7.200810185185185,
+          "neighbor": 7.111082175925926
+        }
+      ],
+      "meshBounds": {
+        "minX": 179.1984422813515,
+        "maxX": 1730.2563213769836,
+        "minY": 63.0657372555807,
+        "maxY": 1016.9342627444192
+      },
+      "morphSegments": 4,
+      "sequence": [
+        "outputs/ketamind/ketamind-wordmark-art.png",
+        "outputs/horse-tinder/horse-goofy.png",
+        "outputs/horse-tinder/horse-dancer.png",
+        "outputs/ketamind/ketamind-rat-art.png",
+        "outputs/ketamind/ketamind-wordmark-art.png"
+      ],
+      "minimumFitScale": 0.7768064752125063,
+      "sourceFile": "ketamind-acid-stampede-1080p.mp4"
+    },
+    {
+      "file": "ketamind-neon-rat-race-1080p.mp4",
+      "sha256": "01d4dbcfb0eb6480e57af3fe6e48508590a2f0432c2955b765b350a5182780c2",
+      "bytes": 21919659,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "frames": 480,
+      "durationSeconds": 16,
+      "authoredBpm": 120,
+      "fullDecode": "pass",
+      "fastStart": true,
+      "maxChromaChannelDifference": 255,
+      "sourceBoundaryMean": 0,
+      "encodedSeamDifference": 4.958813657407408,
+      "firstAdjacentDifference": 4.824265046296296,
+      "lastAdjacentDifference": 4.784722222222222,
+      "minimumLogoRegionAdjacentDifference": 4.709754273504274,
+      "meanLogoRegionAdjacentDifference": 12.144423255357497,
+      "contactFrames": [
+        0,
+        30,
+        60,
+        90,
+        120,
+        180,
+        240,
+        300,
+        360,
+        420,
+        450,
+        479
+      ],
+      "cycleBoundaryChecks": [
+        {
+          "frame": 120,
+          "change": 8.00052662037037,
+          "neighbor": 7.8846238425925925
+        },
+        {
+          "frame": 240,
+          "change": 5.3522743055555555,
+          "neighbor": 5.213900462962963
+        },
+        {
+          "frame": 360,
+          "change": 5.348443287037037,
+          "neighbor": 5.228165509259259
+        }
+      ],
+      "meshBounds": {
+        "minX": 122.54901477966757,
+        "maxX": 1778.7728298450802,
+        "minY": 63.06573725558076,
+        "maxY": 1016.9342627444192
+      },
+      "morphSegments": 4,
+      "sequence": [
+        "outputs/ketamind/ketamind-wordmark-art.png",
+        "outputs/ketamind/ketamind-rat-art.png",
+        "outputs/horse-tinder/horse-rizz.png",
+        "outputs/horse-tinder/horse-texter.png",
+        "outputs/ketamind/ketamind-wordmark-art.png"
+      ],
+      "minimumFitScale": 0.8257442699385014,
+      "sourceFile": "ketamind-neon-rat-race-1080p.mp4"
+    },
+    {
+      "file": "ketamind-hypno-carousel-1080p.mp4",
+      "sha256": "fdd87be26be2cced576cd6f3f2cda2629cb9166d671942d6c8c1ae1dadb1540f",
+      "bytes": 24010724,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "frames": 480,
+      "durationSeconds": 16,
+      "authoredBpm": 120,
+      "fullDecode": "pass",
+      "fastStart": true,
+      "maxChromaChannelDifference": 255,
+      "sourceBoundaryMean": 4.6657986111111113e-05,
+      "encodedSeamDifference": 10.894328703703703,
+      "firstAdjacentDifference": 10.789988425925927,
+      "lastAdjacentDifference": 10.767262731481482,
+      "minimumLogoRegionAdjacentDifference": 9.322542735042735,
+      "meanLogoRegionAdjacentDifference": 17.504906768017417,
+      "contactFrames": [
+        0,
+        30,
+        60,
+        90,
+        120,
+        180,
+        240,
+        300,
+        360,
+        420,
+        450,
+        479
+      ],
+      "cycleBoundaryChecks": [
+        {
+          "frame": 120,
+          "change": 11.599901620370371,
+          "neighbor": 11.472285879629629
+        },
+        {
+          "frame": 240,
+          "change": 14.067505787037037,
+          "neighbor": 13.92420138888889
+        },
+        {
+          "frame": 360,
+          "change": 12.122013888888889,
+          "neighbor": 12.036122685185186
+        }
+      ],
+      "meshBounds": {
+        "minX": 135.8623819615715,
+        "maxX": 1769.9203670765141,
+        "minY": 64.60769515458674,
+        "maxY": 1016.9342627444194
+      },
+      "morphSegments": 4,
+      "sequence": [
+        "outputs/ketamind/ketamind-wordmark-art.png",
+        "outputs/horse-tinder/horse-rizz.png",
+        "outputs/ketamind/ketamind-rat-art.png",
+        "outputs/horse-tinder/horse-goofy.png",
+        "outputs/ketamind/ketamind-wordmark-art.png"
+      ],
+      "minimumFitScale": 0.77283047637995,
+      "sourceFile": "ketamind-hypno-carousel-1080p.mp4"
+    },
+    {
+      "file": "ketamind-rubber-rodeo-1080p.mp4",
+      "sha256": "a84ae3e2f9a71406510c4ca88056920182f19c0c645bba8d9e078979b1fb7fe1",
+      "bytes": 23777048,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "frames": 480,
+      "durationSeconds": 16,
+      "authoredBpm": 120,
+      "fullDecode": "pass",
+      "fastStart": true,
+      "maxChromaChannelDifference": 255,
+      "sourceBoundaryMean": 0,
+      "encodedSeamDifference": 5.896365740740741,
+      "firstAdjacentDifference": 5.83109375,
+      "lastAdjacentDifference": 5.772934027777778,
+      "minimumLogoRegionAdjacentDifference": 5.957649572649573,
+      "meanLogoRegionAdjacentDifference": 13.108715606766225,
+      "contactFrames": [
+        0,
+        30,
+        60,
+        90,
+        120,
+        180,
+        240,
+        300,
+        360,
+        420,
+        450,
+        479
+      ],
+      "cycleBoundaryChecks": [
+        {
+          "frame": 120,
+          "change": 6.5490625,
+          "neighbor": 6.493721064814815
+        },
+        {
+          "frame": 240,
+          "change": 8.823859953703703,
+          "neighbor": 8.755833333333333
+        },
+        {
+          "frame": 360,
+          "change": 6.283541666666666,
+          "neighbor": 6.227355324074074
+        }
+      ],
+      "meshBounds": {
+        "minX": 72.09860588337108,
+        "maxX": 1842.5775736082985,
+        "minY": 63.0657372555807,
+        "maxY": 1016.9342627444192
+      },
+      "morphSegments": 4,
+      "sequence": [
+        "outputs/ketamind/ketamind-wordmark-art.png",
+        "outputs/horse-tinder/horse-dancer.png",
+        "outputs/ketamind/ketamind-rat-art.png",
+        "outputs/horse-tinder/horse-texter.png",
+        "outputs/ketamind/ketamind-wordmark-art.png"
+      ],
+      "minimumFitScale": 0.7163902239516381,
+      "sourceFile": "ketamind-rubber-rodeo-1080p.mp4"
+    },
+    {
+      "file": "ketamind-mono-funk-ink-vortex-1080p.mp4",
+      "sha256": "8a0d5d3c126fdd15d32c43a5716f933fdb51dfcf90672419aeb35170ef1531b9",
+      "bytes": 23393392,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "frames": 480,
+      "durationSeconds": 16,
+      "authoredBpm": 120,
+      "fullDecode": "pass",
+      "fastStart": true,
+      "maxChromaChannelDifference": 0,
+      "sourceBoundaryMean": 0,
+      "encodedSeamDifference": 8.476163194444444,
+      "firstAdjacentDifference": 8.301909722222222,
+      "lastAdjacentDifference": 8.370902777777777,
+      "minimumLogoRegionAdjacentDifference": 8.051891025641025,
+      "meanLogoRegionAdjacentDifference": 17.182014479952908,
+      "contactFrames": [
+        0,
+        30,
+        60,
+        90,
+        120,
+        180,
+        240,
+        300,
+        360,
+        420,
+        450,
+        479
+      ],
+      "cycleBoundaryChecks": [
+        {
+          "frame": 120,
+          "change": 9.5990625,
+          "neighbor": 9.531701388888889
+        },
+        {
+          "frame": 240,
+          "change": 11.349149305555555,
+          "neighbor": 11.22095486111111
+        },
+        {
+          "frame": 360,
+          "change": 9.03890625,
+          "neighbor": 8.980798611111112
+        }
+      ],
+      "meshBounds": {
+        "minX": 172.30559472859215,
+        "maxX": 1744.9782990509311,
+        "minY": 63.0657372555807,
+        "maxY": 1016.9342627444192
+      },
+      "morphSegments": 4,
+      "sequence": [
+        "outputs/ketamind/ketamind-wordmark-art.png",
+        "outputs/horse-tinder/horse-goofy.png",
+        "outputs/ketamind/ketamind-rat-art.png",
+        "outputs/horse-tinder/horse-rizz.png",
+        "outputs/ketamind/ketamind-wordmark-art.png"
+      ],
+      "minimumFitScale": 0.7821481402679105,
+      "sourceFile": "ketamind-ink-vortex-1080p.mp4"
+    }
+  ],
+  "provenance": "Original user-supplied cartoon rat poster and generated transparent wordmark/mascot; custom deterministic Canvas animation and FFmpeg encoding. Hypnotic and Mono Funk use existing wordmark asset. Four continuous nonrigid wordmark mutations use existing artwork with deterministic textured-mesh Canvas animation; source and encoded seam checks are in mutation verification reports. Six16-second source-loop menagerie animations reuse the original logo/rat and transparent horse cutouts; these fixed masters are separate from the live GPU adaptive morph mode.",
+  "mutationSourceDirectory": "ketamind-mutations",
+  "horseMorphProvenance": "Exact user-provided goofy horse PNG (SHA2564037c9bca5e3a3352dfcc204db61882d8600ea6a8f677657ae055c9dfcdf226e), existing KETAMIND wordmark; new16-second Canvas mesh/morph and local face distortions, FFmpeg encoding, four complete cycles. No new image generation.",
+  "menagerieSourceDirectory": "ketamind-menagerie"
+}

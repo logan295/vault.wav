@@ -134,3 +134,49 @@ Eight more silent 1080p H.264 / CC0 loops from the same official collection.
 - **Gold Bleed**: https://files.immerground.com/loops/ink-smoke/immerground-ink-smoke-gold-bleed-1080p.mp4
 - **Ink Storm**: https://files.immerground.com/loops/ink-smoke/immerground-ink-smoke-ink-storm-1080p.mp4
 - **Black Tide**: https://files.immerground.com/loops/ink-smoke/immerground-ink-smoke-black-tide-1080p.mp4
+
+## Heavy-drop collection — November 14, 2026
+
+Four Mantissa CC0 loops downloaded from the artist’s official [VJ page](https://mantissa.xyz/vj.html), converted to silent H.264, 1920 px wide / 30 fps with fast-start playback. Labels below are local descriptive names.
+
+- **Chrome Fracture**: https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_115.mp4
+- **Abyss Reactor**: https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_116.mp4
+- **Liquid Impact**: https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_117.mp4
+- **Magma Rush**: https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_119.mp4
+
+The Dubstep / heavy drops bank adds transient-driven zoom and chromatic edge separation in the local renderer. These recordings are not intrinsically audio-reactive. Bass reactor, Riddim crusher, Shockwave core, and Razor vortex are original procedural looks driven by live band levels and drop impacts; they are included in automatic drop changes. No paid Resolume or UON footage was downloaded.
+
+## Bass Impact expansion — November 14, 2026
+
+18 additional, distinct loops downloaded directly from [Mantissa’s official CC0 VJ collection](https://mantissa.xyz/vj.html). Names below are local descriptions, not creator-supplied titles. Complete loops retain source proportions and duration; desktop copies use silent H.264 / yuv420p at 30 fps, up to 1920 pixels wide, 8 Mbps target and MP4 fast-start. No authored BPM was claimed for these clips. They use the existing stage transport and transient brightness response.
+
+| Local name | Original source |
+| --- | --- |
+| Hex Reactor | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_064.mp4 |
+| Plasma Fracture | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_065.mp4 |
+| Cryo Circuit | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_066.mp4 |
+| Chrome Starburst | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_067.mp4 |
+| Obsidian Machine | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_068.mp4 |
+| Acid Alloy | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_069.mp4 |
+| Ember Matrix | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_076.mp4 |
+| Neon Bass Weave | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_077.mp4 |
+| Digital Collapse | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_078.mp4 |
+| Liquid Cyberchrome | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_079.mp4 |
+| Golden Velocity | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_083.mp4 |
+| Electric Current | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_084.mp4 |
+| Prism Surge | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_085.mp4 |
+| Inferno Helix | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_089.mp4 |
+| Toxic Triangle | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_092.mp4 |
+| Particle Reactor | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_093.mp4 |
+| Neon Triangle Rush | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_094.mp4 |
+| Event Horizon | https://ftp.mantissa.xyz/vj_loops/mantissa.xyz_loop_099.mp4 |
+
+All 18 appear in the **Bass Impact / Mantissa** bank. `bass-impact-manifest.json` records these 18 and the previous four additions with SHA256 hashes; `scripts/check-vfx-expansion.mjs <packaged-runtime>` verifies inclusion in the desktop bundle. Original source downloads are scratch assets and are not shipped.
+
+## KETAMIND mutation expansion — November 14, 2026
+
+Four original 8-second, 1920×1080 / 30 fps / 120 BPM native Canvas wordmark animations: Acid Melt, Chrome Liquify, Solar Taffy and Mono Mutation. These use the existing KETAMIND wordmark with continuous nonrigid logo deformation. All stage masters are silent H.264, yuv420p, fast-start, with no review captions. Mono Mutation uses a `mono-funk-mutation` public filename so the existing app preserves its monochrome treatment. Source artwork/animation provenance and all eight video checksums are recorded in `ketamind/manifest.json`. The separate 16-second cut reel is a preview deliverable and is not added to automatic rotation.
+
+## 15-loop KETAMIND bank — November14,2026
+
+Six16-second,1920×1080,30fps,120BPM menagerie loops added: Monochrome Menagerie,Acid Stampede,Neon Rat Race,Hypno Carousel,Rubber Rodeo,Ink Vortex. All reuse the existing logo/rat and transparent horse cutouts with new deterministic nonrigid morph geometry. All masters pass complete decode,loop+internal-boundary checks,motion and safe-bounds QA. The two monochrome public filenames include `mono-funk` to preserve the app’s grayscale treatment. The full bank now has15KETAMINDclips,excluding the four separate Horse Tinder videos. Video/poster identity and provenance are in`ketamind/manifest.json`. Live GPU adaptive mode uses separately prepared signed-distance textures at`/vfx/adaptive-menagerie/`, not these pre-rendered masters.

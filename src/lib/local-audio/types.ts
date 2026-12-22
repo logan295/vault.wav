@@ -27,7 +27,7 @@ export type RekordboxMetadata = {
 };
 
 export type LocalTrack = {
-  performance?: {bpm?:number;musicalKey?:string;firstBeatSecs?:number;cue?:number;hotCues?:(number|null)[];analyzedAt?:string;updatedAt?:string};
+  performance?: {laserShow?:import("./laser-timeline").LaserTimeline;bpm?:number;musicalKey?:string;firstBeatSecs?:number;cue?:number;hotCues?:(number|null)[];hotCueLabels?:(string|null)[];analyzedAt?:string;updatedAt?:string};
   id: string;
   volumeId: string;
   sourceName: string;
@@ -56,6 +56,7 @@ export type LocalTrack = {
 export type LocalLibraryIndex = {
   version: 1 | 2 | 3;
   selectedVolumeIds: string[];
+  excludedVolumeIds?: string[];
   tracks: Omit<LocalTrack, "available">[];
   scannedAt: string | null;
 };

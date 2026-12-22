@@ -2,6 +2,8 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { assertLocalRequest, resolveTrackPath } from "@/lib/local-audio/library";
 
+import { playbackFile } from "@/lib/local-audio/playback-file";
+
 export const runtime = "nodejs";
 
 function streamBody(path: string, start: number, end: number) {
@@ -36,23 +38,24 @@ export async function GET(request: Request, context: RouteContext<"/api/local/tr
     const resolved = await resolveTrackPath(id);
     if (!resolved) return Response.json({ error: "The track or its USB drive is unavailable." }, { status: 404 });
 
-    const file = await stat(resolved.path);
+    const playable = await playbackFile(resolved.path);
+    const file = await stat(playable.path);
     const range = request.headers.get("range");
     const headers = new Headers({
       "accept-ranges": "bytes",
       "cache-control": "private, no-store",
-      "content-type": "audio/wav",
+      "content-type": playable.mime,
     });
 
     if (!range) {
       headers.set("content-length", String(file.size));
-      return new Response(streamBody(resolved.path, 0, file.size - 1), { status: 200, headers });
+      return new Response(streamBody(playable.path, 0, file.size - 1), { status: 200, headers });
     }
 
     const match = /^bytes=(\d*)-(\d*)$/.exec(range);
     if (!match) return new Response(null, { status: 416, headers: { "content-range": `bytes */${file.size}` } });
-    const start = match[1] ? Number(match[1]) : 0;
-    const requestedEnd = match[2] ? Number(match[2]) : file.size - 1;
+    const start = match[1] ? Number(match[1]) : Math.max(0, file.size - Number(match[2]));
+    const requestedEnd = match[1] && match[2] ? Number(match[2]) : file.size - 1;
     const end = Math.min(requestedEnd, file.size - 1);
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start > end || start >= file.size) {
       return new Response(null, { status: 416, headers: { "content-range": `bytes */${file.size}` } });
@@ -60,8 +63,8 @@ export async function GET(request: Request, context: RouteContext<"/api/local/tr
 
     headers.set("content-length", String(end - start + 1));
     headers.set("content-range", `bytes ${start}-${end}/${file.size}`);
-    return new Response(streamBody(resolved.path, start, end), { status: 206, headers });
+    return new Response(streamBody(playable.path, start, end), { status: 206, headers });
   } catch {
-    return Response.json({ error: "The WAV could not be read from this USB drive." }, { status: 500 });
+    return Response.json({ error: "The audio could not be prepared for playback from this USB drive." }, { status: 500 });
   }
 }

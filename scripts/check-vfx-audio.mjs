@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+import {videoReactionAt} from '../src/lib/vfx/audio-reactivity.ts';
+const at=(beat,bass=0,dropBeat=null)=>videoReactionAt({time:beat*.5,bpm:120,beat,bass,dropBeat},0,true);
+assert(at(4).zoom>at(4.9).zoom,'kick zoom decays within the beat');
+assert(at(4.5,.9).zoom>at(4.5,.1).zoom,'live bass deforms every clip');
+assert(at(8,0,0).impact>at(8.5,0,.5).impact,'drop punch attacks immediately and decays');
+assert.deepEqual(at(8,.5),at(8,.5),'source-time response is deterministic after seeking');
+assert.deepEqual(videoReactionAt({time:10,bpm:120,beat:20,bass:1,dropBeat:0},1,false),{beat:0,bass:0,impact:0,zoom:0,brightness:.8},'pause and freeze stop reaction');
+for(const input of [{time:NaN,bpm:NaN,beat:NaN,bass:Infinity},{time:0,bpm:0,beat:-1,bass:-2,dropBeat:NaN}])assert(Object.values(videoReactionAt(input,NaN,true)).every(Number.isFinite));
+assert.equal(videoReactionAt(undefined,0,true).zoom,0,'no synthetic clock when unavailable');
+console.log('PASS: beat envelope, live bass, immediate drop punch, pause/freeze, seek determinism and finite bounds.');
+const {dropMediaAt}=await import('../src/lib/vfx/audio-reactivity.ts');
+const drops=[10,30,60];
+assert.equal(dropMediaAt(9.999,drops,120,26).active,false);
+assert.deepEqual(dropMediaAt(10,drops,120,26),{index:0,dropCount:1,next:1,active:true,start:10,time:0});
+assert.equal(dropMediaAt(17.999,drops,120,26).index,0,'ordinary beats do not change clips');
+assert.equal(dropMediaAt(18,drops,120,26).active,false,'generative visuals return after drop hold');
+assert.equal(dropMediaAt(30,drops,120,26).index,1,'switch exactly at the next authored drop');
+assert.equal(dropMediaAt(60,drops,120,26).index,2);
+assert.equal(dropMediaAt(10.1,drops,120,26).index,0,'seek back restores source-time selection');
+const many=Array.from({length:52},(_,i)=>10+i*20);
+assert.equal(new Set(many.map(t=>dropMediaAt(t,many,120,26).index)).size,26,'fixed-size pool visits every slot');
+assert.equal(dropMediaAt(many[26],many,120,26).index,0,'rotation wraps predictably');
+assert.equal(dropMediaAt(4,[4],120,26).active,true,'silent preview uses the same schedule');
+console.log('PASS: heavy-drop boundaries, full bank rotation, holds, seek recovery and preview.');
+function loadBank(file){
+ const testModule={exports:{}};const code=ts.transpile(readFileSync(file,'utf8'),{module:ts.ModuleKind.CommonJS});
+ new Function('exports','module','require',code)(testModule.exports,testModule,name=>{if(name==='./vfx-policy')return loadBank('src/lib/vfx/vfx-policy.ts');if(name==='./builtins')return loadBank('src/lib/vfx/builtins.ts');throw Error('Unexpected test dependency '+name);});return testModule.exports;
+}
+const {dropSourcesFor}=loadBank('src/lib/vfx/drop-bank.ts');
+const mix=dropSourcesFor('mix'),brand=dropSourcesFor('ketamind');
+const {isRetiredVfx}=loadBank('src/lib/vfx/vfx-policy.ts');
+assert.equal(mix.length,22);assert.equal(new Set(mix).size,22);
+assert(mix.every(src=>!isRetiredVfx({src})));
+assert.deepEqual(brand,mix,'retired clips must fall back to the live catalog');
+console.log('PASS: 22 distinct active clips and no retired sources.');
+const {videoPlaybackRates}=await import('../src/lib/vfx/audio-reactivity.ts');
+assert.deepEqual(videoPlaybackRates(1,null,120,1.25),{sourceRate:1,playbackRate:1.25});
+assert.deepEqual(videoPlaybackRates(1,120,120,1.25),{sourceRate:1,playbackRate:1.25});
+assert.equal(videoPlaybackRates(1,120,150,1.25).sourceRate,1.25,'source phase does not double-count deck speed');
+assert.equal(videoPlaybackRates(1,120,150,1.25).playbackRate,1.5625);
+console.log('PASS: decoder speed follows pitched transport without double-counting source-time phase.');
+
+const bankDrops=Array.from({length:mix.length},(_,i)=>10+i*20);
+assert.equal(new Set(bankDrops.map(t=>mix[dropMediaAt(t,bankDrops,120,mix.length).index])).size,mix.length,'complete expanded bank is reachable on heavy drops');

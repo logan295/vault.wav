@@ -1,0 +1,5 @@
+import assert from 'node:assert/strict';
+import{laserCueAt,aimLaserTarget}from'../src/lib/local-audio/laser-timeline.ts';
+const a={id:'a',time:10,name:'Drop',on:true,power:1,speed:.5,pattern:2,color:'#ff0000',pan:-20,tilt:10,spread:.7,fade:1};const b={...a,id:'b',time:20,on:false,pan:20,color:'#0000ff'};const t={enabled:true,cues:[a,b]};
+assert.equal(laserCueAt(t,9),null);assert.equal(laserCueAt({...t,enabled:false},11),null);assert.equal(laserCueAt(t,10).power,0);assert.equal(laserCueAt(t,11).power,1);assert.equal(laserCueAt(t,20.5).power,.5);assert.equal(laserCueAt(t,21).power,0);assert.equal(laserCueAt(t,20.5).pan,0);assert.equal(laserCueAt(t,20.5).color,'#800080');assert.equal(laserCueAt(t,12).id,'a','backward seeking resolves the earlier cue');assert.equal(laserCueAt(t,25).id,'b');assert.deepEqual(aimLaserTarget([0,0,0],[0,0,10],0,0),[0,0,10]);assert.ok(aimLaserTarget([0,0,0],[0,0,10],20,10)[0]>0);assert.ok(aimLaserTarget([0,0,0],[0,0,10],20,10)[1]>0);
+console.log('PASS: source-clock laser cues, seeks, enabled state, on/off fades, color/aim interpolation and directional targeting.');

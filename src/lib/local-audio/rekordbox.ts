@@ -2,7 +2,7 @@ import "server-only";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the generated parser intentionally ships an untyped Kaitai object graph */
 
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 import { parseAnlz, parsePdb, RekordboxAnlz, RekordboxPdb, tableRows } from "rekordbox-parser";
 import type { RekordboxCue, RekordboxMetadata } from "./types";
@@ -10,11 +10,11 @@ import type { RekordboxCue, RekordboxMetadata } from "./types";
 type PdbRow = Record<string, any>;
 
 function text(value: any): string {
-  return value?.body?.text ?? value?.text ?? "";
+  return typeof value === "string" ? value : value?.body?.text ?? value?.text ?? "";
 }
 
 function usbPath(value: string) {
-  return normalize(value.replace(/^[/\\]+/, "")).split(sep).join("/").toLowerCase();
+  return normalize(value.replace(/^[/\\]+/, "")).split(sep).join("/").normalize("NFC").toLowerCase();
 }
 
 function rows(db: any, type: number): PdbRow[] {
@@ -45,7 +45,7 @@ async function readAnalysis(volumeRoot: string, analysisPath: string | null) {
   if (!analysisPath) return empty;
   try {
     const relativePath = analysisPath.replace(/^[/\\]+/, "");
-    const datPath = join(volumeRoot, relativePath);
+    const datPath = join(/* turbopackIgnore: true */ volumeRoot, relativePath);
     const extPath = datPath.slice(0, -extname(datPath).length) + ".EXT";
     const parsedFiles = await Promise.all([datPath, extPath].map(async (path) => {
       try { return parseAnlz(await readFile(path)); } catch { return null; }
@@ -73,7 +73,7 @@ async function readAnalysis(volumeRoot: string, analysisPath: string | null) {
 }
 
 export async function readRekordboxLibrary(volumeRoot: string) {
-  const pdbPath = join(volumeRoot, "PIONEER", "rekordbox", "export.pdb");
+  const pdbPath = join(/* turbopackIgnore: true */ volumeRoot, "PIONEER", "rekordbox", "export.pdb");
   let db: any;
   try {
     db = parsePdb(await readFile(pdbPath));
@@ -115,12 +115,19 @@ export async function readRekordboxLibrary(volumeRoot: string) {
         bpm: row.tempo ? row.tempo / 100 : null,
         musicalKey: keys.get(row.keyId) || null,
         playlistNames: playlistsByTrack.get(row.id) ?? [],
-        analysisVersion: 2,
+        analysisVersion: 3,
       },
     });
   }
 
   return {
+    playlists: playlistNodes.filter(node=>!node.isFolder).map(node=>{
+      const ancestors:string[]=[];let parent=node.parentId;const seen=new Set<number>();
+      while(parent&&!seen.has(parent)){seen.add(parent);const folder=playlistNodes.find(n=>n.id===parent);if(!folder)break;ancestors.unshift(text(folder.name));parent=folder.parentId;}
+      const entries=rows(db,T.PLAYLIST_ENTRIES).filter(e=>e.playlistId===node.id).sort((a,b)=>(a.entryIndex??a.index??0)-(b.entryIndex??b.index??0));
+      return {id:node.id,name:text(node.name),folderPath:ancestors.join(' / '),trackIds:entries.map(e=>e.trackId)};
+    }),
+    trackPaths: new Map([...tracks.entries()].map(([path,track])=>[track.metadata.trackId,path])),
     trackCount: tracks.size,
     playlistCount: playlistNames.size,
     async match(relativePath: string) {
@@ -133,8 +140,7 @@ export async function readRekordboxLibrary(volumeRoot: string) {
 
 export async function hasRekordboxLibrary(volumeRoot: string) {
   try {
-    await readFile(join(volumeRoot, "PIONEER", "rekordbox", "export.pdb"));
-    return true;
+    return (await stat(join(/* turbopackIgnore: true */ volumeRoot, "PIONEER", "rekordbox", "export.pdb"))).isFile();
   } catch {
     return false;
   }

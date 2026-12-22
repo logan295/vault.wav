@@ -1,0 +1,6 @@
+import assert from 'node:assert/strict';import {readFile,readdir} from 'node:fs/promises';import {createHash} from 'node:crypto';import {join,resolve} from 'node:path';
+const source=process.cwd(),runtime=process.argv[2]?resolve(process.argv[2]):source;
+const manifest=JSON.parse(await readFile('public/vfx/adaptive-menagerie/manifest.json','utf8'));assert.equal(manifest.textures.length,4);
+for(const asset of manifest.textures){const bytes=await readFile(join(runtime,asset.file));assert.equal(createHash('sha256').update(bytes).digest('hex'),asset.sha256,asset.id);}
+if(runtime!==source){const missing=new Set(['KETAMIND continuous show','uFrom','uTo','uWarp','uConnected','Hot Shot']);async function scan(dir){for(const entry of await readdir(dir,{withFileTypes:true})){const file=join(dir,entry.name);if(entry.isDirectory())await scan(file);else if(file.endsWith('.js')){const text=await readFile(file,'utf8');for(const marker of missing)if(text.includes(marker))missing.delete(marker);}}}await scan(join(runtime,'.next/static'));assert.deepEqual([...missing],[],'adaptive controls and GPU morph must be compiled into the desktop');}
+console.log('PASS: four signed-distance morph textures match verified hashes'+(runtime!==source?' and clean connected logo GPU mode is compiled.':'.'));

@@ -7,3 +7,21 @@ contextBridge.exposeInMainWorld('wompHardware',{
  audioStatus:()=>ipcRenderer.invoke('womp:audio:status'),
  writeAudio:buffer=>ipcRenderer.send('womp:audio:pcm',new Uint8Array(buffer))
 });
+
+ipcRenderer.on('womp:usb-changed', (_event, error) => {
+  window.dispatchEvent(new CustomEvent('womp-usb-changed', { detail: error || null }));
+});
+
+let stageEnabled = false, stageRunning = false;
+ipcRenderer.on('womp:show-enabled', (_event, value, running) => {
+  stageEnabled = !!value;
+  stageRunning = !!running;
+  window.dispatchEvent(new Event('womp-output-change'));
+});
+contextBridge.exposeInMainWorld('wompStage', {
+  enabled: () => stageEnabled,
+  running: () => stageRunning,
+  toggle: () => ipcRenderer.invoke('womp:godot-toggle'),
+  send: (values,look) => { if (stageEnabled) ipcRenderer.send('womp:show-frame', values,look); }
+});
+ipcRenderer.send('womp:show-ready');

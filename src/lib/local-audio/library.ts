@@ -36,8 +36,13 @@ export function assertLocalRequest(request: Request) {
 export async function readIndex(): Promise<LocalLibraryIndex> {
   try {
     const parsed = JSON.parse(await readFile(INDEX_PATH, "utf8")) as LocalLibraryIndex;
-    return parsed.version === 1 || parsed.version === 2 || parsed.version === 3 ? parsed : EMPTY_INDEX;
-  } catch {
+    if (![1, 2, 3].includes(parsed.version) || !Array.isArray(parsed.tracks) || !Array.isArray(parsed.selectedVolumeIds)) {
+      throw new Error("Invalid library index.");
+    }
+    return parsed;
+  } catch (error) {
+    // Never let an automatic scan replace an unreadable existing library.
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new Error("Could not read the saved library. The index was left unchanged.");
     return { ...EMPTY_INDEX, selectedVolumeIds: [], tracks: [] };
   }
 }
@@ -50,10 +55,17 @@ async function writeIndex(index: LocalLibraryIndex) {
   await rename(temporaryPath, INDEX_PATH);
 }
 
-let analysisWriteQueue = Promise.resolve();
+// Metadata writes and USB scans both replace the same index. Serialize them
+// across Next route bundles, including an arrival during a manual rescan.
+const shared = globalThis as typeof globalThis & { wompIndexWrite?: Promise<void> };
+function updateIndex<T>(work: () => Promise<T>) {
+  const result = (shared.wompIndexWrite ?? Promise.resolve()).then(work);
+  shared.wompIndexWrite = result.then(() => {}, () => {});
+  return result;
+}
 
 export function persistTrackAnalysis(trackId: string, analysis: { bpm: number | null; musicalKey: string | null }) {
-  analysisWriteQueue = analysisWriteQueue.catch(()=>{}).then(async () => {
+  return updateIndex(async () => {
     const index = await readIndex();
     const track = index.tracks.find((candidate) => candidate.id === trackId);
     if (!track || (track.bpm === analysis.bpm && track.musicalKey === analysis.musicalKey)) return;
@@ -62,7 +74,6 @@ export function persistTrackAnalysis(trackId: string, analysis: { bpm: number | 
       tracks: index.tracks.map((candidate) => candidate.id === trackId ? { ...candidate, bpm: analysis.bpm, musicalKey: analysis.musicalKey } : candidate),
     });
   });
-  return analysisWriteQueue;
 }
 
 type MountedVolume = LocalVolume & { rootPath: string };
@@ -98,6 +109,7 @@ async function collectAudioFiles(rootPath: string) {
     try {
       entries = await readdir(directory, { withFileTypes: true });
     } catch {
+      if (directory === rootPath) throw new Error("Cannot read this drive. Check that it’s mounted and allow Womp access to removable volumes in System Settings.");
       continue;
     }
     for (const entry of entries) {
@@ -123,20 +135,37 @@ async function mapWithConcurrency<T, R>(items: T[], concurrency: number, mapper:
   return results;
 }
 
-export async function scanVolumes(selectedVolumeIds: string[]) {
-  const mounted = await discoverVolumes();
-  const selected = mounted.filter((volume) => selectedVolumeIds.includes(volume.id));
-  if (selected.length !== selectedVolumeIds.length) {
-    throw new Error("One or more selected USB drives are no longer mounted.");
-  }
+export function scanVolumes(volumeIds: string[], automatic = false, visibleIds?: string[]) {
+  return updateIndex(() => scanMounted(volumeIds, automatic, visibleIds));
+}
 
+async function scanMounted(volumeIds: string[], automatic: boolean, visibleIds?: string[]) {
+  const mounted = await discoverVolumes();
   const previous = await readIndex();
+  const excluded = new Set(previous.excludedVolumeIds);
+  const requested = new Set(volumeIds);
+  const selected = mounted.filter(v => requested.has(v.id) && !(automatic && excluded.has(v.id)));
+  if (requested.size && !selected.length) {
+    if (automatic) return { indexed: 0, skipped: 0, scannedAt: previous.scannedAt };
+    throw new Error("The selected drive is disconnected. Reconnect it or choose another drive.");
+  }
+  if (!mounted.length) throw new Error("Connect a USB drive before scanning.");
+  // A checkbox only expresses intent for drives actually shown to the user.
+  // Never opt out a drive plugged in while the form was open.
+  if (!automatic && visibleIds) {
+    for (const { id } of mounted) {
+      if (!visibleIds.includes(id)) continue;
+      if (requested.has(id)) excluded.delete(id);
+      else excluded.add(id);
+    }
+  }
   const previousByPath = new Map(previous.tracks.map((track) => [`${track.volumeId}:${track.relativePath}`, track]));
   const scannedTracks: LocalLibraryIndex["tracks"] = [];
   const failures: string[] = [];
 
   for (const volume of selected) {
-    const rekordbox = await readRekordboxLibrary(volume.rootPath);
+    const device = (await stat(volume.rootPath)).dev;
+    const rekordbox = await readRekordboxLibrary(volume.rootPath).catch(() => null);
     const paths = await collectAudioFiles(volume.rootPath);
     const tracks = await mapWithConcurrency(paths, 4, async (filePath) => {
       try {
@@ -144,7 +173,7 @@ export async function scanVolumes(selectedVolumeIds: string[]) {
         const relativePath = relative(volume.rootPath, filePath);
         const cacheKey = `${volume.id}:${relativePath}`;
         const cached = previousByPath.get(cacheKey);
-        if (cached && "bitrateKbps" in cached && cached.fileSize === fileStat.size && cached.modifiedAtMs === fileStat.mtimeMs && (cached.rekordbox === null || cached.rekordbox?.analysisVersion === 2)) return cached;
+        if (cached && "bitrateKbps" in cached && cached.fileSize === fileStat.size && cached.modifiedAtMs === fileStat.mtimeMs && ((cached.rekordbox === null && !rekordbox) || cached.rekordbox?.analysisVersion === 3)) return cached;
 
         const metadata = await parseFile(filePath, { duration: true });
         const rekordboxTrack = await rekordbox?.match(relativePath);
@@ -180,14 +209,24 @@ export async function scanVolumes(selectedVolumeIds: string[]) {
         return null;
       }
     });
+    if ((await stat(volume.rootPath).catch(() => null))?.dev !== device) {
+      throw new Error(`${volume.name} disconnected during the scan. Reconnect it and try again.`);
+    }
+    if (paths.length && !tracks.some(Boolean)) throw new Error(`No readable audio files found on ${volume.name}. Check the files and drive permissions.`);
+    if (automatic && !paths.length) return { indexed: 0, skipped: 0, scannedAt: previous.scannedAt };
     scannedTracks.push(...tracks.filter((track): track is LocalLibraryIndex["tracks"][number] => track !== null));
   }
 
-  const selectedSet = new Set(selectedVolumeIds);
+  // Keep other connected sources active on arrival. Only replace tracks
+  // for drives we actually scanned, retaining offline catalogs and cue IDs.
+  const scannedIds = new Set(selected.map(v => v.id));
+  const selectedVolumeIds = mounted.filter(v => scannedIds.has(v.id) ||
+    (v.selected && (automatic || (visibleIds && !visibleIds.includes(v.id))))).map(v => v.id);
   const index: LocalLibraryIndex = {
     version: 3,
     selectedVolumeIds,
-    tracks: [...previous.tracks.filter((track) => !selectedSet.has(track.volumeId)), ...scannedTracks],
+    excludedVolumeIds: [...excluded],
+    tracks: [...previous.tracks.filter(track => !scannedIds.has(track.volumeId)), ...scannedTracks],
     scannedAt: new Date().toISOString(),
   };
   await writeIndex(index);
@@ -199,8 +238,8 @@ function entryTitle(relativePath: string) {
   return filename.replace(/\.(wav|mp3|aiff?|flac|m4a|aac)$/i, "");
 }
 
-export async function listTracks(): Promise<LocalTrack[]> {
-  const [index, mounted] = await Promise.all([readIndex(), discoverVolumes()]);
+export async function listTracks(snapshot?: LocalLibraryIndex): Promise<LocalTrack[]> {
+  const [index, mounted] = await Promise.all([snapshot ?? readIndex(), discoverVolumes()]);
   const mountedIds = new Set(mounted.map((volume) => volume.id));
   const selectedIds = new Set(index.selectedVolumeIds);
   const performance=await readPerformanceMetadata(mounted);

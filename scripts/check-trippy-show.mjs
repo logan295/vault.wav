@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {TRIPPY_LOOPS,trippyAt} from '../src/lib/vfx/trippy-show.ts';
+const at=(beat,extra={},motif=-1,every=2)=>trippyAt({time:beat/2,bpm:120,beat,...extra},[16,48,80],motif,every);
+assert.equal(TRIPPY_LOOPS.length,10);assert.equal(new Set(TRIPPY_LOOPS).size,10);
+for(let index=0;index<10;index++){assert.equal(at(4,{},index).from,index);assert.equal(at(4,{},index).to,index);assert.equal(at(index*32).from,index);}
+assert.equal(at(30).mix,0);assert(at(31.5).mix>.4&&at(31.5).mix<.6);
+const before=at(32-1e-6),after=at(32+1e-6);assert(before.mix>.99999);assert.equal(before.to,after.from);assert(Math.abs(before.phase-after.phase)<1e-5);
+assert(at(33).logo>.99);assert.equal(at(97).logo,0);assert(at(161).logo>.99);
+assert.equal(at(33,{},-1,0).logo,0);assert(at(97,{},-1,1).logo>.99);
+assert(at(10,{bass:1,energy:1}).warp>at(10,{bass:0,energy:0}).warp);
+for(const beat of [0,1,32,64,4000])assert(Object.values(at(beat)).every(Number.isFinite));
+assert(Object.values(trippyAt({time:NaN,bpm:NaN},[],NaN,NaN)).every(Number.isFinite));
+assert.deepEqual(at(77),at(77),'seek restores the exact loop and logo position');
+assert.equal(at(33).variant,1);assert.equal(at(97).variant,2);assert.equal(at(161).variant,3);
+assert.equal(at(33).drop,1);assert.equal(at(70).drop,0);
+assert(at(32,{attack:1}).impact>.9);
+const paused=trippyAt({time:16,bpm:120,beat:32,attack:1},[16],-1,2,false);
+assert.equal(paused.impact,0);assert.equal(paused.pulse,0);
+assert.equal(at(33,{},3).from,3,'manual motif stays selected during heavy-drop iterations');
+console.log('PASS: ten distinct motifs, musical holds and morph edges, audio deformation, selected-drop branding, finite seek-safe score.');

@@ -1,0 +1,144 @@
+/* Shared spacing and clear interaction targets for the two-deck performance surface. */
+.perform-dj{--console-border:#343a43;--console-text:#dce3ec;background:#101217!important}
+.perform-dj button:focus-visible,.perform-dj select:focus-visible,.perform-dj input:focus-visible,.perform-dj [tabindex]:focus-visible{outline:2px solid #69b9ff!important;outline-offset:-2px}
+.perform-dj button{transition:background-color .12s,border-color .12s}
+.perform-dj button:disabled{opacity:.35}
+.perform-dj .perform-top{min-height:510px!important}
+.perform-dj .perform-top .rb-deck{grid-template-rows:38px 28px 34px minmax(88px,1fr) 62px;gap:3px;background:#1b1f26;border:1px solid var(--console-border);border-radius:6px!important}
+.perform-dj .perform-top .rb-deck.selected{border-color:#398bc7!important}
+.perform-dj .perform-top .rb-deck>header.rb-deck-header{height:38px;min-height:38px;max-height:38px;background:#222730;padding:4px 7px!important}
+.perform-dj .rb-track-meta strong{font-size:12px}.perform-dj .rb-track-meta small{font-size:10px}
+.perform-dj .rb-times b{font-size:14px}.perform-dj .rb-times small{font-size:10px}
+.perform-dj .rb-sync button{font-size:8px!important;min-height:15px!important;height:15px}
+.dj-alignment{display:flex;align-items:center;gap:4px;padding:2px 7px;background:#141820;border-block:1px solid #303846;min-width:0}
+.dj-alignment>span{font-size:8px;letter-spacing:.08em;color:#8c9aaf;margin-right:2px}
+.perform-dj .dj-alignment button,.perform-dj .dj-alignment select{min-height:27px!important;height:27px!important;border:1px solid #394555;background:#252e3b;border-radius:4px!important;color:#e2edfa;font-size:11px!important;padding:0 7px!important}
+.perform-dj .dj-alignment button:not(.dj-phase-match){min-width:28px;font-size:16px!important}
+.dj-alignment output{margin-left:auto;font-size:10px;color:#98a9be;font-variant-numeric:tabular-nums;white-space:nowrap}
+.perform-dj .rb-deck .perform-cues{grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:repeat(2,27px)!important;grid-auto-flow:row!important;gap:4px!important}
+.perform-dj .rb-deck .perform-cues button{height:27px!important;min-height:27px!important;border-radius:3px!important;padding:2px 4px!important;gap:4px}
+.perform-dj .rb-deck .dj-pad-help{font-size:9px;min-height:21px}.perform-dj .rb-deck .dj-pad-help button{font-size:9px!important;min-height:20px!important}
+.perform-dj .rb-deck-footer{align-items:center;padding:3px 6px;background:#161b22;gap:4px}
+.perform-dj .rb-deck-footer .dj-extras{display:flex!important;flex-direction:column;gap:3px!important}
+.perform-dj .rb-deck-footer .dj-extras>div{display:flex;align-items:center;gap:3px;min-width:0}
+.perform-dj .rb-deck-footer .dj-extras>div>span{display:block!important;width:66px;flex-shrink:0;font-size:8px;color:#8f9eb1}
+.perform-dj .rb-deck-footer .dj-extras button,.perform-dj .rb-deck-footer .dj-extras select{height:24px!important;min-height:24px!important;font-size:10px!important;padding:1px 6px!important;border:1px solid #354151;border-radius:3px;background:#252d38}
+.perform-dj .rb-deck-footer .dj-preparation summary{font-size:9px!important;line-height:13px;max-width:58px;color:#91bfe9}
+.perform-dj .dj-browser{border:1px solid #303a48;border-radius:6px;background:#151a22}
+.perform-dj .dj-browser>header{padding:6px 10px;gap:8px;min-height:47px;background:#202630}
+.perform-dj .dj-browser>header h2{font-size:13px}.perform-dj .dj-browser>header span{font-size:10px;color:#94a3b8}
+.perform-dj .dj-browser>header label{max-width:430px}.perform-dj .dj-browser>header input{font-size:12px}
+.perform-dj .dj-browser>header button{min-height:28px;font-size:10px;border-radius:4px}
+.perform-dj .dj-browser[data-previews=true] .dj-track-head,.perform-dj .dj-browser[data-previews=true] .perform-library-row{grid-template-columns:26px minmax(110px,170px) minmax(130px,1fr) 48px 52px 44px 70px!important}
+.perform-dj .dj-browser[data-previews=false] .dj-track-head,.perform-dj .dj-browser[data-previews=false] .perform-library-row{grid-template-columns:26px minmax(130px,1fr) 48px 52px 44px 70px!important}
+.perform-dj .dj-browser .perform-library-row{height:44px!important;min-height:44px!important;gap:7px!important;padding:3px 7px!important;font-size:11px!important;border-bottom:1px solid #ffffff09;background:#171d26}
+.perform-dj .dj-browser .perform-library-row:hover{background:#242f3e}.perform-dj .dj-browser .perform-library-row.controller-selected{background:#183b56;box-shadow:inset 3px 0 #54adf2}
+.perform-dj .dj-browser .rb-row-artist,.perform-dj .dj-browser .rb-row-album{display:none!important}
+.perform-dj .dj-track-name{min-width:0;gap:8px}.perform-dj .dj-track-name>div{min-width:0}.perform-dj .dj-track-name b{display:block;font-size:12px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e1e9f5}.perform-dj .dj-track-name small{display:block!important;font-size:10px!important;color:#91a1b6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.perform-dj .dj-track-name img{width:30px;height:30px}
+.perform-dj .perform-library-row .dj-row-load{display:flex!important;gap:4px;min-width:0;width:70px;flex:none}
+.perform-dj .dj-row-load button{width:31px;min-height:29px!important;border:1px solid #415168;background:#252f3f;color:#b6c6db;border-radius:4px!important;font-size:11px!important;padding:0!important}
+.perform-dj .dj-row-load button[data-target=true]{border-color:#398fda;color:#91cdff;background:#1b3b58}
+@media(max-height:740px){.perform-dj .perform-top{min-height:480px!important}.perform-dj .perform-top .dj-mix-lane,.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .dj-mix-lane{height:61px!important}}
+@media(max-width:1100px){.dj-alignment>span{display:none}.dj-alignment output{font-size:9px}.perform-dj .rb-deck-footer .dj-extras>div>span{width:52px;font-size:7px}.perform-dj .rb-deck-footer .dj-extras button,.perform-dj .rb-deck-footer .dj-extras select{padding:1px 3px!important}}
+.perform-dj .dj-browser>header{height:48px!important;min-height:48px!important;max-height:48px!important;flex-shrink:0}
+@media(max-height:740px){
+ .perform-dj .perform-top{min-height:440px!important}
+ .perform-dj .perform-top .rb-deck{grid-template-rows:38px 28px 34px minmax(78px,1fr) 62px}
+ .perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .dj-mixing-waveforms .dj-mix-lane,.perform-dj .perform-top .dj-mixing-waveforms .dj-mix-lane{height:61px!important}
+ .perform-dj .rb-deck .dj-jog{width:76px!important;height:76px!important;min-width:76px}
+}
+/* Fit every transport and both cue rows before allocating spare height. */
+.perform-dj .rb-deck-body{grid-template-rows:minmax(0,1fr);align-items:center}
+.perform-dj .rb-deck .dj-tempo>input{height:50px!important;min-height:50px!important}
+.perform-dj .rb-deck .dj-tempo{gap:0!important}
+.perform-dj .rb-deck .dj-tempo>label{line-height:10px}
+.perform-dj .rb-deck-transport{gap:3px}
+@media(max-height:740px){
+ .perform-dj .perform-top .rb-deck{grid-template-rows:38px 28px 34px minmax(104px,1fr) 62px}
+ .perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .dj-mixing-waveforms .dj-mix-lane,.perform-dj .perform-top .dj-mixing-waveforms .dj-mix-lane{height:49px!important}
+}
+/* The library owns its requested height; expanded browsing keeps compact live decks. */
+.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top{min-height:240px!important;flex:1 1 240px!important}
+.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top>.perform-grid{display:grid!important;flex:1;min-height:106px!important}
+.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .rb-deck{grid-template-rows:38px 28px 34px!important;align-content:start}
+.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .rb-deck-body,.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .rb-deck-footer{display:none!important}
+.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .dj-mix-lane{height:38px!important}
+.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .dj-mixing-waveforms .dj-mix-lane{height:38px!important}
+.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .dj-mixing-waveforms{flex:0 0 95px!important;min-height:95px!important}
+.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .rb-channel{grid-template-columns:1fr;grid-template-rows:12px 25px minmax(30px,1fr);padding:3px}
+.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .rb-channel>.perform-knob,.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .rb-channel>.dj-vu{display:none!important}
+.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .rb-channel-cue{grid-row:2}.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .rb-level{grid-row:3}
+.perform-dj .perform-split-layout>.dj-browser>.dj-resize-y{display:flex;align-items:center;justify-content:center;gap:12px;height:23px!important;min-height:23px!important;cursor:ns-resize;background:#263441!important;border-block:1px solid #4e657b;touch-action:none}
+.perform-dj .dj-resize-y span{font-size:10px;color:#abc9e4;pointer-events:none}.perform-dj .dj-resize-y i{pointer-events:none;background:#8ab7dd!important}
+.perform-dj .dj-library-expand{white-space:nowrap;color:#9bd2ff;border:1px solid #3f739a;background:#193d59;padding:4px 9px}
+.perform-dj .dj-browser .dj-library-sidebar{display:flex!important;flex-direction:column;overflow:hidden!important;flex-shrink:0;padding:8px!important;background:#151d27;min-width:200px}
+.perform-dj .dj-navigation-search{display:flex;align-items:center;gap:6px;padding:5px 7px;border:1px solid #45566b;border-radius:5px;background:#0e151e;flex-shrink:0;color:#9bafc5;min-width:0}
+.perform-dj .dj-navigation-search input{width:100%;min-width:0;background:transparent;border:0!important;outline:none;color:#e0eaf5;font-size:12px;padding:3px 0}
+.perform-dj .dj-library-sidebar .dj-navigation-search button{min-height:24px!important;width:24px;padding:0;justify-content:center}
+.perform-dj .dj-library-sidebar .rb-library-sources{display:flex;gap:5px;margin:7px 0;flex-shrink:0}
+.perform-dj .dj-library-sidebar .rb-library-sources button{flex:1;min-height:30px!important;font-size:11px;justify-content:center;border:1px solid #34475e;border-radius:4px}
+.perform-dj .dj-library-sidebar .rb-library-sources button[aria-pressed=true]{background:#214969;color:#c9e6ff;border-color:#558db9}
+.perform-dj .dj-sidebar-scroll{display:block!important;overflow-y:auto;overflow-x:hidden;min-height:0;flex:1;scrollbar-width:thin;scrollbar-color:#6688a5 #16212e;padding-right:3px}
+.perform-dj .dj-library-sidebar .dj-sidebar-scroll button{display:flex;align-items:center;gap:8px;width:100%;min-height:34px!important;padding:7px 8px!important;font-size:12px!important;border-radius:4px;color:#c2cfdf;margin:2px 0;text-align:left}
+.perform-dj .dj-sidebar-scroll button>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.perform-dj .dj-sidebar-scroll button>svg{flex-shrink:0;color:#91aec8}.perform-dj .dj-sidebar-scroll button>small{color:#93a8be;font-size:10px}
+.perform-dj .dj-sidebar-heading{display:flex;justify-content:space-between;font-size:9px;letter-spacing:.08em;color:#8097b1;padding:12px 7px 5px}.perform-dj .dj-sidebar-heading small{letter-spacing:0;font-size:10px}
+.perform-dj .dj-sidebar-shortcuts{display:flex;gap:3px}.perform-dj .dj-library-sidebar .dj-sidebar-shortcuts button{justify-content:center;font-size:10px!important;min-height:29px!important;padding:4px!important;border:1px solid #2a3b4e}
+.perform-dj .dj-sidebar-playlist b{display:block;white-space:normal;overflow-wrap:anywhere;font-weight:500;font-size:12px;line-height:17px}.perform-dj .dj-sidebar-playlist span>small{display:block;font-size:10px;line-height:15px;color:#8ba3bb;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.perform-dj .dj-sidebar-empty{font-size:11px;color:#9aacc1;padding:8px;line-height:17px}
+/* Compact full console: fixed, complete controls; unused space belongs to music. */
+.perform-dj .perform-top{min-height:414px!important}
+.perform-dj .perform-top .dj-mixing-waveforms{flex:0 0 119px!important;min-height:119px!important;margin-bottom:3px!important}
+.perform-dj .perform-top .dj-mixing-waveforms .dj-mix-lane,.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .dj-mixing-waveforms .dj-mix-lane{height:50px!important}
+.perform-dj .perform-top .rb-deck{grid-template-rows:34px 24px 30px minmax(96px,1fr) 55px!important;gap:2px}
+.perform-dj .perform-top .rb-deck>header.rb-deck-header{height:34px;min-height:34px;max-height:34px}
+.perform-dj .rb-deck .dj-mini-overview .dj-detailed-wave{height:24px!important}
+.perform-dj .dj-alignment{padding:1px 6px}.perform-dj .dj-alignment button,.perform-dj .dj-alignment select{height:25px!important;min-height:25px!important}
+.perform-dj .rb-deck-body{padding:2px 7px;gap:5px}.perform-dj .rb-deck .dj-jog{width:76px!important;height:76px!important;min-width:76px}
+.perform-dj .rb-deck .perform-cues{grid-template-rows:repeat(2,24px)!important;gap:3px!important}.perform-dj .rb-deck .perform-cues button{height:24px!important;min-height:24px!important}
+.perform-dj .rb-deck-footer{padding:2px 5px}.perform-dj .rb-deck-footer .dj-extras{gap:2px!important}.perform-dj .rb-deck-footer .dj-extras button,.perform-dj .rb-deck-footer .dj-extras select{height:23px!important;min-height:23px!important}
+.perform-dj .dj-preparation-open{width:58px;flex-shrink:0;white-space:normal;font-size:9px;line-height:13px;background:#263342;border:1px solid #3d5268;border-radius:4px;padding:5px;color:#b8d8f4}
+.perform-dj .dj-crossfader{height:26px!important;min-height:26px!important;padding:2px 8px!important}
+.perform-dj .perform-split-layout>.dj-browser>.dj-resize-y{height:14px!important;min-height:14px!important}.perform-dj .dj-resize-y span{font-size:9px}
+.perform-dj .dj-browser>header{height:41px!important;min-height:41px!important;max-height:41px!important;padding:4px 8px}.perform-dj .dj-browser .dj-track-head{height:25px!important;min-height:25px!important}
+.perform-dj .dj-library-sidebar .rb-library-sources{margin:5px 0}.perform-dj .dj-library-sidebar .rb-library-sources button{min-height:26px!important}
+.perform-dj .dj-sidebar-heading{padding:7px 5px 3px}.perform-dj .dj-library-sidebar .dj-sidebar-scroll button{min-height:30px!important;padding:5px 7px!important;margin:1px 0}.perform-dj .dj-navigation-search{padding:2px 6px}
+/* Functional dials: the ring now follows the value rather than a fixed decorative arc. */
+.perform-dj .rb-channel{grid-template-rows:10px repeat(4,34px) 23px minmax(32px,1fr);gap:2px;background:linear-gradient(160deg,#252d38,#191f29);border:1px solid #354050;border-radius:5px}
+.perform-dj .rb-channel .perform-knob{display:grid;grid-template-columns:26px minmax(0,1fr);grid-template-rows:12px 12px;gap:1px 4px;width:100%;align-items:center;justify-items:start}
+.perform-dj .rb-channel .perform-knob-face{grid-row:1/3;width:26px;height:26px;background:conic-gradient(from 225deg,#6cbcff 0deg,#6cbcff var(--knob-sweep),#ffffff20 var(--knob-sweep),#ffffff20 270deg,transparent 270deg)!important;box-shadow:0 2px 4px #0008}
+.perform-dj .rb-channel .perform-knob>span:not(.perform-knob-face){font-size:7px;line-height:10px;color:#8da1bb;letter-spacing:.025em;white-space:nowrap}
+.perform-dj .rb-channel .perform-knob output{display:block;font-size:9px;line-height:11px;color:#d8eaff;font-variant-numeric:tabular-nums}
+.perform-dj input[type=range]{cursor:pointer}.perform-dj .rb-level{width:20px;accent-color:#7abcf9}.perform-dj .rb-channel-cue{height:22px;min-height:22px!important;border-radius:4px;font-size:9px;border-color:#4a6686}
+.perform-dj .dj-cue:active,.perform-dj .dj-cue[data-held=true]{background:#e9bb3d!important;color:#111!important;box-shadow:0 0 0 3px #e9bb3d33!important;transform:scale(.96)}
+.perform-dj .rb-play:active{background:#57d987!important;color:#0c2113!important;transform:scale(.96)}
+.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top{min-height:218px!important;flex:1 1 218px!important}
+.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .rb-deck{grid-template-rows:34px 24px 30px!important}
+.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top>.perform-grid{min-height:94px!important}
+.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .dj-mixing-waveforms{flex:0 0 95px!important;min-height:95px!important}
+.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .dj-mixing-waveforms .dj-mix-lane{height:38px!important}
+/* Native top-layer dialogs always keep a close button outside the scrollable body. */
+.console-dialog{position:fixed;inset:0;margin:auto;width:min(850px,calc(100vw - 28px));max-height:calc(100dvh - 28px);padding:0;background:#1c2430;color:#e0e9f4;border:1px solid #52657f;border-radius:10px;box-shadow:0 24px 100px #000b;font-size:12px;overflow:hidden}
+.console-dialog[open]{display:flex;flex-direction:column}.console-dialog::backdrop{background:#000b;backdrop-filter:blur(3px)}
+.console-dialog>header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 19px;border-bottom:1px solid #ffffff15;background:#222e3e;flex-shrink:0}.console-dialog h2{font-size:19px;font-weight:700}.console-dialog header small{display:block;color:#8fa8c6;font-size:9px;letter-spacing:.1em;margin-bottom:4px}.console-dialog>header>button{display:flex;align-items:center;gap:6px;padding:7px 10px;min-height:34px;border:1px solid #61758f;border-radius:5px;background:#304159;color:white;flex-shrink:0;font-size:12px}
+.console-dialog-body{padding:17px 19px;overflow:auto;min-height:0;overscroll-behavior:contain}.console-dialog button,.console-dialog select,.console-dialog input{font:inherit}.console-dialog-body button,.console-dialog-body select,.console-dialog-body input:not([type=checkbox]):not([type=radio]){background:#101923;border:1px solid #445671;border-radius:4px;color:#d8e8fb;padding:6px 9px;min-height:30px;max-width:100%}.console-dialog button:focus-visible,.console-dialog input:focus-visible,.console-dialog select:focus-visible{outline:2px solid #82bdff;outline-offset:2px}.console-dialog fieldset{padding:12px 0;border-bottom:1px solid #ffffff12}.console-dialog legend{font-weight:700}.console-dialog label{display:flex;align-items:center;gap:8px;margin:8px 0}.console-dialog small,.console-dialog p{color:#9bb0c8;line-height:1.6}.console-dialog .cue-analysis-layout{gap:20px}.console-dialog .cue-analysis-pads label{display:grid;grid-template-columns:16px 45px minmax(0,1fr)}.console-dialog .cue-analysis-pads input{min-width:0;width:100%}.console-dialog footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;padding-top:15px}.console-dialog output{display:block;padding-top:10px;color:#8fc8ff}.console-dialog .dj-preparation-content>div:not(.dj-detailed-wave){display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:13px 0}.console-dialog .dj-preparation-content p{font-size:11px}.console-dialog .dj-preparation-content input{width:110px}
+@media(max-width:650px){.console-dialog .cue-analysis-layout{grid-template-columns:1fr}.console-dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}}
+.perform-dj .perform-cues button:active{background:var(--cue-color)!important;color:#09131d!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--cue-color),transparent 65%);transform:translateY(1px)}
+.perform-dj .rb-channel .dj-vu{height:132px!important;grid-row:2/span 4;border-radius:2px}
+.perform-dj .perform-header .perform-clock-role small{font-size:8px}
+.perform-dj .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top{min-height:224px!important;flex-basis:224px!important}
+.console-dialog button:disabled{opacity:.35;cursor:default}
+/* Intrinsic deck content must never widen its grid track beyond the window. */
+.perform-dj .perform-top .rb-deck{grid-template-columns:minmax(0,1fr)}
+.perform-dj .rb-deck-header{min-width:0}
+@media(max-width:950px){
+ .perform-dj .rb-sync{width:84px;flex-shrink:0}
+ .perform-dj .rb-track-meta strong{font-size:10px}
+ .perform-dj .dj-alignment output{display:none}
+ .perform-dj .dj-browser .dj-library-sidebar{min-width:180px;max-width:28%}
+ .perform-dj .dj-browser[data-previews=true] .dj-track-head,.perform-dj .dj-browser[data-previews=true] .perform-library-row{grid-template-columns:18px 70px minmax(0,1fr) 35px 40px 34px 70px!important}
+ .perform-dj .dj-browser[data-previews=false] .dj-track-head,.perform-dj .dj-browser[data-previews=false] .perform-library-row{grid-template-columns:18px minmax(0,1fr) 35px 40px 34px 70px!important}
+ .perform-dj .dj-browser .perform-library-row{gap:5px!important}
+ .perform-dj .dj-browser .dj-track-head{column-gap:5px}
+}

@@ -12,3 +12,12 @@ assert.match(xml,/Name="Set &amp; test \(2\)"/);assert.doesNotMatch(xml,/<TEMPO/
 assert.equal(xml,buildRekordboxXml([second,first],playlists));
 console.log('PASS: Rekordbox XML escaping, deterministic IDs, playlist order, missing references, duplicate names, cue units and hot-cue numbering.');
 if(process.argv.includes('--print'))process.stdout.write(xml);
+
+const corrected=buildRekordboxXml([{...first,performance:{bpm:142.25,firstBeatSecs:0.123,hotCues:[1,null,null,null,null,null,null,null]}}],[]);
+assert.match(corrected,/<TEMPO Inizio="0.123" Bpm="142.25" Metro="4\/4" Battito="1"\/>/);
+assert.match(corrected,/POSITION_MARK.*Start="1".*Num="0"/);
+const imported=buildRekordboxXml([{...first,rekordbox:{...first.rekordbox,firstBeatMs:250,bpm:120}}],[]);
+assert.match(imported,/<TEMPO Inizio="0.25" Bpm="120"/);
+const invalid=buildRekordboxXml([{...first,performance:{firstBeatSecs:NaN}}],[]);assert.doesNotMatch(invalid,/<TEMPO/);
+console.log('PASS: corrected and imported explicit beatgrid anchors export in seconds; missing/invalid anchors remain omitted, cues retained.');
+if(process.argv.includes('--grid-fixture'))process.stdout.write(corrected);

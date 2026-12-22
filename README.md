@@ -1,5 +1,9 @@
 # vault.wav
 
+**.womp 0.1.28** · [Red Rocks show guide](docs/RED_ROCKS.md) · [Apple Silicon installer and six VJ loops](https://github.com/logan295/vault.wav/releases/tag/v0.1.28) · [Project media skills](.agents/skills/README.md)
+
+Choose **Visuals → Red Rocks · Auto** for track-synced stage lighting, lasers and visuals. Pause and select **Preview drop** for a silent test.
+
 **Desktop build context:** [Current implementation and handoff](docs/DESKTOP_HANDOFF.md) · [Download desktop releases](https://github.com/logan295/vault.wav/releases).
 
 A local music library and browser-based stage visualizer. Browse audio on your USB drives, play it from its original location, and run a visual show from Vault playback or live rekordbox timing.
@@ -223,3 +227,15 @@ This is an initial controller implementation, not Rekordbox feature/latency pari
 Checks: `node scripts/check-flx10.mjs`, `node scripts/check-output-worklet.mjs`, `node scripts/check-perform.mjs`, and `clang -O2 scripts/check-native-audio.c desktop/audio/ring.c -o work/native-audio/check && work/native-audio/check`.
 
 Waveform rendering uses source-aligned, bounded raster tile caches: RGB colors and peak shapes remain attached to the same audio as the viewport moves. Mixing waveforms, beat/bar grids and cue labels share a display-rate animation loop tied to the audio clock; canvas backing stores follow the measured size and device pixel ratio. Detailed views also animate their playhead/follow pan independently from React's slower metadata refresh. `node scripts/check-waveform-render.mjs` checks fixed-tile reuse without repeated PCM reads, fractional scrolling and color/bounds behavior.
+
+### Fast show console and scanner motion
+
+The Live console has matching laser/lighting banks with **Perform**, **Motion** and **Setup** pages. Perform exposes pattern pads, speed/range and palettes; setup controls are paged instead of stacked. Visuals have a separate tab. Main-bank layout was checked without scrolling at 1280×720 and 1100×700; narrower windows use the Lasers/Lighting tabs for individual banks.
+
+Laser Motion offers **Fixed speed**, **Slow → drop** and **Build → peak surge**, plus **Drop sway**, release mode and a projector-realism toggle. The automatic Run preset restores the arranged show, clears manual look overrides, selects the build profile and enables projector-style geometry. Realism mode uses straight rays in a bounded forward cone and replaces per-ray warped creative scans with coherent moving fans; this is a visual simulation, not a calibrated physical projector model.
+
+Scanner phase is integrated analytically from the audio timeline and drop markers, so seeking and detached windows evaluate the same pose. Playback extrapolation is bounded to 1.5 seconds before holding stale input. Drop timing still depends on track preparation/analysis; manual drop marks and timing trim remain available in Setup. `node scripts/check-scanner-motion.mjs` checks phase continuity, drop acceleration/sway, source-time determinism, projector bounds and sample pause/staleness behavior.
+
+Pattern aim now uses frame-rate-independent easing (gentler through builds, faster during drops), while shutter and intensity timing remain unsmoothed. Seeking or changing rigs resets the aim history. Overlapping drop holds select the newest active drop, so a later drop retriggers immediately. Motion contains ±10 ms sync-trim shortcuts. Transition settling is checked at both 30 and 120 FPS; matching control spacing was checked at 1280×720 and 1100×700 without bank overflow. Exact audible alignment still depends on the prepared drop markers and the playback device's output latency.
+
+The two-deck DJ view keeps live deck and mixer controls fixed without internal scrolling. Drag the collection divider up/down (or double-click it) to change browsing space; its maximum reserves enough room for play/cue, pitch, loops, EQ/filter and channel faders. Rows use a compact 28 px single-line title/artist layout. Knobs accept vertical and horizontal pointer drags, Shift for finer movement and double-click to reset; routing and track preparation open separately from the live surface. Beat sync now aligns to the actual master deck's prepared beat phase rather than assuming the free-running header clock matches that deck. Tests cover different native BPMs/grid anchors and phase preservation during tempo changes.

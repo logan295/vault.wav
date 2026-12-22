@@ -1,0 +1,881 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled;
+uniform float saturation=1.;
+uniform bool mirror_x=false;
+uniform vec4 direction=vec4(-1.,0.,0.,-1.);
+uniform vec3 cue_hues;
+uniform vec3 ink;
+uniform vec3 fire;
+uniform float clock;
+uniform float hit;
+uniform float power;
+uniform float bloom;
+uniform float spin;
+uniform float motif;
+uniform float next_art;
+uniform float blend_art;
+uniform float lift;
+uniform float bass;
+// BEGIN SHARED
+float edgeGlow(float v,float w){
+ float d=abs(v);
+ return .75*(1.-smoothstep(w,w+max(.001,fwidth(v)),d))+.35*exp(-d*36.);
+}
+vec2 turn2(vec2 q,float r){return vec2(q.x*cos(r)-q.y*sin(r),q.x*sin(r)+q.y*cos(r));}
+float boxArc(vec2 q){return max(abs(q.x),abs(q.y));}
+vec3 lightField(vec2 p,float mode,float t,vec3 cold,vec3 hot,float kick){
+ float r=max(.0001,length(p)),a=atan(p.y,p.x+.00001);
+ float l=log(.018+r);
+ float h=.5+.5*sin(t*.45+3.*a+3.*r);
+ vec3 tint=mix(cold,hot,h);
+ vec3 frost=mix(cold,vec3(1.),.63);
+ vec3 col=cold*.012;
+ vec2 dustId=floor(p*vec2(73.,63.));
+ float rnd=fract(sin(dot(dustId,vec2(17.13,43.71)))*1163.67);
+ float dust=length(fract(p*vec2(73.,63.))-.5);
+ float stars=step(.965,rnd)*exp(-dust*10.)*(.64+.36*cos(60.*rnd+t*1.7));
+ if(mode<.5){
+  // Accretion disk with a lensed upper arc, granular eddies and a black core.
+  vec2 q=turn2(p,.22*sin(t*.37)+.2);
+  float e=.43+.027*sin(t)+.035*kick;
+  float orbit=length(vec2(q.x,q.y*4.2));
+  float arc=abs(r-e);
+  float trail=sin(orbit*48.+sin(a*9.+t*2.)*2.-t*4.)*.24+.74;
+  float disc=abs(q.y-.07*sin(q.x*4.+t*.5)*exp(-abs(q.x)));
+  float lens=abs(length(q*vec2(1.,1.18))-e*1.38);
+  float rim=edgeGlow(arc,.008)+.34*exp(-arc*11.);
+  col+=hot*rim*1.7+frost*edgeGlow(r-e-.012,.003);
+  col+=tint*(.2+edgeGlow(lens,.009))*exp(-lens*5.)*smoothstep(-.08,.12,q.y);
+  col+=mix(hot,cold,smoothstep(-.8,.6,q.x))*(exp(-disc*8.)*.82+edgeGlow(disc,.012))*trail*smoothstep(e*.83,e*1.09,r)*1.6;
+  col+=frost*exp(-disc*60.)*smoothstep(e,e+.15,abs(q.x));
+  col+=tint*exp(-arc*6.)*(.12+.085*sin(a*35.+l*19.-t*3.));
+  col*=smoothstep(e-.03,e,r);
+ }else if(mode<1.5){
+  // Radially folded, bevelled glass feathers.
+  float v=a+t*.13+.31*sin(r*4.-t*.7);
+  float fold=abs(fract(v*1.90986+.5)-.5);
+  float gem=fold*1.7+abs(r-.54)*1.35;
+  float facet=fract(gem*2.4+.25*sin(t+r*5.));
+  vec3 g=mix(hot,cold,step(.52,r));
+  col+=(g*(.09+.58*pow(facet,5.))+frost*.55*edgeGlow(facet-.88,.012))*smoothstep(.1,.34,r)*exp(-abs(r-.54)*2.8);
+  col+=hot*edgeGlow(gem-.56,.006)+tint*edgeGlow(gem-.25,.004);
+  col+=frost*.58*edgeGlow(r-.145-.02*sin(v*12.),.006);
+ }else if(mode<2.5){
+  // A receding stack of rotating square gates.
+  for(int i=0;i<7;i++){
+   float z=fract((float(i)+t*.86)/7.);
+   float size=.11+z*z*1.86;
+   vec2 q=turn2(p,1.42*z+.44*sin(t*.6+z*3.));
+   float d=boxArc(q)-size;
+   vec3 rails=mix(cold,hot,.5+.5*sin(z*8.+t));
+   float end=sin(z*3.141593);
+   col+=rails*end*(edgeGlow(d,.004+.006*z)+.13*exp(-abs(d)*12.));
+   col+=frost*end*edgeGlow(d+.025,.002)*smoothstep(.56,.91,min(abs(q.x),abs(q.y))/size);
+  }
+ }else if(mode<3.5){
+  // Contours of a liquid metallic surface.
+  vec2 q=p;
+  for(int i=1;i<=4;i++)q+=.26*sin(q.yx*float(i)*2.4+vec2(t,-t)*.59+float(i)) /float(i);
+  float f=sin(q.x*4.+t)+cos(q.y*6.-t)+.42*sin(q.x*7.+q.y*3.);
+  float v=.5+.5*cos(f*3.+t*.45);
+  col+=mix(hot,cold,v)*(.035+.45*pow(v,5.))+.6*frost*pow(v,43.);
+  col+=tint*edgeGlow(sin(f*8.+t),.022)*.47;
+ }else if(mode<4.5){
+  // Paired wings made of swept filaments.
+  vec2 q=vec2(abs(p.x),p.y);
+  for(int i=0;i<9;i++){
+   float k=float(i)/8.;
+   float feather=q.y-(.18+.62*k)*sin(q.x*2.45-.36+t*.18+k*.54)+.29*k+.16*sin(t+q.x*4.+k*2.);
+   float taper=smoothstep(.0,.4,q.x)*(1.-smoothstep(1.,2.35,q.x+.63*k));
+   col+=mix(cold,hot,k)*taper*(edgeGlow(feather,.003+.002*k)+.042*exp(-abs(feather)*7.));
+  }
+  float d=abs(q.x)+abs(q.y)*.53-.18;
+  col+=frost*edgeGlow(d,.007)+hot*edgeGlow(d-.065,.004);
+ }else if(mode<5.5){
+  // A slatted sun and perspective grid rolling beneath it.
+  vec2 q=p-vec2(0.,.18);
+  float s=length(q)-.49;
+  col+=hot*.36*exp(-abs(s)*5.);
+  float bars=smoothstep(.1,.17,fract(q.y*16.+t*.37)+q.y*.49);
+  col+=mix(cold,hot,smoothstep(-.4,.39,q.y))*(1.-smoothstep(-.006,.002,s))*(.15+bars);
+  float horizon=p.y+.29-.33*abs(sin(p.x*3.+sin(p.x*6.+t*.2)))*smoothstep(.32,1.42,abs(p.x));
+  col*=smoothstep(-.012,0.,horizon);
+  col+=cold*edgeGlow(horizon,.005);
+  float z=1./max(.18,.016-horizon+.16);
+  vec2 road=vec2(p.x*z*1.6,z*3.2+t);
+  vec2 grid=abs(fract(road)-.5)/max(fwidth(road),vec2(.001));
+  col+=cold*.54*(1.-smoothstep(.1,1.5,min(grid.x,grid.y)))*smoothstep(.01,.28,-horizon);
+ }else if(mode<6.5){
+  // Three precessing electron paths around a shaded sphere.
+  float sphere=sqrt(max(.0,.13-r*r));
+  vec3 n=normalize(vec3(p,sphere+.0001));
+  col+=(cold*pow(1.-n.z,2.)+hot*.31*max(0.,dot(n,normalize(vec3(-.5,.8,.25)))))*(1.-smoothstep(.354,.36,r));
+  for(int i=0;i<3;i++){
+   float k=float(i);
+   vec2 q=turn2(p,k*1.0472+t*.29);
+   q.y/=.25+.13*sin(k+t*.51);
+   float path=length(q)-.88;
+   vec2 head=vec2(cos(t*1.5+k*2.1),sin(t*1.5+k*2.1))*.88;
+   vec3 ring=mix(hot,cold,k*.5);
+   col+=(ring*edgeGlow(path,.008)+frost*exp(-length(q-head)*11.)*3.)*smoothstep(.30,.37,r+.7*max(0.,q.y));
+  }
+ }else if(mode<7.5){
+  // An angular mirrored monolith, with travelling breaks in the outlines.
+  vec2 q=vec2(abs(p.x),p.y);
+  q.y+=.06*cos(t);
+  float shape=q.x*.866+abs(q.y)*.52;
+  float d=shape-.35;
+  float v=fract(d*9.-.31*t);
+  col+=tint*edgeGlow(d,.014)*1.7;
+  col+=mix(hot,cold,smoothstep(-.7,.7,q.y))*pow(v,5.)*smoothstep(.16,.38,shape)*(.5+.45*cos(q.y*8.+t));
+  float ray=abs(q.x-.71-.19*sin(q.y*5.+t));
+  col+=cold*edgeGlow(ray,.004)*.85+frost*edgeGlow(d+.13,.004);
+  col+=hot*.7*edgeGlow(q.x-.014,.004)*exp(-abs(q.y)*3.);
+ }else if(mode<8.5){
+  // Twisting ribbons with highlights that move along a knot.
+  for(int i=0;i<3;i++){
+   float v=a*3.+t+float(i)*2.0944;
+   float d=r-.54-.21*cos(v);
+   float z=sin(v)*.5+.5;
+   float thickness=.035+.062*z;
+   float k=clamp(d/thickness,-1.,1.);
+   float cover=1.-smoothstep(thickness-.006,thickness,abs(d));
+   vec3 strand=mix(hot,cold,z)*(.28+.58*z+.19*k)+frost*pow(max(0.,1.-abs(k-.42)),6.);
+   col=mix(col,strand,cover)+tint*exp(-abs(d)*16.)*.2;
+  }
+ }else{
+  // Luminous pollen, petals and a rotating starburst.
+  float v=a*8.+t*.63+sin(2.*a-t)*.6;
+  float d=r-.47-.21*cos(v);
+  float vein=abs(sin(v*3.+r*8.-t));
+  col+=tint*(edgeGlow(d,.007)+edgeGlow(d+.085,.002)+.3*exp(-abs(d)*9.));
+  col+=cold*pow(1.-vein,3.)*smoothstep(.07,.45,r)*exp(-r*.9);
+  col+=hot*(edgeGlow(r-.13,.004)+.48*exp(-r*6.));
+  col+=frost*edgeGlow(r-.83,.004)*pow(abs(cos(v*2.)),14.);
+ }
+ // Each family throws a different silhouette from the exact same opening.
+ // The travel parameter is analytic so seeks never leave a particle trail.
+ if(kick>.001){
+  float travel=1.-kick;
+  float family=mod(floor(mode+.5),3.);
+  if(family<.5){
+   // A lens breaks into staggered, tapered radial streaks.
+   float slice=floor(a*18.);
+   float seed=fract(sin(slice*43.71)*1683.6);
+   float ray=abs(fract(a*18.)-.5);
+   float front=.26+travel*(1.28+seed)+seed*.4;
+   float tail=smoothstep(front-.44,front,r)*(1.-smoothstep(front,front+.03,r));
+   col+=mix(tint,frost,seed)*tail*exp(-ray*20.)*kick*1.9;
+  }else if(family<1.5){
+   // Three nested prisms open into the wings with opposite rotation.
+   vec2 v=turn2(p,travel*.42);
+   float d=abs(v.x)*.67+abs(v.y)-.24-travel*1.5;
+   col+=kick*(frost*edgeGlow(d,.009)+hot*edgeGlow(d-.088,.003)+cold*edgeGlow(d+.088,.004));
+  }else{
+   // Polar ribbons split into two swept wings.
+   float x=abs(p.x);
+   float y=abs(p.y)-.28-.13*sin(x*8.-travel*7.)-travel*.38;
+   col+=kick*smoothstep(.15,.73,x)*(frost*edgeGlow(y,.008)+tint*edgeGlow(y-.066,.004)+hot*.38*exp(-abs(y)*8.));
+  }
+ }
+ float wake=abs(r-.12-1.85*(1.-kick));
+ col+=kick*mix(frost,tint,.45)*(edgeGlow(wake,.011)+.18*exp(-wake*9.));
+ col+=stars*(frost+.25*hot);
+ return col*(1.-smoothstep(1.88,2.72,abs(p.x)));
+}
+// hue, radial motion and the drop clock are supplied to both renderers.
+vec3 stageHue(float hue){
+ vec3 rgb=clamp(abs(fract(hue+vec3(0.,.666667,.333333))*6.-3.)-1.,0.,1.);
+ return .025+.975*rgb*rgb;
+}
+float haloEdge(float d,float w){
+ return exp(-abs(d)*w);
+}
+// Parts are shaded in wall-height units. Keep silhouettes inside the safe
+// centre and let the surrounding projection run out to the scenic wings.
+float lineLit(float d,float w){
+ return 1.-smoothstep(w,w+.004,abs(d));
+}
+// Shared SDF primitives. The y extent of the subjects stays inside the wall.
+float traceLine(float d,float w){
+ float width=max(.002,min(.019,fwidth(d)*.65));
+ return 1.-smoothstep(w,w+width,abs(d));
+}
+float neonLine(float d,float w){
+ return traceLine(d,w)+.34*exp(-abs(d)*34.);
+}
+float cable(vec2 p,vec2 a,vec2 b){
+ vec2 v=b-a;
+ return length(p-a-v*clamp(dot(p-a,v)/max(dot(v,v),.00001),0.,1.));
+}
+float housing(vec2 p,vec2 sizeXY,float bevel){
+ vec2 g=abs(p)-sizeXY+bevel;
+ return length(max(g,vec2(0.)))+min(max(g.x,g.y),0.)-bevel;
+}
+vec3 bassGallery(vec2 p,float k,float t,float punch,vec3 c,vec3 h,vec3 e){
+ float x=abs(p.x);
+ float y=p.y;
+ vec2 m=vec2(x,y);
+ float r=length(p);
+ float a=atan(p.y,p.x+.00001);
+ vec3 ice=mix(vec3(1.),c,.2);
+ vec3 col=vec3(0.);
+ if(k<4.5){
+  // Glass garden. Gills radiate out from each stem, like a fibre-optic lamp.
+  for(int j=0;j<3;j++){
+   float lane=float(j)-1.;
+   float z=1.+.48*abs(lane);
+   vec2 u=(p-vec2(lane*.81,-.59))*z;
+   float bend=.12*sin(t+lane*3.+u.y*3.)*u.y;
+   u.x-=bend;
+   float high=.75+.11*sin(t*2.+lane)+.12*punch;
+   float stalk=abs(u.x)-.058-.12*exp(-max(u.y,0.)*8.);
+   float capY=u.y-high;
+   float bell=length(vec2(u.x,max(0.,capY)*1.45))-.483;
+   float gill=capY+.12-.41*u.x*u.x+.024*cos(47.*u.x+t);
+   float cap=max(bell,-gill);
+   float ray=atan(u.x,capY+.18);
+   float ridges=.5+.5*cos(ray*32.+2.*t);
+   col+=mix(e,ice,ridges)*neonLine(stalk,.006)*smoothstep(-.03,.04,u.y)*(1.-smoothstep(-.12,.01,capY));
+   col+=mix(c,h,ridges)*(.19+.59*pow(ridges,4.)+.18*cos(42.*bell-t*3.))*(1.-smoothstep(-.008,0.,cap));
+   col+=ice*neonLine(cap,.005)+h*.35*exp(-abs(gill)*20.)*(1.-smoothstep(.36,.49,abs(u.x)));
+  }
+  vec2 dust=fract(p*vec2(11.,7.)+vec2(.36*sin(7.*y+t),-t*.33))-.5;
+  col+=e*exp(-length(dust)*20.)*(.5+.5*cos(9.*p.x+3.*y-t));
+ }else if(k<5.5){
+  // Double stack. Rolled surrounds, domed dust caps and a bouncing LED ladder.
+  float box=housing(p,vec2(1.26,.66),.087);
+  col+=ice*neonLine(box,.006)+e*traceLine(box+.043,.004);
+  vec2 u=m-vec2(.777,-.075);
+  float rad=length(u);
+  float theta=atan(u.y,u.x+.00001);
+  float cone=rad*(1.-.12*punch-.032*sin(5.*t));
+  float spec=.5+.5*cos(theta*2.+sin(2.*t)+rad*4.);
+  col+=(1.-smoothstep(.393,.4,rad))*(mix(c,h,spec)*(.07+.3*spec*spec)+e*.11*sin(93.*cone));
+  col+=ice*(neonLine(rad-.415,.005)+traceLine(rad-.358,.012)+neonLine(cone-.124,.009));
+  col+=h*.8*exp(-abs(cone-.16)*22.)+c*traceLine(length(u-vec2(.29,.514))-.082,.012);
+  float dial=housing(p-vec2(0.,.39),vec2(.81,.08),.02);
+  col+=c*(traceLine(dial,.01)+step(.68,fract(31.*x))*(1.-smoothstep(-.025,0.,dial))*.55);
+  col+=h*neonLine(p.x-.77*sin(t*.6),.016)*(1.-smoothstep(-.03,0.,dial));
+  float level=.13+.13*sin(t*5.+floor(x*17.)*1.7)+punch*.18;
+  vec2 cell=fract(vec2(x*17.,y*23.))-.5;
+  col+=mix(h,c,y+.5)*(1.-smoothstep(.28,.3,x))*step(-.45,y)*step(y,min(.206,level-.08))*(1.-smoothstep(.3,.44,boxArc(cell)));
+ }else if(k<6.5){
+  // Four-dimensional cage. Independent XW and YZ rotation, two perspective divides.
+  vec2 vertices[16];
+  for(int j=0;j<4;j++){
+   float z=float(j);
+   vec2 face=vec2(mod(z,2.)*2.-1.,floor(z*.5)*2.-1.);
+
+   for(int l=0;l<4;l++){
+    vec2 v=vec2((l==1||l==2)?1.:-1.,l>=2?1.:-1.);
+    vec2 xw=turn2(vec2(v.x,face.y),t*.75);
+    vec2 yz=turn2(vec2(v.y,face.x),t*.47);
+    float depth=3.92-.82*xw.y-.62*yz.y;
+    vertices[j*4+l]=turn2(vec2(xw.x,yz.x),t*.21)*(1.25+.16*punch)/depth;
+   }
+  }
+  for(int j=0;j<16;j++){
+   int faceStart=j-j%4;
+   float d=cable(p,vertices[j],vertices[faceStart+(j+1)%4]);
+   col+=mix(c,h,float(j)/15.)*neonLine(d,.005);
+   col+=ice*.85*exp(-length(p-vertices[j])*63.);
+   if((j/4)%2==0)col+=e*.56*neonLine(cable(p,vertices[j],vertices[j+4]),.003);
+   if(j<8)col+=h*.47*neonLine(cable(p,vertices[j],vertices[j+8]),.003);
+  }
+  float grid=max(x,abs(y)*1.62);
+  col+=e*.53*traceLine(fract(log(.02+grid)*2.3-t*.65)-.5,.021)*smoothstep(.53,1.1,r);
+ }else if(k<7.5){
+  // Rattler. Cobra hood, articulated scales, bifurcating tongue.
+  float hood=length((m-vec2(.285,.225))*vec2(1.06,1.38))-.51;
+  float jaw=max(x-.22-.42*(y+.314),abs(y-.08)-.49);
+  float contour=min(hood,jaw);
+  vec2 tile=m*vec2(17.,11.);
+  tile.x+=.5*mod(floor(tile.y),2.);
+  float scales=length(fract(tile)-vec2(.5,.9));
+  float glint=pow(.5+.5*cos(6.*x-4.*y-t*2.),3.);
+  col+=mix(c,e,glint)*(.065+.26*traceLine(scales-.46,.054)+.12*glint)*(1.-smoothstep(-.03,.0,contour));
+  col+=h*neonLine(contour,.008)+c*neonLine(jaw,.006);
+  vec2 eye=turn2(m-vec2(.224,.159),-.58);
+  float jewel=length(eye*vec2(.82,1.85));
+  col+=ice*(1.-smoothstep(.08,.113,jewel))*smoothstep(.006,.017,abs(eye.x));
+  float tooth=abs(x-.153-.098*(y+.163))-.047*clamp((y+.344)*5.,0.,1.);
+  col+=ice*(1.-smoothstep(.001,.006,tooth))*step(-.344,y)*step(y,-.17);
+  float fork=abs(p.x+.034*sin(t*7.+y*14.))-max(0.,-y-.614)*.54;
+  col+=h*neonLine(fork,.009)*smoothstep(-.84,-.76,y)*(1.-smoothstep(-.46,-.4,y));
+ }else if(k<8.5){
+  // Plasma globe. A dark solar disk surrounded by braided magnetic field lines.
+  float sun=.293+.065*punch;
+  float angle=a+sin(a*5.+t)*.29+.23*sin(8.*r-t);
+  for(int j=0;j<6;j++){
+   float f=float(j);
+   float arc=r-sun-.16-.103*sin(angle*6.+f*.76+t)-.136*cos(3.*angle-t+f*.62);
+   float gate=.42+.4*sin(angle*9.+t*2.+f);
+   col+=mix(c,h,f*.2)*gate*neonLine(arc,.005);
+  }
+  col*=smoothstep(sun-.002,sun+.009,r);
+  col+=ice*neonLine(r-sun,.009)+e*exp(-abs(r-sun)*11.)*.6;
+  col+=c*pow(.5+.5*cos(48.*angle+26.*r-4.*t),9.)*smoothstep(.36,.65,r)*exp(-r*1.8);
+ }else if(k<9.5){
+  // Vinyl. Spinning lead-in groove, moving specular wedges and an offset pivot.
+  vec2 u=p+vec2(.159,0.);
+  float rad=length(u);
+  float az=atan(u.y,u.x+.00001);
+  float spec=pow(.5+.5*cos(az*2.-t*1.6+sin(rad*7.)*.32),6.);
+  float rings=.5+.5*cos(251.*rad+az-t*3.);
+  col+=mix(c,ice,spec)*(.065+.56*spec)*(.26+.74*rings)*(1.-smoothstep(.705,.71,rad));
+  col+=h*neonLine(rad-.709,.006)+c*traceLine(rad-.65,.004);
+  col+=mix(h,e,.5+.5*sin(az*3.-t*3.))*smoothstep(.027,.03,rad)*(1.-smoothstep(.21,.22,rad));
+  col+=ice*traceLine(rad-.031,.006);
+  vec2 pivot=vec2(.819,.54);
+  vec2 needle=pivot+turn2(vec2(-.55,-.668),.114*sin(t*1.35)-.06*punch);
+  col+=ice*neonLine(cable(p,pivot,needle),.013)+h*neonLine(length(p-pivot)-.082,.017);
+  col+=e*(1.-smoothstep(.028,.046,length(p-needle)))+h*traceLine(length(p-needle)-.18*punch,.006)*punch;
+ }else if(k<10.5){
+  // Horizon. Flight through a mirrored valley of quantised light.
+  float z=1./(.10+abs(y));
+  float u=p.x*z;
+  float scroll=z+t*2.;
+  float rise=.3+.256*sin(floor(u*1.7)+floor(scroll)*.7+t)+.13*punch;
+  float grid=min(abs(fract(u*1.7)-.5),abs(fract(scroll)-.5));
+  col+=mix(c,h,step(0.,y))*traceLine(grid,.012)*smoothstep(.09,.64,abs(y));
+  float ridge=abs(y)-rise*.83*min(1.,x);
+  col+=e*neonLine(ridge,.006)*smoothstep(.2,.8,x);
+  float disc=length(p)-.35;
+  col*=smoothstep(0.,.01,disc);
+  col+=mix(h,e,smoothstep(-.35,.35,y))*(1.-smoothstep(.0,.008,disc))*smoothstep(.36+y*.75,.47+y*.75,fract(13.*y-t*.56));
+  col+=ice*neonLine(disc,.006);
+ }else if(k<11.5){
+  // Firebird. Mirrored vanes close on the downbeat and fan out during sustain.
+  vec2 u=turn2(m,-.15*sin(t*2.)-.19*punch);
+  for(int j=0;j<11;j++){
+   float f=float(j)/10.;
+   vec2 root=vec2(.063,-.27+.36*f);
+   vec2 tip=vec2(.5+.82*f,-.62+1.31*f+.093*sin(6.*f+t*3.));
+   float along=clamp((u.x-root.x)/(tip.x-root.x),0.,1.);
+   float vane=cable(u-vec2(0.,.18*sin(along*3.14159)),root,tip);
+   col+=mix(c,h,f)*(.19*exp(-vane*16.)+neonLine(vane,.004));
+  }
+  col+=ice*neonLine(x-.09+.16*abs(y+.18),.01)*step(-.73,y)*step(y,.33);
+  col+=e*neonLine(length(p-vec2(0.,.394))-.094,.01);
+ }else if(k<12.5){
+  // Ink bloom. Uneven interference fringes in a breathing glass membrane.
+  float petals=.31+.08*cos(7.*a+t)+.055*sin(5.*a-2.*t)+.05*punch;
+  float s=r+.06*sin(8.*p.x+t*1.8)*cos(y*9.-t);
+  float shell=s-petals;
+  float silk=.5+.5*cos(57.*shell+4.*sin(16.*s+4.*a-t)+t*4.);
+  float edge=.29+.074*cos(3.*a-t);
+  col+=mix(h,c,silk)*(.073+.71*pow(silk,3.))*smoothstep(-.25,-.065,shell)*(1.-smoothstep(.18,edge,shell));
+  col+=ice*(neonLine(shell,.004)+.66*traceLine(shell-edge,.005));
+  col+=e*.31*exp(-abs(shell+.11)*13.);
+ }else if(k<13.5){
+  // Test card. Curved phosphor CRT, horizontal tearing and a rolling vectorscope.
+  float glass=housing(p,vec2(1.04,.688),.166);
+  col+=c*neonLine(glass,.009)+e*traceLine(glass+.047,.007);
+  vec2 u=p*(1.+.15*r*r);
+  u.x+=.081*pow(.5+.5*cos(y*8.-t*4.),15.)*sin(y*317.+t*5.);
+  float lineA=u.y-.31*sin(u.x*9.+t*6.)*sin(u.x*3.-t);
+  float osc=length(u*vec2(.87,1.27))-.45-.12*cos(3.*atan(u.y,u.x+.00001)+t*3.)-.05*punch;
+  float scan=.81+.19*cos(320.*y+t);
+  vec3 crt=vec3(neonLine(lineA+.016,.006),neonLine(lineA,.008),neonLine(lineA-.016,.006));
+  float tile=min(abs(fract(u.x*6.)-.5),abs(fract(u.y*6.)-.5));
+  col+=scan*(crt+h*neonLine(osc,.008)+c*.14*traceLine(tile,.013)+e*.23*exp(-abs(fract(y*.6-t*.31)-.5)*16.))*(1.-smoothstep(-.11,-.078,glass));
+  col+=ice*traceLine(length(vec2(x-1.19,abs(y)-.14))-.082,.01);
+ }else if(k<14.5){
+  // Iris vault. A mechanical spiral aperture receding into a black centre.
+  float depth=log(r+.045);
+  float twist=a+depth*.72+.21*sin(t+depth*3.)+t*.42;
+  float blade=fract(twist*1.90986);
+  float slot=abs(fract(depth*2.58-t*.72+.47*blade)-.5);
+  float opening=.13+.09*(1.-punch)+.035*sin(t*2.);
+  float mask=smoothstep(opening,opening+.009,r)*(1.-smoothstep(.68,1.43,r));
+  col+=mask*mix(c,h,blade)*(.12+.35*blade*blade+traceLine(slot,.023)+.53*traceLine(blade-.04,.015));
+  col+=ice*neonLine(r-opening,.008)+e*.4*exp(-abs(r-opening)*16.);
+ }else if(k<15.5){
+  // Night moth. Wing lobes with branching veins and moving eyespots.
+  vec2 u=m;u.x*=1.06+.16*sin(2.8*t)-.15*punch;
+  float aa=atan(u.y+.074,u.x+.00001);
+  float rr=length(u+vec2(0.,.074));
+  float span=.72+.34*cos(5.*aa-2.)+.11*cos(9.*aa-3.);
+  float shape=max(rr-span,.042-u.x);
+  float vein=abs(sin(15.*aa+.54*sin(11.*rr+t)));
+  float spot=length(turn2(u-vec2(.623,.247),-.4)*vec2(.87,1.28));
+  col+=mix(h,c,smoothstep(.14,.91,rr))*(.117+.48*traceLine(vein,.054)+.13*cos(39.*rr-3.*t))*(1.-smoothstep(-.006,.0,shape));
+  col+=e*neonLine(shape,.005)*smoothstep(.02,.08,u.x);
+  col+=ice*neonLine(spot-.113-.014*sin(t*3.),.005)+h*exp(-spot*22.);
+  col+=c*neonLine(length(p*vec2(6.,.91))-.377,.01);
+  col+=ice*traceLine(cable(m,vec2(0.,.32),vec2(.227,.629)),.006);
+ }else if(k<16.5){
+  // Orbital koi. Two comma-shaped bodies chase each other around the current.
+  vec2 v=turn2(p,t*.78);
+  for(int j=0;j<2;j++){
+   v=-v;
+   vec3 dye=j==0?c:h;
+   vec2 u=v-vec2(0.,.443);
+   float along=clamp((u.x+.55)/.86,0.,1.);
+   u.y+=.32*u.x*u.x+.104*sin(u.x*8.-4.*t)*(1.-along);
+   float body=abs(u.y)-.144*sqrt(max(0.,sin(3.14159*along)))*(.33+along);
+   body=max(body,max(u.x-.31,-.55-u.x));
+   float tail=cable(vec2(u.x,abs(u.y)),vec2(-.535,0.),vec2(-.736,.138+punch*.069));
+   float pattern=.5+.5*sin(26.*u.x+8.*sin(u.y*9.+u.x*6.)+t);
+   col+=mix(dye,ice,pattern)*(.18+.46*pattern)*(1.-smoothstep(-.01,.001,body));
+   col+=dye*(neonLine(body,.006)+neonLine(tail,.008));
+   col*=smoothstep(.015,.031,length(u-vec2(.184,.029)));
+  }
+  col+=e*traceLine(fract(8.*r-.69*t)-.5,.012)*(.21+.12*sin(a*4.+t));
+ }else if(k<17.5){
+  // Sampler. Pads chase a 16-step sequence while patch leads bounce above it.
+  vec2 q=p*vec2(4.,4.)+vec2(4.,2.4);
+  vec2 cell=floor(q);
+  float address=cell.x+cell.y*8.;
+  float tick=mod(floor(t*11.5749),32.);
+  float beatPad=exp(-mod(tick-address+32.,32.)*.56);
+  float within=step(0.,min(cell.x,cell.y))*step(cell.x,7.)*step(cell.y,3.);
+  float pad=housing(fract(q)-.5,vec2(.397),.127);
+  col+=within*mix(c,h,fract(address*.618))*(.15+.76*beatPad+.26*punch)*(traceLine(pad,.029)+.62*(1.-smoothstep(-.054,.0,pad)));
+  for(int j=0;j<3;j++){
+   float f=float(j);
+   float cord=y-.46-.086*f-.096*sin(x*7.+t*2.+f);
+   col+=mix(h,e,.5*f)*neonLine(cord,.004)*(1.-smoothstep(.91,1.,x));
+  }
+  col+=ice*neonLine(housing(p,vec2(1.084,.724),.08),.005);
+ }else if(k<18.5){
+  // Accretion. A lensing star bends the far side of its disk over the horizon.
+  vec2 u=turn2(p,.19+.12*sin(t*.66));
+  float mass=.29+.055*punch;
+  float mag=length(u);
+  float warp=.36*exp(-u.x*u.x*8.);
+  float seam=abs(u.y+.012)-warp;
+  float bands=seam+.012*sin(18.*u.x+7.*t);
+  float threads=.5+.5*cos(bands*157.+7.*sin(u.x*4.-t)+3.*t);
+  float gate=smoothstep(mass,mass+.016,mag);
+  col+=mix(c,h,.5+.5*sin(7.*u.x-t*4.))*(.56+.78*threads)*exp(-abs(bands)*15.)*gate;
+  col+=ice*neonLine(mag-mass,.006)+e*.56*exp(-abs(mag-mass)*10.)*gate;
+  col+=mix(e,ice,threads)*neonLine(u.y+.086+.058*cos(5.*u.x-t),.004)*exp(-abs(u.x)*.79);
+  vec2 starcell=fract(vec2(17.*a,log(mag+.1)*9.-t))-.5;
+  col+=c*exp(-length(starcell)*36.)*smoothstep(.43,.84,mag);
+ }else{
+  // Leviathan. A central luminous skull with undulating paired tentacles.
+  float skull=length(vec2(p.x,(y-.264)*.89))-.373;
+  float jaw=max(skull,-y+.05);
+  float brow=length(turn2(m-vec2(.169,.178),-.4)*vec2(.77,1.46));
+  col+=mix(c,h,.5+.5*cos(38.*skull-t*3.))*.43*(1.-smoothstep(-.026,0.,jaw));
+  col+=e*neonLine(jaw,.006)+ice*neonLine(brow-.078,.01);
+  col*=smoothstep(.044,.063,brow);
+  for(int j=0;j<5;j++){
+   float f=float(j);
+   float s=clamp((x-.103-.046*f)/(.39+.173*f),0.,1.);
+   float tentacle=.043-.104*f*s-.32*sin(3.14159*s)+s*.21*sin(8.*s+t*2.+f);
+   float d=abs(y-tentacle)-(.032+.017*punch)*(1.-s);
+   float edge=smoothstep(.0,.035,s)*(1.-smoothstep(.86,1.,s));
+   col+=mix(h,c,f*.25)*edge*(neonLine(d,.003)+.28*exp(-abs(d)*21.));
+   col+=ice*edge*traceLine(d,.004)*pow(.5+.5*cos(72.*s-t*5.),8.);
+  }
+ }
+ return col;
+}
+vec3 concertPrint(vec2 p,float kind,float t,float thump,vec3 c,vec3 h,vec3 e){
+ vec3 milk=mix(h,vec3(1.),.84);
+ vec3 col=vec3(0.);
+ float x=abs(p.x);
+ if(kind<.5){
+  // Undertow. A translucent bell contracting above a comb of drifting silk.
+  float breath=sin(t*1.6);
+  vec2 u=p-vec2(.075*sin(t),.20+.044*breath);
+  u.x*=1.+.09*breath-.09*thump;
+  float theta=atan(u.x,max(.001,u.y+.11));
+  float ribs=cos(theta*17.+sin(t*2.+u.y*9.));
+  float rim=length(vec2(u.x,u.y*1.26))-.515-.013*ribs;
+  float skirt=u.y+.072+.039*cos(u.x*38.+t*2.);
+  float cap=max(rim,-skirt);
+  float body=1.-smoothstep(-.01,.006,cap);
+  float pulse=.5+.5*cos(43.*rim+3.*t);
+  col+=body*mix(h,c,smoothstep(-.46,0.,rim))*(.08+.24*pulse+.42*pow(.5+.5*ribs,4.));
+  col+=milk*lineLit(cap,.007)+c*.72*exp(-abs(cap)*17.);
+  float depth=clamp(-skirt,0.,1.1);
+  for(int j=0;j<9;j++){
+   float strand=float(j)-4.;
+   float trail=(.09+.053*depth)*strand+.105*sin(depth*6.+t+strand*.68)*depth;
+   float d=abs(u.x-trail-.028*cos(depth*15.+t*2.+strand));
+   float along=depth*30.+t*5.+strand*3.;
+   float veil=(1.-smoothstep(.62+.11*cos(strand),1.07,depth))*(1.-smoothstep(-.09,.065,skirt));
+   col+=mix(c,h,.5+.5*sin(along*.13))*veil*(.16*exp(-d*26.)+lineLit(d,.003+.008*pow(.5+.5*sin(along),6.)));
+  }
+  vec2 w=vec2(x,p.y)+vec2(.06*sin(t+p.y*7.),-t*.1);
+  float bubble=length(fract(w*vec2(6.,4.))-.5);
+  col+=e*lineLit(bubble-.05,.009)*smoothstep(.54,.98,x)*(.35+.28*sin(x*6.+p.y*4.+t));
+ }else if(kind<1.5){
+  // Rewind. Counter-rotating machined hubs with a dancing magnetic ribbon.
+  vec2 u=vec2(x-.72,p.y-.07);
+  float a=atan(u.y,u.x+.00001)-t*2.;
+  float r=length(u);
+  float spool=.347+.046*sign(p.x)*sin(t*.53);
+  float metal=pow(.5+.5*cos(a*2.+r*7.),4.);
+  float reel=1.-smoothstep(.444,.45,r);
+  float slot=length(vec2(r-.285,.14*sin(a*3.)));
+  col+=c*(.032+.13*metal)*reel;
+  col+=mix(c,e,metal)*(.23+.7*metal)*lineLit(r-.414,.023);
+  col+=h*(.21+.66*metal)*lineLit(r-spool,.007);
+  col+=milk*(lineLit(r-.449,.003)+lineLit(r-.165,.007)+lineLit(r-.096-.013*smoothstep(-.1,.1,sin(6.*a)),.009));
+  col+=mix(h,milk,metal)*lineLit(slot-.064,.009);
+  col+=h*.34*exp(-abs(r-.45)*18.);
+  float wire=p.y+.535-.077*sin(x*8.-t*3.)*sin(x*4.6);
+  float guide=max(x-1.15,abs(p.y+.536)-.13);
+  col+=mix(e,milk,.4)*lineLit(guide,.004)+h*lineLit(wire,.006)*(1.-smoothstep(1.,1.22,x));
+  vec2 bars=vec2(x-.023,p.y-.07);
+  float meter=abs(bars.y)-.062-(.09+.083*sin(floor(bars.x*25.)*2.+t*6.))*(1.+thump);
+  col+=mix(h,c,x*4.)*(1.-smoothstep(.2,.21,x))*(1.-smoothstep(-.01,.01,meter))*smoothstep(.16,.28,abs(fract(bars.x*25.)-.5));
+  float shell=max(x-1.32,abs(p.y)-.746);
+  col+=c*(lineLit(shell,.006)+.38*lineLit(shell+.04,.004));
+  col*=.88+.12*sin(p.y*340.+t*3.);
+ }else if(kind<2.5){
+  // Parallax triangular gates, with a liquid iris suspended at the focus.
+  vec2 u=p+vec2(0.,.13);
+  float tri=max(-u.y,.866025*x+.5*u.y);
+  for(int i=0;i<5;i++){
+   float slide=fract((float(i)+t*.52)/5.);
+   float d=tri-.29-.87*slide*slide;
+   col+=mix(c,h,slide)*(lineLit(d,.006+.008*slide)+.24*exp(-abs(d)*38.))*sin(slide*3.141593);
+  }
+  float r=length(u);
+  float a=atan(u.y,u.x+.00001);
+  float iris=.5+.5*cos(59.*a+3.*sin(5.*a+t*2.)+r*17.);
+  float pupil=.105-.043*thump+.009*sin(t*3.);
+  float eye=length(u*vec2(.87,1.+x*2.))-.295;
+  col+=mix(e,milk,iris)*(.32+.55*iris)*smoothstep(pupil,pupil+.009,r)*(1.-smoothstep(.20,.21,r));
+  col+=h*exp(-abs(r-pupil)*46.)+milk*lineLit(eye,.009)+c*.36*exp(-abs(eye)*22.);
+  col+=milk*.89*(1.-smoothstep(.016,.03,length(u-vec2(.069,.084))));
+ }else{
+  // Totem. Mirrored metallic horns, rippling cheek plates and slanted eyes.
+  vec2 u=vec2(x,p.y);
+  float s=.056*sin(t*2.+u.y*8.);
+  float cheek=length((u-vec2(.13+s,.145))*vec2(1.17,.77))+.22*cos(5.*x-3.*u.y+t*.55);
+  float band=sin(cheek*47.-t*3.);
+  float jaw=max(x-.38-.32*u.y,-u.y-.77+.63*x);
+  float shell=max(min(jaw,cheek-.42),u.y-.48+.12*cos(8.*x));
+  col+=mix(c,h,band*.5+.5)*(.07+.53*pow(.5+.5*band,4.))*(1.-smoothstep(-.03,0.,shell));
+  col+=e*lineLit(shell,.007);
+  float spike=u.y-.048-.36*sqrt(abs(x-.35))-.22*sin(4.*x-1.8+t*.29);
+  col+=mix(c,milk,.5)*lineLit(spike,.01)*smoothstep(.3,.6,x)*(1.-smoothstep(1.18,1.55,x));
+  vec2 eye=turn2(u-vec2(.255,.042),-.42);
+  float slit=abs(eye.y)+eye.x*eye.x*2.1-.083-.025*thump;
+  col=mix(col,milk,1.-smoothstep(-.012,.003,slit));
+  col+=h*.67*exp(-abs(slit)*18.);
+  col*=smoothstep(.025,.039,length(eye*vec2(1.8,.48)));
+  col+=milk*lineLit(x-.065-.16*(p.y+.6),.006)*(1.-smoothstep(.15,.23,abs(p.y+.42)));
+ }
+ return col;
+}
+// Red Rocks. A four-driver stack, split radial shutters, hot coils, a
+// stepped equalizer, tape transport and crossing ice beams. One cycle = 16 beats.
+vec3 rrDriver(vec2 p,float t,float thump,vec3 c,vec3 h){
+ float r=length(p),a=atan(p.y,p.x+.0001);
+ float sectors=.5+.5*cos(12.*a-4.*t);
+ float metal=pow(.5+.5*cos(2.*a+t+.9*r),5.);
+ float groove=.5+.5*cos(r*123.);
+ float cone=r*(1.-.072*thump);
+ vec3 rim=mix(c,h,step(.55,sectors));
+ vec3 col=c*(.025+.16*metal+.045*groove)*(1.-smoothstep(.74,.89,r));
+ col+=mix(c,vec3(1.),.52)*(.15+.85*metal)*neonLine(cone-.34,.021);
+ col+=c*(.14+.57*thump)*neonLine(cone-.61,.012);
+ col+=c*(.47+.51*groove)*traceLine(r-.763,.059);
+ col+=rim*(.38+sectors)*neonLine(r-.93,.038)*step(.09,fract(a*5.72958));
+ col+=vec3(.84,.92,1.)*traceLine(r-1.,.007)*step(.84,metal);
+ col+=h*(.2+.54*metal)*smoothstep(.82,.88,r)*(1.-smoothstep(.94,.98,r))*step(.83,sectors);
+ col+=c*(.039+.72*metal)*smoothstep(.17,.28,r)*(1.-smoothstep(.29,.31,r));
+ return col;
+}
+vec3 rocksWall(vec2 p,float id,float t,float kick,vec3 hues){
+ vec3 c=stageHue(hues.x),h=stageHue(hues.y),e=stageHue(hues.z);
+ vec3 ice=vec3(.82,.96,1.);
+ float x=abs(p.x),y=abs(p.y),r=length(p),a=atan(p.y,p.x+.0001);
+ float bassHit=max(kick,pow(.5+.5*cos(t*16.),6.));
+ vec3 col=c*.003;
+ if(id<.5){
+  vec2 q=vec2(x-.851,p.y);
+  col+=rrDriver((q+vec2(0.,.295))/.49,t,bassHit,c,h);
+  col+=rrDriver((q-vec2(0.,.548))/.304,-t,bassHit,h,c);
+  float lane=floor((p.x+.33)/.132);
+  float meter=.52+.15*sin(lane*2.7+6.*t)+.14*cos(4.*t-lane)+.16*bassHit;
+  vec2 led=fract(vec2((p.x+.33)/.132,p.y*17.))-.5;
+  float cell=1.-smoothstep(.31,.41,boxArc(led));
+  col+=mix(h,ice,.53*y)*cell*(.06+step(y,meter))*step(x,.326);
+  col+=h*neonLine(y-.88,.008)*step(x,.48);
+  col+=c*neonLine(abs(y-.38)-.27,.006)*smoothstep(1.29,1.58,x);
+ }else if(id<1.5){
+  float stripe=sin(22.*a+2.*t+.5*sin(5.*r-4.*t));
+  float shutter=fract(r*1.85-t*.95492966);
+  col+=mix(c,h,step(0.,stripe))*smoothstep(.17,.55,abs(stripe))*(.045+.61*pow(shutter,5.))*smoothstep(.2,.8,r);
+  vec2 q=vec2(x-.68,p.y);
+  float ring=length(q);
+  col*=smoothstep(.47,.52,ring);
+  col+=rrDriver(q/.49,t,bassHit,h,c);
+  float rails=abs(x-.067)-.046;
+  col+=ice*neonLine(rails,.008)*step(y,.648);
+  col+=mix(c,h,step(0.,p.x))*(1.-smoothstep(.03,.045,abs(x-.067)))*step(y,.64)*(.52+.4*cos(p.y*36.-t*12.));
+  col+=ice*traceLine(abs(r-.81)-.21,.006)*step(.89,abs(stripe));
+ }else if(id<2.5){
+  vec2 q=vec2(x-.78,p.y);
+  float radial=length(q),theta=atan(q.y,q.x+.0001);
+  float coil=radial+.047*sin(theta*8.+t*6.+radial*9.)+.035*sin(theta*13.-4.*t);
+  float band=fract(coil*5.-t*.95492966);
+  col+=mix(c,h,pow(band,5.))*(.15+.85*band)*smoothstep(.16,.42,radial)*(1.-smoothstep(.49,.81,radial));
+  col+=h*neonLine(coil-.49-.055*bassHit,.009);
+  col+=c*neonLine(radial-.193-.023*bassHit,.025);
+  vec2 spark=vec2(p.x*93.,p.y*6.-t*1.9098593);
+  float seed=fract(sin(floor(spark.x)*73.)*597.34);
+  float emb=length((fract(spark+seed)-.5)*vec2(1.,.55));
+  col+=h*step(.7,seed)*(1.-smoothstep(.02,.135,emb))*smoothstep(.4,1.,radial);
+  col+=c*neonLine(abs(x-.085)-.045,.015)*step(y,.81);
+  col+=e*exp(-y*8.)*(.19+bassHit*.44);
+ }else if(id<3.5){
+  vec2 q=abs(turn2(p,.18*sin(t)));
+  float d=max(q.x*.81+q.y*.56,q.y*1.24);
+  float depth=log(.1+d)*3.-t*1.27323954;
+  float ring=fract(depth);
+  float tooth=fract(18.*a/3.141593);
+  col+=mix(c,h,.5+.5*cos(floor(depth)*1.570796))*pow(ring,5.)*step(.13,tooth)*smoothstep(.15,.54,d);
+  col+=e*traceLine(ring-.26,.012)*step(.68,tooth)*smoothstep(.3,.5,d);
+  float level=.17+.075*sin(floor(x*22.)*2.+t*6.)+.11*bassHit;
+  vec2 square=fract(p*vec2(22.,26.))-.5;
+  col+=mix(h,ice,y*1.7)*step(y,level)*step(x,.56)*(1.-smoothstep(.29,.43,boxArc(square)));
+  col+=c*neonLine(d-.63,.009);
+ }else if(id<4.5){
+  vec2 q=vec2(x-.574,p.y-.06);
+  float rim=length(q);
+  float drum=.35+.053*sin(t)*sign(p.x);
+  col+=c*(.06+.29*pow(.5+.5*cos(132.*rim),4.))*step(rim,drum);
+  col+=h*neonLine(rim-drum,.018);
+  col+=c*neonLine(rim-.491,.008);
+  float gear=cos(6.*atan(q.y,q.x+.0001)+sign(p.x)*12.*t);
+  col+=mix(h,e,.45)*step(.57,gear)*step(.103,rim)*step(rim,.23);
+  col+=ice*neonLine(rim-.092,.011);
+  col+=e*neonLine(p.y+.475-.022*cos(p.x*22.)*bassHit,.005)*step(x,.97);
+  vec2 cut=abs(p-vec2(0.,.012))-vec2(1.24,.52);
+  float frame=length(max(cut,vec2(0.)))+min(max(cut.x,cut.y),0.)-.114;
+  col+=h*neonLine(frame,.011)+c*traceLine(frame-.055,.012)*step(.4,fract(13.*x+2.*t/3.141593));
+  col+=e*step(x,.25)*step(y,.115)*step(.54,fract(18.*x+t*.63661977))*.65;
+  col+=mix(h,c,.5+.5*sin(7.*x+t))*exp(-abs(frame)*4.)*.12;
+ }else{
+  float slope=.54+.26*sin(2.*t);
+  for(int j=0;j<2;j++){
+   float hand=float(j)*2.-1.;
+   float grid=p.y+hand*p.x*slope+.18*sin(2.*t);
+   float d=abs(fract(grid*3.5+.5)-.5)/3.5;
+   float chase=pow(.5+.5*cos(floor(grid*3.5+.5)*1.3-4.*t),3.);
+   col+=mix(c,ice,chase)*neonLine(d,.005+.004*bassHit)*(.22+.94*chase)*exp(-.65*x);
+  }
+  col+=h*exp(-r*2.)*(.23+.42*bassHit);
+  col+=ice*neonLine(abs(x-.79)-.62,.009)*step(y,.83)*(.27+.49*bassHit);
+ }
+ float chase=.5+.5*cos(floor(x*20.)*.64-6.*t);
+ col+=mix(c,h,chase)*neonLine(y-.934,.008)*step(.23,fract(x*20.))*(.18+.72*chase);
+ col+=ice*neonLine(r-.19-1.4*(1.-kick),.012)*kick*.55;
+ return col*(.93+.07*cos(322.*p.y))*(1.-smoothstep(2.18,2.65,x));
+}
+vec3 venueField(vec2 p,float mode,float t,vec3 cold,vec3 hot,float kick,vec4 cue,vec3 hues){
+ if(cue.z>=22. && cue.z<28.)return rocksWall(p,cue.z-22.,t,kick,hues);
+ if(cue.x<0. || cue.z<.5)return lightField(p,mode,t,cold,hot,kick);
+ float id=cue.x;
+ float v=cue.y;
+ float sense=mod(v,2.)<.5?1.:-1.;
+ float speed=1.+mod(v,4.)*.16;
+ float a=atan(p.y,p.x+.00001);
+ float r=max(.001,length(p));
+ float x=abs(p.x);
+ float y=abs(p.y);
+ float age=max(0.,cue.w);
+ float activeDrop=step(0.,cue.w);
+ float rush=activeDrop*(1.-exp(-age*1.8));
+ float beatWave=activeDrop*pow(.5+.5*cos(age*3.141593),5.);
+ float phase=t*speed*sense+v*1.54;
+ vec3 c=stageHue(hues.x);
+ vec3 h=stageHue(hues.y);
+ vec3 e=stageHue(hues.z);
+ vec3 ice=mix(c,vec3(1.),.7);
+ vec3 art=vec3(0.);
+ vec2 q=p;
+ float coverage=.6;
+ // Motion shapes are continuous even as the projection changes on a downbeat.
+ if(id<.5){
+  // Aurora. Layered pleated curtains with a bright leading edge.
+  for(int j=0;j<3;j++){
+   float k=float(j);
+   float z=p.y-.32*sin(p.x*2.6+phase+k*.48)-.14*cos(p.x*5.-phase*.7)-k*.14+.32;
+   float ribbon=pow(.5+.5*sin(p.x*112.+12.*sin(p.x*6.+phase)+z*2.),3.);
+   art+=mix(c,h,k*.47)*(haloEdge(z,48.)*.63+haloEdge(z,4.)*(.12+ribbon*.42)*smoothstep(-.07,.1,z));
+  }
+  q.y+=.09*sin(phase+p.x*2.);
+ }else if(id<1.5){
+  // Hangar. Runway gates in perspective with paired speed lines.
+  vec2 u=turn2(p,.13*sin(phase*.39));
+  float s=max(.02,boxArc(u*vec2(.59,1.)));
+  float lane=abs(fract(log(s)*1.8-phase*.7-rush)-.5);
+  float rail=abs(abs(u.y)-abs(u.x)*.59);
+  art+=mix(c,h,smoothstep(.28,1.,s))*(edgeGlow(lane,.022)+.7*edgeGlow(rail,.008))*smoothstep(.1,.37,s);
+  art+=e*edgeGlow(abs(u.y)-.24*abs(u.x),.003);
+  q=turn2(p,.13*sin(phase*.39));
+ }else if(id<2.5){
+  // Panorama. A receding mountain range of spectral scans.
+  for(int j=0;j<5;j++){
+   float k=float(j);
+   float z=x*4.+sin(k+phase*.4);
+   float ridge=.23*sin(z+phase*.43)+.13*cos(2.1*z-phase)+.035*sin(9.*z+k+phase);
+   float d=p.y-ridge*(1.+kick*.75)+.135*k-.15;
+   art+=mix(c,h,k*.24)*(.52*edgeGlow(d,.005)+.09*haloEdge(d,7.))*smoothstep(.2,.92,x);
+  }
+  art+=ice*edgeGlow(p.y+.48,.004)*smoothstep(.58,1.25,x);
+ }else if(id<3.5){
+  // Finger Club. Living iris with fine radial fibres under an almond aperture.
+  float lid=.76*(1.-pow(min(x*.66,1.),1.55));
+  float iris=.48+.05*sin(phase)+.14*kick;
+  float fibre=pow(.5+.5*cos(a*(48.+v*2.)+sin(a*17.+phase)*2.+r*7.),4.);
+  float shape=1.-smoothstep(lid-.045,lid+.005,y);
+  art+=shape*mix(c,h,.5+.5*sin(a*7.+phase))*(.21+fibre)*haloEdge(r-iris,6.);
+  float pupil=length(p*vec2(1.+mod(v,3.)*.83,1.))-.47*iris;
+  art+=ice*edgeGlow(pupil,.009)+h*edgeGlow(r-iris,.006);
+  art+=e*edgeGlow(r-iris*(.8+.09*cos(a*(v+4.)+phase)),.002);
+  art+=mix(h,c,x*.55)*edgeGlow(y-lid,.012)*(1.-smoothstep(1.35,1.55,x));
+  coverage=.08+.56*smoothstep(.05,.7,r);
+ }else if(id<4.5){
+  // Shrine. Sun disc, eclipsing steps and flared temple eaves.
+  float disc=length(p-vec2(0.,.13));
+  float lines=abs(fract((p.y+.03*sin(phase))*12.)-.5);
+  art+=mix(h,c,smoothstep(-.6,.6,p.y))*(1.-smoothstep(.54,.57,disc))*(.13+.65*edgeGlow(lines,.09));
+  art+=ice*edgeGlow(disc-.59,.006);
+  float tier=abs(fract((p.y-.19*pow(x,1.6)+.045*sin(phase))*4.)-.5);
+  art+=e*edgeGlow(tier,.018)*smoothstep(.58,.94,x);
+ }else if(id<5.5){
+  // Circular arena. A segmented radial equalizer chasing around a sunburst.
+  float spoke=floor(a*15.28);
+  float radius=.57+.12*sin(spoke*.41+phase*2.)+.26*beatWave;
+  float mask=step(.16,fract(a*15.28));
+  art+=mix(c,h,.5+.5*sin(spoke*.39+phase))*mask*(.45*haloEdge(r-radius,7.)+edgeGlow(r-radius,.019));
+  art+=ice*edgeGlow(r-.87-.04*sin(a*12.+phase*3.),.003);
+  q=turn2(p,phase*.14);
+ }else if(id<6.5){
+  // Fossil. Interlocking ribs sweep up a curved spine.
+  float spine=p.y-.15*sin(x*3.-phase);
+  float bone=x+.38*spine*spine+.09*sin(spine*4.-phase);
+  float segments=abs(fract(bone*4.-phase*.23)-.5);
+  art+=mix(c,h,smoothstep(0.,.85,abs(spine)))*edgeGlow(segments,.045)*smoothstep(.29,.78,x)*(1.-smoothstep(.65,1.,abs(spine)));
+  art+=ice*.64*edgeGlow(spine,.012)*smoothstep(.21,.5,x);
+  q.y+=.08*sin(x*3.-phase);
+ }else if(id<7.5){
+  // Portal. Gravitational lens with a corkscrew star tunnel.
+  float twist=a-log(.12+r)*2.7+phase;
+  float streak=abs(fract(twist*3.82)-.5);
+  float lane=fract(log(.012+r)*1.85-phase*.85);
+  art+=mix(c,h,lane)*edgeGlow(streak,.014)*(.22+.78*lane)*smoothstep(.22,.45,r);
+  art+=ice*edgeGlow(r-.34-.15*kick,.008);
+  q=turn2(p,sense*.44/(.42+r)+phase*.22);
+ }else if(id<8.5){
+  // Cathedral. Stained glass, lobed arches and a rotating rosette.
+  float petals=6.+mod(v,4.)*2.;
+  float facet=cos(a*petals+phase*.51);
+  float d=r-.63-.17*facet;
+  art+=mix(c,h,.5+.5*facet)*(edgeGlow(d,.012)+.34*haloEdge(d,8.));
+  art+=ice*edgeGlow(r-.59+.16*facet,.004);
+  art+=e*edgeGlow(x-.92+.59*pow(max(0.,p.y+.03),1.65),.013);
+  q=turn2(p,phase*.09);
+ }else if(id<9.5){
+  // Warehouse. Parallax rail lattice, running molten seams.
+  vec2 uv=vec2(x*.71,p.y+.07*sin(phase+x*4.));
+  uv.x+=abs(uv.y)*.44;
+  vec2 cell=abs(fract(uv*vec2(5.,4.)+vec2(phase*.24,0.))-.5);
+  float grid=min(cell.x,cell.y);
+  float trace=pow(.5+.5*cos(x*8.+p.y*5.-phase*3.),4.);
+  art+=mix(h,c,trace)*edgeGlow(grid,.016)*(.19+trace)*smoothstep(.3,.81,x);
+  art+=ice*edgeGlow(y-.72+.08*sin(x*6.+phase),.002);
+ }else if(id<10.5){
+  // Prism. Refracted triangular light folded into a crystal.
+  vec2 u=turn2(p,.27*sin(phase));
+  float tri=max(-u.y,.866*abs(u.x)+.5*u.y);
+  float planes=abs(fract(tri*4.6-phase*.39)-.5);
+  art+=mix(c,h,.5+.5*sin(a*3.+phase))*edgeGlow(planes,.025)*smoothstep(.12,.38,tri);
+  art+=ice*edgeGlow(tri-.45-.09*kick,.008);
+  q.x=abs(q.x);
+ }else if(id<11.5){
+  // Bunker. A bank of rotating octagonal blast doors.
+  vec2 u=abs(turn2(p,phase*.21));
+  float bolt=max(max(u.x,u.y),.7071*(u.x+u.y));
+  float band=abs(fract(bolt*4.-phase*.34)-.5);
+  float tooth=smoothstep(-.4,-.17,sin(a*16.+phase*2.));
+  art+=mix(h,c,tooth)*edgeGlow(band,.052)*(.19+.81*tooth)*smoothstep(.22,.43,r);
+  art+=ice*edgeGlow(bolt-.69,.01);
+ }else{
+  // Halo. A solar corona combed by the magnetic field.
+  float flare=sin(19.*a+sin(7.*a+phase)*4.+phase);
+  float surface=.66+.04*flare+.055*cos(a*8.-phase)+.08*beatWave;
+  art+=mix(c,h,.5+.5*flare)*(edgeGlow(r-surface,.009)+.69*haloEdge(r-surface,10.));
+  art+=ice*edgeGlow(r-.56,.007);
+  art+=e*haloEdge(r-surface-.13,5.)*pow(.5+.5*sin(42.*a+phase*2.+r*9.),6.)*.47;
+ }
+ // Project the song motif through the venue. The drop's first beat radiates
+ // from the centre, then the light breaks up into moving constellations.
+ float drift=activeDrop*.06*sin(age*1.570796);
+ q=turn2(q,drift*sense);
+ vec3 base=lightField(q,mode,t,c,h,kick);
+ if(activeDrop>.5 || cue.z>1.5){
+  float printId=cue.z>1.5?cue.z-2.:mod(v,4.);
+  // Both the subject and its secondary animation follow deck time.
+  float stamp=t*.88+sense*.18+id*.251;
+  // Drive the side panels with a second, slower rhythm. Keep the subject
+  // clear in the centre even on a narrow camera and at maximum intensity.
+  float family=mod(printId,4.);
+  float chapter=sin(age*.785398+id);
+  float travel=stamp+activeDrop*(.13*chapter+.22*sin(age*1.5708));
+  vec3 surround=vec3(0.);
+  if(family<.5){
+   vec2 uv=vec2(x,y);
+   for(int j=0;j<3;j++){
+    uv+=.154*sin(uv.yx*(3.+float(j))+vec2(travel,-travel)+printId);
+    float caustic=abs(sin(9.*uv.x+sin(8.*uv.y)+travel));
+    surround+=mix(c,e,float(j)*.5)*exp(-caustic*6.)*.58;
+   }
+  }else if(family<1.5){
+   float strip=floor(x*26.);
+   float vu=.24+.24*sin(strip*.38-travel*3.)+.21*cos(strip*1.35+travel*2.);
+   float cells=boxArc(fract(p*vec2(26.,17.))-.5);
+   surround=mix(h,c,abs(y))*(1.-smoothstep(.28,.41,cells))*(1.-smoothstep(vu,vu+.06,abs(y)-.21*kick));
+   surround+=e*neonLine(y-.12*sin(24.*x+travel)*cos(x*9.-travel),.003);
+  }else if(family<2.5){
+   vec2 folded=abs(turn2(vec2(x,y),.23*sin(travel)));
+   float rail=fract((folded.x+.76*folded.y)*4.5-travel*1.73);
+   surround=mix(c,h,rail)*traceLine(rail-.5,.027)+e*pow(rail,6.)*.53;
+  }else{
+   float spine=abs(y)-.38*sin(6.*x-travel);
+   float pinion=fract(6.*x-1.23*spine*spine+travel);
+   surround=mix(e,c,smoothstep(-.5,.5,spine))*(traceLine(pinion-.43,.025)+.35*pow(pinion,6.));
+  }
+  float push=min(1.,kick+.32*beatWave);
+  vec3 plate;
+  if(printId<3.5)plate=concertPrint(p,printId,stamp,push,c,h,e);
+  else plate=bassGallery(p,printId,stamp,push,c,h,e);
+  float wings=smoothstep(1.15,1.91,x);
+  float sideFade=smoothstep(1.03,1.55,x);
+  float ripple=exp(-abs(r-.26-2.1*rush)*19.)*activeDrop*exp(-age*1.9);
+  return plate*(1.+.19*beatWave)+base*(.021+.12*wings)+art*(.047+.36*wings)
+     +surround*sideFade*(.44+.28*beatWave)+ice*.48*ripple;
+ }
+ float spoke=abs(fract(a*(9.+v)+phase*.11)-.5);
+ float streaks=haloEdge(spoke,25.)*smoothstep(.35,1.,r)*haloEdge(r-.48-rush*1.5,2.7);
+ return base*coverage+art*(.61+.21*activeDrop+.16*beatWave)+ice*streaks*activeDrop;
+}
+// END SHARED
+void fragment(){
+ vec2 q=(UV-.5)*vec2(2.64,-1.)*2.;
+ float t=clock*.392699;
+ if(mirror_x) q.x=abs(q.x);
+ q.y-=.018*lift;
+ q=turn2(q,clamp(-spin*.042,-.06,.06));
+ q/=1.+min(.076,.028*hit+.034*bloom+.014*bass);
+ vec3 col=venueField(q,motif,t,ink,fire,bloom,direction,cue_hues);
+ if(blend_art>.001)col=mix(col,venueField(q,next_art,t,ink,fire,bloom,direction,cue_hues),blend_art);
+ float wings=abs(q.x);
+ float side=abs(q.y+.16*sin(wings*6.-t*1.34)+.16*cos(wings*2.+t));
+ float comb=sin((side+.05*sin(wings*5.+t))*19.+t);
+ if(direction.z<22.) col+=(ink*edgeGlow(comb,.018)*.19+fire*edgeGlow(side,.005)*.58)*smoothstep(.68,1.13,wings);
+ col=mix(vec3(dot(col,vec3(.213,.715,.072))),col,saturation);
+ ALBEDO=max(vec3(0.),col)*power*(1.04+.24*hit+.32*bloom);
+}

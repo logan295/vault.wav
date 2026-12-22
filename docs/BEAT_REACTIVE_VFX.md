@@ -1,0 +1,11 @@
+# Beat-reactive VFX · desktop 0.1.5
+
+Run Song Show / Auto Show uses the same authored-or-detected source-time drop schedule as the lasers. Generative visuals remain visible between heavy-drop windows. On a drop, a warmed video texture replaces them; a decoded fallback remains visible during loading or decode failure. Current and next video decoders are pooled across shaped screen meshes. Video selection changes at drop boundaries, not on ordinary beats; seeking restores the source-time selection.
+
+Visuals → Auto on heavy drops enables this behavior. Auto drop bank offers Curated mix (22 Mantissa additions interleaved with all four KETAMIND clips) and KETAMIND only. Selecting an individual video holds that clip across drops. Manual pattern and color choices remain independent. Freeze holds the current surface, video and effect; pause stops envelopes and playback; blackout suppresses output.
+
+Every video material, including imported clips, responds to the shared beat phase, sampled bass band, attacks and drop envelope with bounded zoom, brightness and chromatic separation. KETAMIND also uses four distinct heavy-drop transformations selected deterministically by drop ordinal. Mono Funk stays monochrome. KETAMIND's authored 120 BPM grid follows musical tempo; other clips without a declared BPM retain their original internal timing while the reactive treatment follows the beat. Decoder speed follows pitched transport separately from source-time phase integration.
+
+Local and detached output receive the same drop schedule, analysis bands, bank and playback samples. Authored drop markers/cues remain authoritative; automatic detection is a fallback and depends on track analysis.
+
+Verification: `scripts/check-vfx-audio.mjs`, `scripts/check-ketamind-iterations.mjs`, `scripts/check-laser-renderer.mjs`; TypeScript and focused ESLint. The actual React Three Fiber material and automatic fallback were exercised in Chrome for cold loads, pooled prewarming, beat/bass envelopes, exact boundary swaps, seeking, freeze, manual hold, pause, zero-power blackout, decoder cleanup and pitched transport. Reports are under `work/reactive-vfx/`. The ArenaLasers body is byte-identical to the 0.1.4 saved baseline.

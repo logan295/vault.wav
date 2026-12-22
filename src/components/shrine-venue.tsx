@@ -1,3 +1,4 @@
+import {ModernVenueDressing} from "./modern-venue-dressing";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -106,6 +107,7 @@ export function ShrineVenue({ambient = .12,power,colors,pattern,speed,movement,h
   const arch=useMemo(()=>{const curve=new THREE.EllipseCurve(0,0,15.2,5.5,0,Math.PI,false,0);return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curve.getPoints(40).map(p=>new THREE.Vector3(p.x,p.y,0))),48,.12,8,false);},[]);
   useEffect(()=>()=>arch.dispose(),[arch]);
   return <group>
+    <ModernVenueDressing kind="shrine"/>
     <hemisphereLight args={["#a5b0bd","#312c29",ambient*.7]} />
     <pointLight position={[0,10,1]} color="#ffe1a4" intensity={ambient*24} distance={40} decay={2} />
     <mesh rotation={[-Math.PI/2,0,0]} position={[0,-.05,6]} receiveShadow><planeGeometry args={[31,49]} /><meshStandardMaterial map={wood} bumpMap={wood} bumpScale={.012} color="#b7a18a" roughness={.67} metalness={.08} /></mesh>

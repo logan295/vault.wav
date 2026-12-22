@@ -1,3 +1,4 @@
+import {conditionalJson} from "@/lib/local-audio/conditional-json";
 import { z } from "zod";
 import { assertLocalRequest } from "@/lib/local-audio/library";
 import { createPlaylist, readPlaylists } from "@/lib/local-audio/playlists";
@@ -5,7 +6,7 @@ import { createPlaylist, readPlaylists } from "@/lib/local-audio/playlists";
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  try { assertLocalRequest(request); return Response.json({ playlists: await readPlaylists() }); }
+  try { assertLocalRequest(request); return conditionalJson(request,{ playlists: await readPlaylists() }); }
   catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Could not read playlists." }, { status: 403 }); }
 }
 

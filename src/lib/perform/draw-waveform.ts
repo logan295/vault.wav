@@ -1,3 +1,4 @@
+export type WaveformStyle = "rgb" | "three-band" | "blue" | "rekordbox-rgb";
 export type FrequencyPeaks = {
   full: number[];
   low: number[];
@@ -14,7 +15,7 @@ export function waveformBucket(sampleRate: number, span: number, pixels: number)
 }
 export function waveformColor(low: number, mid: number, high: number) {
   const total = Math.max(0.01, low, mid, high);
-  return `rgb(${Math.min(255, Math.round(35 + 220 * (low / total) ** 2))},${Math.min(255, Math.round(35 + 220 * (mid / total) ** 2))},${Math.min(255, Math.round(40 + 215 * (high / total) ** 2))})`;
+  return `rgb(${Math.min(255, Math.round(255 * (low / total) ** 2))},${Math.min(255, Math.round(255 * (mid / total) ** 2))},${Math.min(255, Math.round(255 * (high / total) ** 2))})`;
 }
 /** Cache audio-anchored raster tiles. Playback only translates existing pixels. */
 export function drawWaveform(
@@ -27,6 +28,8 @@ export function drawWaveform(
   width: number,
   height: number,
   pixelRatio = 1,
+  style: WaveformStyle = "rgb",
+  overviewPeaks: number[] | null = null,
 ) {
   c.clearRect(0, 0, width, height);
   if (width <= 0 || height <= 0 || span <= 0) return;
@@ -36,14 +39,22 @@ export function drawWaveform(
     cache.set(buffer, entry);
   }
   const samples = buffer.getChannelData(0);
-  const bucket = waveformBucket(buffer.sampleRate, span, width * pixelRatio);
+  // RGB is rasterized at exactly one source texel per physical display pixel.
+  // Subpixel texture scaling was changing every fine column on every frame.
+  const pixelLocked = true;
+  const bucket = pixelLocked
+    ? Math.max(.000001, buffer.sampleRate * span / (width * pixelRatio))
+    : waveformBucket(buffer.sampleRate, span, width * pixelRatio);
   const tileSeconds = TILE_WIDTH * bucket / buffer.sampleRate;
-  const rasterHeight = Math.ceil(height * pixelRatio);
+  const rasterHeight = Math.max(4,Math.round(height * pixelRatio / 4)*4);
   const firstTile = Math.max(0, Math.floor(start / tileSeconds));
   const lastTile = Math.min(Math.ceil(samples.length / (bucket * TILE_WIDTH)) - 1, Math.floor((start + span) / tileSeconds));
-  c.imageSmoothingEnabled = false;
+  // Native-size RGB blits move whole device pixels. The waveform texture itself
+  // stays identical while playing; smoothing remains available for other scales.
+  c.imageSmoothingEnabled = !pixelLocked;
+  c.imageSmoothingQuality = 'high';
   for (let tile = firstTile; tile <= lastTile; tile++) {
-    const key = `${bucket}:${rasterHeight}:${color}:${tile}`;
+    const key = `${style}:${bucket}:${rasterHeight}:${color}:${tile}`;
     let image = entry.tiles.get(key);
     if (!image) {
       image = document.createElement('canvas');
@@ -51,18 +62,71 @@ export function drawWaveform(
       image.height = rasterHeight;
       const context = image.getContext('2d');
       if (!context) continue;
-      for (let x = 0; x < TILE_WIDTH; x++) {
+      const amplitudes=new Float32Array(TILE_WIDTH+4);
+      for (let x = -2; x < TILE_WIDTH + 2; x++) {
         const offset = (tile * TILE_WIDTH + x) * bucket;
-        if (offset >= samples.length) break;
-        let peak = 0;
-        for (let sample = offset; sample < Math.min(samples.length, offset + bucket); sample++) peak = Math.max(peak, Math.abs(samples[sample]));
-        const h = Math.max(1, peak * rasterHeight * 0.82);
+        if (offset < 0 || offset >= samples.length) continue;
+        let peak = 0, square = 0, countSamples = 0;
+        const summary = bands?.full || overviewPeaks;
+        if (bucket >= 256 && summary?.length) {
+          // Overview/zoomed-out frames consume cached peaks, never millions of PCM reads on the UI thread.
+          const first=Math.min(summary.length-1,Math.floor(offset/samples.length*summary.length));
+          const last=Math.min(summary.length-1,Math.ceil((offset+bucket)/samples.length*summary.length));
+          for(let bin=first;bin<=last;bin++){const v=summary[bin]||0;peak=Math.max(peak,v);square+=v*v;countSamples++;}
+        } else {
+          for (let sample = Math.floor(offset); sample < Math.min(samples.length,Math.ceil(offset+bucket)); sample++) {const v=samples[sample];peak=Math.max(peak,Math.abs(v));square+=v*v;countSamples++;}
+        }
+        // Preserve transient edges without the old 4 ms peak dilation or glow.
+        const amplitude=peak*.4+Math.sqrt(square/Math.max(1,countSamples))*Math.SQRT2*.6;
+        amplitudes[x+2]=amplitude;
+      }
+      for(let x=0;x<TILE_WIDTH;x++){
+        const offset=(tile*TILE_WIDTH+x)*bucket;
+        if(offset>=samples.length)break;
+        // A centered, source-anchored low-pass removes one-column RGB flicker.
+        // The overlap is calculated beyond tile edges so there are no seams or temporal trails.
+        const amplitude=pixelLocked
+          ? (amplitudes[x]+4*amplitudes[x+1]+6*amplitudes[x+2]+4*amplitudes[x+3]+amplitudes[x+4])/16
+          : amplitudes[x+2];
+        const h=Math.max(1,Math.min(.92,amplitude)*rasterHeight*.94);
         context.fillStyle = color;
         if (bands) {
           const bin = Math.min(bands.full.length - 1, Math.floor((offset + bucket / 2) / samples.length * bands.full.length));
           context.fillStyle = waveformColor(bands.low[bin] || 0, bands.mid[bin] || 0, bands.high[bin] || 0);
         }
-        context.fillRect(x, Math.floor((rasterHeight - h) / 2), 1, Math.ceil(h));
+        if ((style==='rgb'||style==='rekordbox-rgb') && bands) {
+          const bin = Math.min(bands.full.length - 1, Math.floor((offset + bucket / 2) / samples.length * bands.full.length));
+          // Smooth spectral energy over a fixed 100 ms of source audio, never
+          // relative to the moving viewport. Fast single-bin color noise is
+          // removed while kicks, builds and section colors remain anchored.
+          const radius=Math.max(1,Math.round(.05*bands.full.length/buffer.duration));
+          const from=Math.max(0,bin-radius),to=Math.min(bands.full.length-1,bin+radius);
+          const energy=[0,0,0];
+          for(let b=from;b<=to;b++){energy[0]+=bands.low[b]||0;energy[1]+=bands.mid[b]||0;energy[2]+=bands.high[b]||0;}
+          const count=to-from+1;for(let b=0;b<3;b++)energy[b]/=count;
+          // A single opaque RGB mixture per source column preserves spectral hue.
+          // Stacking three additive envelopes made their entire shared core white.
+          // RGB describes spectral colour across a single envelope, rather than
+          // painting three red/green/blue nested stripes through every transient.
+          const total=Math.max(.01,energy[0]+energy[1]+energy[2]);
+          context.fillStyle=style==='rekordbox-rgb'
+            ? `rgb(${Math.round(255*Math.sqrt(energy[0]/total))},${Math.round(255*Math.sqrt(energy[1]/total))},${Math.round(255*Math.sqrt(energy[2]/total))})`
+            : waveformColor(energy[0],energy[1],energy[2]);
+          context.fillRect(x,(rasterHeight-h)/2,1,Math.max(1,h));
+
+        } else if (style === 'three-band') {
+          const bin=bands?Math.min(bands.full.length-1,Math.floor((offset+bucket/2)/samples.length*bands.full.length)):0;
+          const low=bands?.low[bin]||0, mid=bands?.mid[bin]||0, high=bands?.high[bin]||0;
+          // Blue outer body, amber bass envelope and bright high-frequency detail
+          // match the three-band reference without a permanent fabricated core.
+          const sum=Math.max(.01,low+mid+high);
+          const bass=h*Math.min(1,1.4*low/sum), core=h*Math.min(1,Math.pow(high/sum,1.5));
+          context.fillStyle='#155ee5';context.fillRect(x,(rasterHeight-h)/2,1,h);
+          if(bands){context.fillStyle='#efa82d';context.fillRect(x,(rasterHeight-bass)/2,1,bass);context.fillStyle='#f1f4f6';context.fillRect(x,(rasterHeight-core)/2,1,core);}
+        } else {
+          if(style==='blue')context.fillStyle='#479ae7';
+          context.fillRect(x, Math.floor((rasterHeight - h) / 2), 1, Math.ceil(h));
+        }
       }
       entry.tiles.set(key, image);
       if (entry.tiles.size > MAX_TILES) entry.tiles.delete(entry.tiles.keys().next().value!);
@@ -71,8 +135,15 @@ export function drawWaveform(
       entry.tiles.delete(key);
       entry.tiles.set(key, image);
     }
-    const left = (tile * tileSeconds - start) / span * width;
-    const tileWidth = tileSeconds / span * width;
+    const left = pixelLocked
+      ? (tile * TILE_WIDTH - Math.round(start * buffer.sampleRate / bucket)) / pixelRatio
+      : (tile * tileSeconds - start) / span * width;
+    const tileWidth = pixelLocked ? TILE_WIDTH / pixelRatio : tileSeconds / span * width;
     c.drawImage(image, left, 0, tileWidth, height);
   }
+}
+
+/** The ruler and waveform translate by the same physical pixel on every frame. */
+export function waveformAlignedStart(start:number,span:number,width:number,ratio:number){
+  const pixels=width*ratio;return pixels>0&&span>0?Math.round(start/span*pixels)/pixels*span:start;
 }

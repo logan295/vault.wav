@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {visualLookAt,DROP_LOOK_ORDER} from '../src/lib/vfx/drop-visuals.ts';
+import {showDropSchedule} from '../src/lib/local-audio/show-drop-timing.ts';
+const drops=[10,30,60];
+assert.deepEqual(visualLookAt(9.99,drops,120),{from:2,to:2,mix:1,drop:null});
+assert.deepEqual(visualLookAt(10,drops,120),{from:2,to:20,mix:0,drop:10});
+assert.equal(visualLookAt(10.5,drops,120).mix,.5);
+assert.equal(visualLookAt(11,drops,120).mix,1);
+assert.equal(visualLookAt(30,drops,120).to,21);
+assert.equal(visualLookAt(10.5,drops,120).to,20,'seeking backwards restores the earlier look');
+assert.equal(visualLookAt(10.5,drops,60).mix,.25,'crossfade length follows tempo');
+assert.equal(new Set(DROP_LOOK_ORDER).size,24);
+assert.deepEqual(showDropSchedule([10.04,20.22,30.1],[10.1,30.4],120,0,100),[10.1,30.4]);
+assert.deepEqual(showDropSchedule([10.04,20.22],[],120,0,100),[10,20.22]);
+assert.deepEqual(showDropSchedule([NaN,100],[0,-1,20,20.01],120,0,50),[0,20]);
+console.log('PASS: drop-leading-edge changes, beat-length crossfades, seek recovery, no repeated looks, saved drop precedence and conservative onset/grid alignment.');

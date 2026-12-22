@@ -1802,12 +1802,26 @@ var SoundTouchProcessorBase = class extends AudioWorkletProcessor {
 	constructor(processorLabel, pipeOptions) {
 		super();
 		this.processorLabel = processorLabel;
+		this._pipeOptions = pipeOptions;
 		this._pipe = new SoundTouch(pipeOptions);
 		this._samples = new Float32Array(256);
 		this._outputSamples = new Float32Array(256);
 		const port = this.port;
 		if (port !== void 0) port.onmessage = (event) => {
 			const message = event.data;
+			// .womp transport discontinuity: discard the previous cue's buffered audio.
+			if (message.type === "womp-reset") {
+				const strategy = this._pipe.interpolationStrategy;
+				const params = this._pipe.interpolationStrategyParams;
+				// The library's clear() leaves algorithm history in its stretch adapter.
+				// Reconstruct only on a transport discontinuity, never in steady playback.
+				this._pipe = new SoundTouch({...this._pipeOptions, interpolationStrategy:strategy});
+				this._pipe.setInterpolationStrategyParams(params);
+				if (this._runtimeStretchParameters) this._pipe.setStretchParameters(this._runtimeStretchParameters);
+				this._samples.fill(0);
+				this._outputSamples.fill(0);
+				return;
+			}
 			if (message.type === "set-interpolation-strategy") {
 				this._pendingInterpolationStrategy = message.strategy;
 				return;
@@ -1816,7 +1830,7 @@ var SoundTouchProcessorBase = class extends AudioWorkletProcessor {
 				this._pendingInterpolationStrategyParams = message.params;
 				return;
 			}
-			if (message.type === "set-stretch-parameters") this._pendingStretchParameters = message.params;
+			if (message.type === "set-stretch-parameters") {this._runtimeStretchParameters = {...this._runtimeStretchParameters, ...message.params};this._pendingStretchParameters = message.params;}
 		};
 	}
 	/**

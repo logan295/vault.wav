@@ -2,37 +2,54 @@
 export function arenaDrops(low: number[], full: number[], duration: number, bpm = 120): number[] {
   if (!low.length || !full.length || !Number.isFinite(duration) || duration <= 0) return [];
 
-  const interval = .025;
-  const count = Math.ceil(duration / interval);
-  const bass = new Float32Array(count + 1);
-  const energy = new Float32Array(count + 1);
-  for (let bin = 0; bin < count; bin++) {
-    const from = bin * interval / duration;
-    const to = Math.min(1, (bin + 1) * interval / duration);
-    bass[bin + 1] = bass[bin] + windowMean(low, from, to);
-    energy[bin + 1] = energy[bin] + windowMean(full, from, to);
+  const bassPeak=low.reduce((peak,value)=>Math.max(peak,Number.isFinite(value)?value:0),0);
+  const energyPeak=full.reduce((peak,value)=>Math.max(peak,Number.isFinite(value)?value:0),0);
+  const tempo=Number.isFinite(bpm)&&bpm>0?bpm:120;
+  const interval=Math.max(.005,Math.min(.02,duration/low.length));
+  const count=Math.ceil(duration/interval);
+  const bass=new Float64Array(count+1),energy=new Float64Array(count+1);
+  for(let bin=0;bin<count;bin++){
+    bass[bin+1]=bass[bin]+windowMean(low,bin*interval/duration,Math.min(1,(bin+1)*interval/duration));
+    energy[bin+1]=energy[bin]+windowMean(full,bin*interval/duration,Math.min(1,(bin+1)*interval/duration));
   }
-
-  const drops: number[] = [];
-  for (let bin = 80; bin + 80 < count; bin++) {
-    const onset = (bass[bin + 4] - bass[bin]) / 4;
-    const recent = (bass[bin] - bass[bin - 8]) / 8;
-    const before = (bass[bin - 4] - bass[bin - 40]) / 36;
-    const after = (bass[bin + 28] - bass[bin]) / 28;
-    const energyRise = (energy[bin + 16] - energy[bin]) / 16 - (energy[bin] - energy[bin - 32]) / 32;
-    // A single kick or fill is not a drop: require a sustained phrase-level return.
-    const beforePhrase = (bass[bin - 8] - bass[bin - 80]) / 72;
-    const afterPhrase = (bass[bin + 80] - bass[bin]) / 80;
-    const sustained = afterPhrase - beforePhrase > .1 && afterPhrase > beforePhrase * 1.22;
-    if (sustained && onset > .44 && onset - recent > .14 && after - before > .15 && energyRise > .045) {
-      // Anchor to the first rising bin inside the short attack window.
-      let edge = bin;
-      while (edge < bin + 3 && bass[edge + 1] - bass[edge] < recent + .1) edge++;
-      drops.push(edge * interval);
-      bin += Math.round((960 / (Number.isFinite(bpm) && bpm > 0 ? bpm : 120)) / interval);
+  const mean=(values:Float64Array,a:number,b:number)=>{const first=Math.max(0,Math.floor(a)),last=Math.min(count,Math.ceil(b));return last>first?(values[last]-values[first])/(last-first):0;};
+  const bins=(seconds:number)=>seconds/interval;
+  const candidates:{at:number;strength:number}[]=[];
+  for(let bin=Math.ceil(bins(1.6));bin+bins(1.2)<count;bin++){
+    const prior=mean(bass,bin-bins(1.5),bin-bins(.08));
+    const recent=mean(bass,bin-bins(.06),bin);
+    const onset=mean(bass,bin,bin+bins(.045));
+    const after=mean(bass,bin,bin+bins(1.2));
+    const tail=mean(bass,bin+bins(.25),bin+bins(1.2));
+    const rise=mean(energy,bin,bin+bins(.35))-mean(energy,bin-bins(.8),bin);
+    const phrasePrior=mean(bass,bin-bins(480/tempo),bin-bins(.08));
+    const phraseAfter=mean(bass,bin+bins(.08),bin+bins(480/tempo));
+    const phraseRise=mean(energy,bin,bin+bins(480/tempo))-mean(energy,bin-bins(480/tempo),bin-bins(.08));
+    const structural=phraseAfter>phrasePrior*1.3&&phraseAfter-phrasePrior>Math.max(.045,bassPeak*.16,phrasePrior*.3)&&phraseRise>Math.max(.035,energyPeak*.12);
+    // Relative thresholds retain quieter mastered tracks; sustained contrast rejects single kicks.
+    if(structural&&tail>prior+Math.max(.035,prior*.1)&&onset>Math.max(.16,prior*1.3)&&onset-recent>Math.max(.065,prior*.24)&&after-prior>Math.max(.065,prior*.17)&&after>prior*1.2&&(rise>.025||(onset>prior*2.2&&after>prior*1.8))){
+      // Resolve the first transient in the candidate window instead of using its averaged timestamp.
+      let edge=bin;const threshold=recent+(onset-recent)*.25;
+      while(edge<bin+Math.ceil(bins(.045))&&bass[edge+1]-bass[edge]<threshold)edge++;
+      const at=edge*interval;
+      // Rank complete phrase returns before suppressing nearby less prominent fills.
+      const longPrior=mean(bass,bin-bins(960/tempo),bin);
+      const longAfter=mean(bass,bin,bin+bins(960/tempo));
+      const strength=(phraseAfter-phrasePrior)*.38+phraseRise*.25+
+        (longAfter-longPrior)*.17+(onset-recent)*.1+phraseAfter*.1;
+      candidates.push({at,strength});
+      bin=Math.max(bin,edge-1);
     }
   }
-  return drops;
+  const drops:number[]=[];
+  candidates.sort((a,b)=>b.strength-a.strength);
+  const best=candidates[0]?.strength??0;
+  const spacing=Math.max(3,15.5*60/tempo);
+  for(const {at,strength} of candidates){
+    if(strength<best*.57)break;
+    if(drops.every(prev=>Math.abs(at-prev)>=spacing))drops.push(at);
+  }
+  return drops.sort((a,b)=>a-b);
 }
 
 function windowMean(values: number[], from: number, to: number) {

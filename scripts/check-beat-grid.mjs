@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+const {gridTicks,drawBeatGrid}=await import('../src/lib/perform/beat-grid.ts');
+const ticks=gridTicks(.125,.5,0,4.2);
+assert.deepEqual(ticks.slice(0,5).map(t=>[t.time,t.bar,t.label]),[[.125,true,'1.1'],[.625,false,'1.2'],[1.125,false,'1.3'],[1.625,false,'1.4'],[2.125,true,'2.1']]);
+const wide=gridTicks(0,.5,0,500);assert.ok(wide.every(t=>t.bar));assert.ok(wide.length<=400);
+assert.deepEqual(gridTicks(0,0,0,10),[]);
+const calls=[];const c={fillStyle:'',fillRect(...v){calls.push([this.fillStyle,...v]);},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},fillText(){},measureText(text){return {width:text.length*7};}};
+drawBeatGrid(c,.125,.5,0,2,1000,82,2);
+assert.equal(calls.filter(v=>v[0]==='#ffffffb0'&&v[3]===.5&&v[4]===68).length,1);
+assert.equal(calls.filter(v=>v[0]==='#ffffff65'&&v[3]===.5&&v[4]===68).length,3);
+console.log('PASS: thin reference grey beat lines + red bar caps, bar.beat labels, source anchor, bounded zoomed-out grids, DPR-aware grid rendering.');
