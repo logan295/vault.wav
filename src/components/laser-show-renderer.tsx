@@ -48,6 +48,7 @@ import { Camera, ExternalLink, Gauge, Lightbulb, Monitor, ScanLine, Sparkles as 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, Suspense } from "react";
 import * as THREE from "three";
 import { useLiveShow } from "./use-live-show";
+import { useSystemShowAudio } from "./use-system-show-audio";
 import { LiveInputControls } from "./live-input-controls";
 import { useLocalPlayback, type PlaybackSample } from "./local-playback-provider";
 import {dropSourcesFor,type DropVfxBank} from "@/lib/vfx/drop-bank";
@@ -478,7 +479,11 @@ function useStageClock(props: StageProps) {
     const sample = getPlayback?.() ?? inlineSample?.current ?? playbackSample;
     const time = playbackTimeAt(sample,songTime,performance.timeOrigin+performance.now(),playing,duration,timingTrim);
     const beat = Math.max(0, time - beatOffset) * bpm / 60;
-    const drop = activeDropAt(time,bpm,arenaDropTimes,dropBars);
+    const signal = sample?.systemAudio;
+    const impactTime = signal?.impactAt;
+    const drop = signal
+      ? (impactTime != null && time - impactTime < dropBars * 240 / bpm ? impactTime : undefined)
+      : activeDropAt(time,bpm,arenaDropTimes,dropBars);
     const dropBeat = drop === undefined ? null : (time - drop) * bpm / 60;
     let low = 0;
     let high = arenaAttackTimes.length;
@@ -488,26 +493,30 @@ function useStageClock(props: StageProps) {
       else high = middle;
     }
     const sinceAttack = time - (arenaAttackTimes[low - 1] ?? -Infinity);
-    const onset = playing ? Math.exp(-sinceAttack * 13) : 0;
+    const onset = playing ? signal?.hit ?? Math.exp(-sinceAttack * 13) : 0;
     const manual = arenaCues.some((cue) => beat >= cue.beat && beat - cue.beat < .15) ? .9 : 0;
-    const pulse = time < beatOffset ? 0 : Math.exp(-(beat % 1) * 12) * .65;
+    const pulse = signal || time < beatOffset ? 0 : Math.exp(-(beat % 1) * 12) * .65;
     const attackAge=dropBeat===null?Infinity:Math.max(0,dropBeat-.020*bpm/60);
     const attack = Math.exp(-attackAge * 4);
     const currentCue = songCueAt(songProgram, time);
     const manualLook=laserPreview?{...laserPreview,power:laserPreview.on?laserPreview.power:0}:(patternOverride!==null||Object.values(zonePatterns).some(value=>value!==null))?null:laserCueAt(laserTimeline,time);
-    const releaseLevel = blackout ? 0 : deskFlash ? 1 : laserReleaseAt(laserRelease, time, bpm, arenaDropTimes, currentCue?.section, dropBars);
+    const releaseLevel = blackout ? 0 : deskFlash ? 1 : signal && laserRelease !== "off" && playing
+      ? laserRelease === "open" ? 1 : dropBeat !== null ? .68 + .32 * signal.bass : laserRelease === "arrangement" ? signal.bass * .55 : 0
+      : laserReleaseAt(laserRelease, time, bpm, arenaDropTimes, currentCue?.section, dropBars);
     const laserLevel = (manualLook?(blackout||laserRelease==="off"?0:manualLook.power):releaseLevel) * (1 + Math.exp(-attackAge * 2) * dropPunch);
     const scanner=scannerMotionAt(time,bpm,arenaDropTimes,manualLook?.speed??laserSpeed,scannerProfile,dropSway);
     scanner.phase -= beatOffset*bpm/60*(manualLook?.speed??laserSpeed)*(scannerProfile==="fixed"?1:.45);
     const score=showScoreAt(time,bpm,beatOffset,arenaDropTimes,currentCue?.section,dropBars);
-    const liveFeatures=featuresAt(bands,duration>0?time/duration:0,duration);
+    const liveFeatures=signal ?? featuresAt(bands,duration>0?time/duration:0,duration);
     const showEnvelope=performanceEnvelopeAt(time,bpm,beatOffset,arenaDropTimes,currentCue,liveFeatures.energy,liveFeatures.bass,lightContrast,playing,dropBars);
     const following=!deskFlash;
     const followLasers=following && !manualLook && laserRelease!=="open";
     if(following && !blackout)openingPulse=showEnvelope.impact*.8;
 
-    const media=dropMediaAt(time,arenaDropTimes,bpm,AUTO_DROP_SOURCES.length,dropBars);
-    Object.assign(arenaFrame.current, {lightOptic,beamZoom,beamFocus,opticSpeed,haze,lightGain:following?showEnvelope.lightGain:1,fanGain,screenGain:following?showEnvelope.screenGain:1,transportRate:sample?.rate??1,bass:liveFeatures.bass,energy:liveFeatures.energy,mids:liveFeatures.mids,highs:liveFeatures.highs,mediaIndex:media.index,mediaDropCount:media.dropCount,mediaTime:media.time,mediaActive:media.active, score:directedVisuals?score:undefined,autoLaserColors:laserColors.length?undefined:score.palette,autoLightColors:lightColors.length?undefined:score.palette,showStyle,lightDepth,lightContrast,scannerPhase:scanner.phase,scannerSway:scanner.sway,realisticLasers, cut:followLasers&&showEnvelope.cut,build:showEnvelope.build, laserLevel:followLasers?laserLevel*showEnvelope.laserGain:laserLevel,laserCue:manualLook, laserManual: !!manualLook || laserRelease === "open" || deskFlash, time, beat, dropBeat, bpm, cue: songCueAt(songProgram, time), attackIndex: low - 1, attack: onset, hit: deskFlash ? 1 : playing ? Math.max(onset, pulse, attack, manual) : 0 });
+    const media=signal && signal.impacts > 0 && AUTO_DROP_SOURCES.length > 0
+      ? { index: (signal.impacts - 1) % AUTO_DROP_SOURCES.length, dropCount: signal.impacts, time: time - (impactTime ?? time), active: dropBeat !== null }
+      : dropMediaAt(time,arenaDropTimes,bpm,AUTO_DROP_SOURCES.length,dropBars);
+    Object.assign(arenaFrame.current, {lightOptic,beamZoom,beamFocus,opticSpeed,haze,lightGain:following?showEnvelope.lightGain:1,fanGain,screenGain:following?showEnvelope.screenGain:1,transportRate:sample?.rate??1,bass:liveFeatures.bass,energy:liveFeatures.energy,mids:liveFeatures.mids,highs:liveFeatures.highs,mediaIndex:media.index,mediaDropCount:media.dropCount,mediaTime:media.time,mediaActive:media.active, score:directedVisuals?score:undefined,autoLaserColors:laserColors.length?undefined:score.palette,autoLightColors:lightColors.length?undefined:score.palette,showStyle,lightDepth,lightContrast,scannerPhase:scanner.phase,scannerSway:scanner.sway,realisticLasers, cut:!signal&&followLasers&&showEnvelope.cut,build:showEnvelope.build, laserLevel:followLasers&&!signal?laserLevel*showEnvelope.laserGain:laserLevel,laserCue:manualLook, laserManual: !!manualLook || laserRelease === "open" || deskFlash, time, beat, dropBeat, bpm, cue: songCueAt(songProgram, time), attackIndex: low - 1, attack: onset, hit: deskFlash ? 1 : playing ? Math.max(onset, pulse, attack, manual) : 0 });
   }
   const songIdentity=useMemo(()=>({songKey,songTitle,songArtist,duration,beatOffset,program:songProgram}),[songKey,songTitle,songArtist,duration,beatOffset,songProgram]);
   function direct() {
@@ -733,14 +742,15 @@ export function DetachedLaserStage() {
 export function LaserShowRenderer({ trackId: localTrackId, progress: localProgress, duration: localDuration, playing: localPlaying, bpm: localBpm, onToggle, visible }: { visible: boolean; trackId: string | null; progress: number; duration: number; playing: boolean; bpm: number | null; onToggle: () => void }) {
   const localPlayer = useLocalPlayback();
   const live=useLiveShow();
-  const external=live.enabled;
+  const system=useSystemShowAudio();
+  const external=live.enabled||system.enabled;
   const {playing: localIsPlaying,pause: pauseLocal}=localPlayer;
   useEffect(()=>{if(external&&localIsPlaying)pauseLocal();},[external,localIsPlaying,pauseLocal]);
-  const player={...localPlayer,currentTrack:external?live.track:localPlayer.currentTrack,queue:external?[]:localPlayer.queue,canGoPrevious:external?false:localPlayer.canGoPrevious,samplePlayback:external?live.samplePlayback:localPlayer.samplePlayback};
+  const player={...localPlayer,currentTrack:external?live.track:localPlayer.currentTrack,queue:external?[]:localPlayer.queue,canGoPrevious:external?false:localPlayer.canGoPrevious,samplePlayback:system.enabled?system.samplePlayback:external?live.samplePlayback:localPlayer.samplePlayback};
   const trackId=external?live.track?.id??null:localTrackId;
   const duration=external?live.duration:localDuration;
   const progress=external?(duration?Math.min(1,Math.max(0,live.time/duration)):0):localProgress;
-  const playing=external?live.playing:localPlaying;
+  const playing=system.enabled?system.playing:external?live.playing:localPlaying;
   const bpm=external?live.originalBpm:localBpm;
   const [laserCueSheet,setLaserCueSheet]=useState<{trackId:string;data:LaserTimeline}|null>(null);
   const [laserPreview,setLaserPreview]=useState<LaserShowCue|null>(null);
@@ -1091,6 +1101,7 @@ export function LaserShowRenderer({ trackId: localTrackId, progress: localProgre
     <NativeStageFeed scene={{...display.scene,getPlayback:samplePlayback}} camera={preset}/>
     <div className="stage-sticky-transport"><StagePlaybackBar external={external}/></div>
     {!consoleOpen && <div className="show-strip">
+      <LiveInputControls live={live} system={system}/>
       <div className="show-line">
         <label>Venue<select aria-label="Preview venue" value={stagePreset} onChange={e=>applyStagePreset(e.target.value as StagePreset)}>
           {STAGE_CHOICES.map(key=><option key={key} value={key}>{STAGE_PRESETS[key].label}</option>)}
@@ -1144,7 +1155,6 @@ export function LaserShowRenderer({ trackId: localTrackId, progress: localProgre
         </div>
         {displaySession && <button onClick={openStageDisplay}><ExternalLink size={14}/>{stageConnected?"Focus stage window":"Connecting…"}</button>}
         {(originalLayout||nativeStage)&&nativeStage!==null&&<button aria-pressed={nativeStage} onClick={()=>void toggleNative()}>{nativeStage?"Close classic Godot":"Classic Godot output"}</button>}
-        <LiveInputControls live={live}/>
       </div>}
       {displayError && <p role="status">{displayError}</p>}
     </div>}
@@ -1154,9 +1164,9 @@ export function LaserShowRenderer({ trackId: localTrackId, progress: localProgre
         <ScanLine size={14} className="text-emerald-300"/>{liveVisual==="trippy" && isRocks(trippyMotif) ? "Red Rocks · "+(ROCKS_LOOKS[trippyMotif-ROCKS_AUTO-1]?.name??"Auto") : VENUE_SCORES[STAGE_CHOICES.indexOf(stagePreset)][0]} · {status} · {Math.round(tempo)} BPM
       </div>
     </div>
-    {consoleOpen && <CompactShowConsole preview={visible?<StageCanvas {...display} inlineSample={inlineSample} getPlayback={samplePlayback} preview/>:undefined} monitorControls={<div className="desk-camera-controls"><label className="desk-select desk-camera-select">View<select aria-label="Camera view" value={preset} onChange={event=>setPreset(event.target.value as CameraPreset)}>{STAGE_CAMERAS.map(view=><option key={view.value} value={view.value}>{view.label}</option>)}</select></label></div>} outputNotice={blackout?"Blackout is on":master===0?"Master output is muted":layer!=="all"?`Showing only ${layer}${layer==="lasers"&&laserRelease==="drops"?" · lasers wait for a drop":""}`:undefined} onRestoreOutput={()=>{setBlackout(false);if(master===0)setMaster(1);setLayer("all");setPreset("arena");}} connection={displaySession ? stageConnected ? "Stage connected" : "Reconnecting stage…" : "Local stage"} source={<LiveInputControls live={live} />} external={external}
+    {consoleOpen && <CompactShowConsole preview={visible?<StageCanvas {...display} inlineSample={inlineSample} getPlayback={samplePlayback} preview/>:undefined} monitorControls={<div className="desk-camera-controls"><label className="desk-select desk-camera-select">View<select aria-label="Camera view" value={preset} onChange={event=>setPreset(event.target.value as CameraPreset)}>{STAGE_CAMERAS.map(view=><option key={view.value} value={view.value}>{view.label}</option>)}</select></label></div>} outputNotice={blackout?"Blackout is on":master===0?"Master output is muted":layer!=="all"?`Showing only ${layer}${layer==="lasers"&&laserRelease==="drops"?" · lasers wait for a drop":""}`:undefined} onRestoreOutput={()=>{setBlackout(false);if(master===0)setMaster(1);setLayer("all");setPreset("arena");}} connection={displaySession ? stageConnected ? "Stage connected" : "Reconnecting stage…" : "Local stage"} source={<LiveInputControls live={live} system={system} />} external={external}
       venue={<label className="desk-select desk-venue">Venue<select aria-label="Venue" value={stagePreset} onChange={(event) => applyStagePreset(event.target.value as StagePreset)}>{STAGE_CHOICES.map((key) => <option key={key} value={key}>{STAGE_PRESETS[key].label}</option>)}</select></label>}
-      title={external ? live.deck?.title||"Waiting for rekordbox" : player.currentTrack?.title ?? "Stage preview"} status={external && !live.track ? `${live.deck?.bpm.toFixed(1) ?? "—"} BPM · Live timing only` : `${tempo} BPM · ${songCueAt(songProgram, progress * duration)?.section ?? "Ready"} · ${automaticShow ? "Song show" : "Manual cues"}`}
+      title={system.enabled ? "Mac System Audio" : external ? live.deck?.title||"Waiting for rekordbox" : player.currentTrack?.title ?? "Stage preview"} status={system.enabled ? system.status : external && !live.track ? `${live.deck?.bpm.toFixed(1) ?? "—"} BPM · Live timing only` : `${tempo} BPM · ${songCueAt(songProgram, progress * duration)?.section ?? "Ready"} · ${automaticShow ? "Song show" : "Manual cues"}`}
       playing={playing} canPlay={!!trackId} onToggle={onToggle} previous={() => void player.previous()} next={() => void player.next()} canPrevious={player.canGoPrevious} canNext={!!player.queue.length}
       blackout={blackout} flash={flashLive} onFlash={holdFlash} onBlackout={() => setBlackout(!blackout)} onFocus={openStageDisplay}
       onReturn={() => setConsoleOpen(false)}

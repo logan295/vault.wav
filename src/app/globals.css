@@ -1013,3 +1013,120 @@ body {
 @media(max-width:760px){.library-dashboard{height:100dvh;display:flex!important;flex-direction:column}.library-dashboard>main{flex:1}.track-detail-panel[data-docked=true] .track-showcase{grid-template-columns:1fr!important}.track-detail-panel[data-docked=true] .track-showcase-art{display:none}.track-detail-panel[data-docked=true] .track-showcase-main{grid-column:1!important}.track-detail-panel[data-docked=true] .track-waveform-surface{height:76px!important}}
 /* One click applies a pattern. Hover is only a visual highlight. */
 .desk-view-live .laser-audition{grid-template-columns:minmax(0,1fr);grid-template-rows:100px minmax(0,1fr);gap:8px}.desk-view-live .laser-audition-stage{display:grid;grid-template-columns:120px minmax(0,1fr);grid-template-rows:22px minmax(0,1fr) 30px;gap:4px 10px}.desk-view-live .laser-audition-canvas{grid-column:1;grid-row:1/span 3;min-height:0}.desk-view-live .laser-audition-stage strong{grid-column:2;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.desk-view-live .laser-audition-stage p{grid-column:2;font-size:10px;line-height:1.3}.desk-view-live .laser-audition-stage>button{grid-column:2;min-height:28px!important;font-size:10px}.desk-view-live .laser-audition-patterns{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.desk-view-live .laser-audition-patterns .desk-pad{font-size:10px!important;padding:3px!important}.laser-audition-patterns .desk-pad[aria-pressed=true]{border-color:#35d67a;background:#163321;color:#54e091}
+
+/* Library workspace */
+.library-dashboard {
+  --library-edge: #ffffff12;
+  --library-surface: #111716;
+  background: #080b0b;
+}
+
+.library-dashboard .womp-library-main {
+  border: 1px solid var(--library-edge);
+  border-radius: 18px;
+  background: radial-gradient(ellipse 78% 40% at 72% 0%, #17241f, transparent), #101414;
+}
+
+.library-dashboard .library-toolbar {
+  background: #101515;
+  border-color: var(--library-edge);
+}
+
+.library-toolbar input[type="search"] {
+  background: #090d0d;
+  border: 1px solid var(--library-edge);
+  border-radius: 12px;
+  font-size: .88rem;
+}
+
+.library-toolbar button,
+.library-toolbar a[download] {
+  border-radius: 11px;
+}
+
+.library-toolbar button[aria-label="Rescan library"],
+.library-toolbar button[aria-label="Scanning library"] {
+  background: #a9f4c5;
+  color: #11241b;
+}
+
+.library-dashboard .womp-sidebar {
+  background: var(--library-surface);
+  border: 1px solid var(--library-edge);
+  border-radius: 18px;
+}
+
+.library-dashboard .sidebar-link.active,
+.library-dashboard .playlist-link.active {
+  background: #a9f4c514;
+  color: #d6f9e3;
+  box-shadow: inset 2px 0 #92e6b0;
+}
+
+.womp-library-player {
+  background: #0a1010;
+  border-color: #ffffff14;
+}
+
+.womp-artists h1 {
+  font-size: clamp(2.25rem, 4vw, 4rem);
+  line-height: 1;
+  font-weight: 720;
+  letter-spacing: -.065em;
+}
+
+.womp-artist-filter {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  width: min(100%, 16rem);
+  padding: 0 .75rem;
+  border: 1px solid #ffffff1d;
+  border-radius: 11px;
+  background: #0c1313;
+  color: #abc3b9;
+}
+
+.womp-artist-filter:focus-within { border-color: #92e6b0; }
+.womp-artist-filter input { min-width: 0; width: 100%; height: 42px; outline: 0; color: #fff; }
+
+.womp-artist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: clamp(.65rem, 1.15vw, 1.25rem);
+}
+
+.womp-artist-card {
+  position: relative;
+  min-width: 0;
+  padding: .55rem;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid #ffffff14;
+  border-radius: 15px;
+  background: #ffffff06;
+  transition: background-color .18s, border-color .18s;
+}
+
+.womp-artist-card:is(:hover,:focus-visible) {
+  border-color: #a9f4c56b;
+  background: #a9f4c511;
+}
+
+.womp-artist-art { border-radius: 9px !important; }
+.womp-artist-meta { display: grid; gap: .3rem; padding: .8rem 1.5rem .4rem .25rem; }
+.womp-artist-meta strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .94rem; }
+.womp-artist-meta > span { font-size: .76rem; color: #acc1b8; }
+.womp-artist-open { position: absolute; right: .7rem; bottom: 1.05rem; color: #92e6b0; }
+
+@media(min-width: 761px) {
+  .library-toolbar .womp-library-views { display: none; }
+}
+
+@media(max-width: 420px) {
+  .womp-artist-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media(prefers-reduced-motion: reduce) {
+  .womp-artist-card { transition: none; }
+}

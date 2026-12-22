@@ -70,11 +70,14 @@ function LibraryView({ active, onClick, children }: { active: boolean; onClick: 
 }
 
 function ArtistGrid({ artists, onSelect }: { artists: ArtistEntry[]; onSelect: (key: string) => void }) {
-  return <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,144px),1fr))] gap-3 sm:gap-4">
-    {artists.map((artist) => <button type="button" key={artist.key} onClick={() => onSelect(artist.key)} className="min-w-0 rounded-xl p-2 text-left hover:bg-white/8 sm:p-3">
-      <TrackArtwork track={artist.cover} className="aspect-square w-full rounded-full!" />
-      <strong className="mt-3 block truncate text-base font-bold">{artist.name}</strong>
-      <span className="block text-sm text-muted-foreground">{artist.tracks.length} {artist.tracks.length === 1 ? "track" : "tracks"}</span>
+  return <div className="womp-artist-grid">
+    {artists.map((artist) => <button type="button" key={artist.key} onClick={() => onSelect(artist.key)} className="womp-artist-card" title={artist.name}>
+      <TrackArtwork track={artist.cover} className="womp-artist-art aspect-square w-full rounded-[inherit]!" />
+      <span className="womp-artist-meta">
+        <strong>{artist.name}</strong>
+        <span>{artist.tracks.length} {artist.tracks.length === 1 ? "track" : "tracks"}</span>
+      </span>
+      <ChevronRight className="womp-artist-open" size={16} aria-hidden="true" />
     </button>)}
   </div>;
 }
@@ -327,7 +330,7 @@ export function RealLibraryDashboard() {
   return <div className={`library-dashboard grid h-dvh overflow-hidden grid-cols-[clamp(205px,19vw,272px)_minmax(0,1fr)] gap-2 bg-black p-2 ${player.currentTrack?"pb-[96px] max-[640px]:pb-[84px]":"pb-2"} text-foreground max-[760px]:block `}>
     <LibrarySidebar surface={surface} activePlaylistId={activePlaylistId} artistSelected={!!artist} playlists={playlists} trackCount={tracks.length} onNavigate={next=>{if(next!=="tracks"){setActivePlaylistId(null);setArtistKey(null);}changeSurface(next);}} onTracks={openTracks} onArtists={openArtists} onPlaylist={openPlaylist} onCreate={()=>setCreating(true)} onSearch={()=>searchRef.current?.focus()}/>
 
-    <main className="col-start-2 flex min-h-0 flex-col overflow-hidden min-w-0 rounded-xl bg-[linear-gradient(180deg,#232323_0,#141414_22rem)] px-3 pb-0 sm:px-6 xl:px-9">
+    <main className="womp-library-main col-start-2 flex min-h-0 flex-col overflow-hidden min-w-0 rounded-xl bg-[linear-gradient(180deg,#232323_0,#141414_22rem)] px-3 pb-0 sm:px-6 xl:px-9">
       <nav className="womp-mobile-nav" aria-label="Mobile workspace navigation"><Link href="/perform">Perform</Link><button onClick={()=>changeSurface("laser")} aria-current={surface==="laser"?"page":undefined}>Visuals & lighting</button><button onClick={openTracks} aria-current={surface==="tracks"?"page":undefined}>Music</button><button onClick={()=>changeSurface("playlists")}>Playlists</button><Link href="/local-library">USB drives</Link></nav>
       <header className="library-toolbar relative z-20 -mx-3 rounded-t-xl border-b border-white/8 bg-[#171717] px-3 py-3 sm:-mx-6 sm:px-6 xl:-mx-9 xl:px-9">
         <div className="flex items-center gap-2 sm:gap-3">
@@ -343,7 +346,7 @@ export function RealLibraryDashboard() {
           <a href="/api/local/export" download className="hidden size-11 shrink-0 place-items-center rounded-full border sm:grid border-white/15 text-white/85 hover:bg-white/10" aria-label="Export USB ZIP" title="Export USB ZIP"><Download size={18} /></a>
           <button type="button" onClick={() => void rescanLibrary()} disabled={rescanning} aria-label={rescanning ? "Scanning library" : "Rescan library"} className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-black disabled:opacity-50" title="Rescan library"><RefreshCw size={17} className={rescanning ? "animate-spin" : ""} /></button>
         </div>
-        <nav aria-label="Library views" className="mt-3 flex flex-wrap items-center gap-2">
+        <nav aria-label="Library views" className="womp-library-views mt-3 flex flex-wrap items-center gap-2">
           <LibraryView active={surface === "home"} onClick={() => changeSurface("home")}>Home</LibraryView>
           <LibraryView active={surface === "tracks" && !artist && !activePlaylist} onClick={openTracks}>Music</LibraryView>
           <LibraryView active={surface === "artists" || !!artist} onClick={openArtists}>Artists</LibraryView>
@@ -390,10 +393,10 @@ export function RealLibraryDashboard() {
         <PlaybackLaser visible={surface === "laser"} bpm={currentAnalysis?.bpm || player.currentTrack?.bpm || null} />
       </section>}
 
-      {surface === "artists" && <section className="py-7">
+      {surface === "artists" && <section className="womp-artists py-7">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-          <div><h1 className="text-4xl font-bold tracking-tight">Artists</h1><p className="mt-1 text-muted-foreground">{artists.length} artists in your library</p></div>
-          <input aria-label="Filter artists" type="search" value={artistFilter} onChange={(event) => setArtistFilter(event.target.value)} placeholder="Filter artists" className="h-11 w-full rounded-full bg-white/10 px-4 sm:max-w-64" />
+          <div><h1>Artists</h1><p className="mt-2 text-muted-foreground">{artists.length} {artists.length === 1 ? "artist" : "artists"} in your library</p></div>
+          <label className="womp-artist-filter"><Search size={17} aria-hidden="true"/><input aria-label="Filter artists" type="search" value={artistFilter} onChange={(event) => setArtistFilter(event.target.value)} placeholder="Filter artists" /></label>
         </div>
         <ArtistGrid artists={artists.filter((entry) => searchText(entry.name).includes(searchText(artistFilter)))} onSelect={openArtist} />
         {!artists.some((entry) => searchText(entry.name).includes(searchText(artistFilter))) && <p className="py-8 text-muted-foreground">{artists.length ? "No artists match this filter." : "Tracks with artist tags will appear here."}</p>}

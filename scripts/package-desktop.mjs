@@ -46,5 +46,5 @@ const svg=await readFile(join(root,'src/app/icon.svg'));
 for(const size of [16,32,128,256,512]) for(const scale of [1,2]) await sharp(svg).resize(size*scale,size*scale).png().toFile(join(iconset,`icon_${size}x${size}${scale===2?'@2x':''}.png`));
 const icon=join(root,'work','Womp.icns');execFileSync('iconutil',['-c','icns',iconset,'-o',icon]);
 const electron=JSON.parse(await readFile(join(root,'node_modules/electron/package.json'),'utf8'));
-const paths=await packager({dir:source,out:destination,name:'Womp',platform:'darwin',arch:process.arch,electronVersion:electron.version,icon,overwrite:true,asar:false,prune:false,appBundleId:'com.logan.womp',appCategoryType:'public.app-category.music',extendInfo:{CFBundleDisplayName:'.womp',NSMicrophoneUsageDescription:'Optional future recording workflows require your permission.'}});
+const paths=await packager({dir:source,out:destination,name:'Womp',platform:'darwin',arch:process.arch,electronVersion:electron.version,icon,overwrite:true,asar:false,prune:false,appBundleId:'com.logan.womp',appCategoryType:'public.app-category.music',extendInfo:{CFBundleDisplayName:'.womp',NSAudioCaptureUsageDescription:'.womp listens to audio playing on your Mac to synchronize stage visuals.',NSMicrophoneUsageDescription:'Optional future recording workflows require your permission.'}});
 console.log(paths.join('\n'));

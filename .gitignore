@@ -52,3 +52,5 @@ next-env.d.ts
 __pycache__/
 *.pyc
 /desktop/stage/.godot/
+
+/desktop/audio/womp-system-input

@@ -25,3 +25,13 @@ contextBridge.exposeInMainWorld('wompStage', {
   send: (values,look) => { if (stageEnabled) ipcRenderer.send('womp:show-frame', values,look); }
 });
 ipcRenderer.send('womp:show-ready');
+
+contextBridge.exposeInMainWorld('wompSystemAudio', {
+  start: () => ipcRenderer.invoke('womp:system-audio:start'),
+  stop: () => ipcRenderer.invoke('womp:system-audio:stop'),
+  subscribe: callback => {
+    const listener = (_event, frame) => callback(frame);
+    ipcRenderer.on('womp:system-audio:frame', listener);
+    return () => ipcRenderer.removeListener('womp:system-audio:frame', listener);
+  }
+});

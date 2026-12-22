@@ -77,6 +77,8 @@ else {
       : root;
     expectedBuildId=readFileSync(join(serverRoot,'.next','BUILD_ID'),'utf8').trim();
     stopAudio = require('./audio-bridge.cjs')(ipcMain,root,origin);
+    const stopSystemAudio = require('./system-audio.cjs')(ipcMain,root,origin,()=>mainWindow);
+    app.on('before-quit',stopSystemAudio);
     const allowMidi = (contents, permission, requestingOrigin) => {
       const url = requestingOrigin || contents?.getURL() || '';
       return permission === 'midi' && (url === origin || url.startsWith(origin + '/'));
