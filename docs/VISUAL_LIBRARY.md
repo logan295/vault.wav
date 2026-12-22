@@ -12,3 +12,5 @@ In **Visuals & lighting**, choose **Visual library** in the top bar. On a small 
 With playback stopped, choose **Tour stages** in the library to cycle through 13 venues and 82 real-time looks. Each chapter lasts 64 beats. **Stop tour** or starting the music restores the previous visual settings. For a continuous Red Rocks rotation, use **Long reel** on the main controller.
 
 Use **Open stage** to send the clean stage view to a separate window. The native Godot output has its own materials and does not reproduce the full browser video and 3D library.
+
+For a 4K display, select **Mix & camera → Render quality → Stage only / native up to 4K**. Move the separate stage window to that display and enter fullscreen. This mode uses the window’s physical pixels up to 3840 × 2160, keeps the controller preview lightweight and skips bloom and shadow passes. A smaller window renders at its own size. Use **Balanced** if the frame rate drops.

@@ -4,6 +4,7 @@ import "./stage-layout.css";
 import type {ScanMode} from "./lighting-optical-beam";
 import {RocksWall} from "./rocks-wall";
 import {ConcertCamera,ConcertSet,CONCERT_HEADS,CONCERT_LASERS,CONCERT_WALL} from "./concert-stage";
+import {nativeStageDpr} from "@/lib/vfx/stage-resolution";
 import {StageGraphicsSurface} from "./stage-graphics-surface";
 import {STAGE_CAMERAS,stageCameraPose,type CameraPreset} from "@/lib/vfx/stage-camera";
 import { StudioLookBrowser } from "./studio-look-browser";
@@ -85,7 +86,7 @@ type StagePreset = "mainstage" | "hangar" | "panorama" | "fingerclub" | "shrine"
 type RhythmStyle = "auto" | "banks" | "chase" | "strobe" | "open";
 type BeamShape = "straight" | "sine" | "helix" | "zigzag";
 type FloorPattern = "grid" | "rings" | "chevrons" | "circuit";
-type RenderQuality = "balanced" | "crisp" | "ultra";
+type RenderQuality = "balanced" | "crisp" | "ultra" | "native";
 type LaserZone = "left" | "right" | "floor";
 type ScreenShape = "club-wall" | "portal" | "canopy" | "rect" | "circle" | "diamond" | "chevron";
 type ScreenSpec = { contentWindow?:[number,number,number,number]; position: [number, number, number]; rotation?: [number, number, number]; scale: [number, number, number]; shape?: ScreenShape; patternOffset: number };
@@ -790,11 +791,38 @@ function PreviewRefresh({enabled}:{enabled:boolean}) {
   return null;
 }
 
-function StageCanvas({ preset, renderQuality, scene, inlineSample, getPlayback, preview = false }: StageDisplay & { preview?: boolean; getPlayback?: ()=>PlaybackSample; inlineSample?: React.RefObject<PlaybackSample | null> }) {
+function useOutputScale(enabled: boolean) {
+  const [ratio, setRatio] = useState(1);
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    let density: MediaQueryList | undefined;
+    function measure() {
+      const scale = window.devicePixelRatio;
+      setRatio(nativeStageDpr(window.innerWidth, window.innerHeight, scale));
+      // Moving between monitors can change pixel density without a CSS resize.
+      density?.removeEventListener("change", measure);
+      density = window.matchMedia("(resolution: " + scale + "dppx)");
+      density.addEventListener("change", measure);
+    }
+    measure();
+    window.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      density?.removeEventListener("change", measure);
+    };
+  }, [enabled]);
+  return ratio;
+}
+
+function StageCanvas({ preset, renderQuality, scene, inlineSample, getPlayback, preview = false, detached = false }: StageDisplay & { detached?: boolean; preview?: boolean; getPlayback?: ()=>PlaybackSample; inlineSample?: React.RefObject<PlaybackSample | null> }) {
   const circular = isFestival(scene.stagePreset) || scene.stagePreset === "circular" || scene.stagePreset === "shrine" || scene.stagePreset === "fingerclub";
+  const nativeOutput = detached && renderQuality === "native";
+  const outputScale = useOutputScale(nativeOutput);
+  // Avoid stacking high-resolution shadow maps and bloom buffers on a UHD output.
+  const effects = !preview && (renderQuality === "crisp" || renderQuality === "ultra");
   const qualityDpr=useMemo<[number,number]>(()=>preview?[.6,.8]:renderQuality==="ultra"?[1.5,3]:renderQuality==="crisp"?[1.15,2.25]:[.85,1.5],[preview,renderQuality]);
   const graphics=useMemo(()=>({antialias:true,alpha:false,powerPreference:"high-performance" as const,toneMapping:THREE.ACESFilmicToneMapping,outputColorSpace:THREE.SRGBColorSpace}),[]);
-  return <StageGraphicsSurface>{revision=><Canvas key={revision} frameloop={preview ? "demand" : "always"} dpr={qualityDpr} shadows={!preview && renderQuality !== "balanced"} gl={graphics}><PreviewRefresh enabled={preview}/><color attach="background" args={["#010203"]} /><fogExp2 attach="fog" args={["#030508", scene.fogDensity ?? .018]} />{!scene.originalLayout?<ConcertCamera view={preset}/>:<CameraRig preset={preset} circular={circular} shrine={scene.stagePreset === "shrine"} club={scene.stagePreset === "fingerclub"} festival={isFestival(scene.stagePreset)} />}{renderQuality === "balanced" && <AdaptiveDpr />}<LaserStage {...scene} inlineSample={inlineSample} getPlayback={getPlayback} />{!preview && renderQuality !== "balanced" && <EffectComposer multisampling={renderQuality === "ultra" ? 8 : 4}><Bloom intensity={scene.bloom ?? .35} luminanceThreshold={.65} luminanceSmoothing={.42} mipmapBlur /><Vignette eskil={false} offset={.14} darkness={.62} /></EffectComposer>}</Canvas>}</StageGraphicsSurface>;
+  return <StageGraphicsSurface>{revision=><Canvas key={revision} frameloop={preview ? "demand" : "always"} dpr={nativeOutput ? outputScale : qualityDpr} shadows={effects} gl={graphics}><PreviewRefresh enabled={preview}/><color attach="background" args={["#010203"]} /><fogExp2 attach="fog" args={["#030508", scene.fogDensity ?? .018]} />{!scene.originalLayout?<ConcertCamera view={preset}/>:<CameraRig preset={preset} circular={circular} shrine={scene.stagePreset === "shrine"} club={scene.stagePreset === "fingerclub"} festival={isFestival(scene.stagePreset)} />}{!nativeOutput && !effects && <AdaptiveDpr />}<LaserStage {...scene} inlineSample={inlineSample} getPlayback={getPlayback} />{effects && <EffectComposer multisampling={renderQuality === "ultra" ? 8 : 4}><Bloom intensity={scene.bloom ?? .35} luminanceThreshold={.65} luminanceSmoothing={.42} mipmapBlur /><Vignette eskil={false} offset={.14} darkness={.62} /></EffectComposer>}</Canvas>}</StageGraphicsSurface>;
 }
 
 export function DetachedLaserStage() {
@@ -840,7 +868,7 @@ export function DetachedLaserStage() {
 
   return <main className="fixed inset-0 bg-[#010203]" aria-label=".womp stage display">
     {connectionLost && <div role="status" className="absolute inset-x-0 top-0 z-10 bg-black/75 p-3 text-center text-xs text-amber-200">Controller connection interrupted. Return to the control window to reconnect.</div>}
-    {display ? <StageCanvas {...display} inlineSample={outputSample} /> : <div className="grid h-full place-items-center px-6 text-center text-sm text-white/75" role="status">Waiting for the .womp laser show. Open the Laser Show in the control tab.</div>}
+    {display ? <StageCanvas {...display} detached inlineSample={outputSample} /> : <div className="grid h-full place-items-center px-6 text-center text-sm text-white/75" role="status">Waiting for the .womp laser show. Open the Laser Show in the control tab.</div>}
   </main>;
 }
 
@@ -1196,8 +1224,9 @@ export function LaserShowRenderer({ onBrowse, trackId: localTrackId, progress: l
   </div>;
   const fossilControls=originalLayout&&stagePreset==="festival"?<fieldset className="desk-show-actions"><legend>Fossil scenery</legend><DeskFader label="Fossil height" unit="m" value={fossilLift} min={-3} max={2} step={.05} onChange={setFossilLift}/><DeskFader label="Fossil dimmer" value={fossilDimmer} onChange={setFossilDimmer}/><button className="desk-pad" onClick={()=>{setFossilLift(0);setFossilDimmer(.45);}}>Reset scenery</button></fieldset>:null;
   const beamControls=<div className="desk-inline">{isRocks(trippyMotif) && !originalLayout && <DeskFader label="Wonk" value={adaptiveWildness} min={0} max={1} onChange={setAdaptiveWildness}/>}<DeskFader label="Laser brilliance" unit="×" value={laserGain} min={.5} max={3} onChange={setLaserGain}/><DeskFader label="Fan beam brilliance" unit="×" value={fanGain} min={.5} max={3} onChange={setFanGain}/></div>;
+  const qualityControl = <label className="desk-select">Render quality<select aria-label="Render quality" value={renderQuality} onChange={event=>setRenderQuality(event.target.value as RenderQuality)}><option value="balanced">Balanced / fastest</option><option value="crisp">Crisp / bloom</option><option value="ultra">Ultra / high resolution</option><option value="native">Stage only / native up to 4K</option></select></label>;
   const atmosphereControls = <div className="desk-show-actions">{fossilControls}{beamControls}
-    <label className="desk-select">Render quality<select aria-label="Render quality" value={renderQuality} onChange={event=>setRenderQuality(event.target.value as RenderQuality)}><option value="balanced">Balanced / fastest</option><option value="crisp">Crisp / bloom</option><option value="ultra">Ultra / high resolution</option></select></label>
+    {qualityControl}
     <DeskFader label="Exposure" value={exposure} min={.4} max={1.8} onChange={setExposure}/><DeskFader label="Air depth" value={fogDensity} min={.003} max={.04} step={.001} onChange={setFogDensity}/><DeskFader label="Floor bounce" value={floorSpill} onChange={setFloorSpill}/><DeskFader label="Bloom" value={bloom} max={1.2} onChange={setBloom}/>
     <div className="desk-inline"><button className="desk-pad" onClick={()=>{setExposure(.85);setAmbient(.06);setFogDensity(.016);setFloorSpill(.3);setBloom(.25);}}>Club realism</button><button className="desk-pad" onClick={()=>{setExposure(1.1);setAmbient(.12);setFogDensity(.009);setFloorSpill(.5);setBloom(.5);}}>Arena clarity</button></div>
     <small className="desk-hint">Bloom appears in Crisp and Ultra. Air depth controls distance haze; Haze controls fixture beams.</small>
@@ -1330,6 +1359,7 @@ export function LaserShowRenderer({ onBrowse, trackId: localTrackId, progress: l
           <label>Beam weight · {beamWidth.toFixed(2)}×<input aria-label="Beam weight" type="range" min=".3" step=".05" max="4" value={beamWidth} onChange={e=>setBeamWidth(+e.target.value)}/></label><label>Laser hold<select value={dropBars} onChange={e=>setDropBars(+e.target.value)}>{[1,2,4,8].map(n=><option key={n} value={n}>{n} {n===1?"bar":"bars"}</option>)}</select></label>
           <button onClick={()=>runAutomaticShow()}>Auto show</button>
           <button ref={consoleToggle} onClick={()=>setConsoleOpen(true)}>Advanced</button>
+          {qualityControl}
           <label>Stage design<select aria-label="Stage design" value={originalLayout?"original":"concert"} onChange={e=>selectDesign(e.target.value==="original")}>
             <option value="concert">Concert · Godot set</option><option value="original">Original layout</option>
           </select></label>
