@@ -1,11 +1,24 @@
 import assert from "node:assert/strict";
-import {statSync} from "node:fs";
+import {LOGO_FIRST,LOGO_LOOKS,logoPrint} from "../src/lib/vfx/ketamind-logos.ts";
+import {readFileSync,statSync} from "node:fs";
 import {ROCKS_ALT,ROCKS_AUTO,ROCKS_LOOKS,ROCKS_SCULPTURES,ROCKS_PRINT,isRocks,rocksAt} from "../src/lib/vfx/red-rocks.ts";
 import {TRIPPY_LOOPS,CONCERT_LOOKS} from "../src/lib/vfx/trippy-show.ts";
 import {STUDIO_LOOKS} from "../src/lib/vfx/studio-shader.ts";
 import {venueScore} from "../src/lib/vfx/venue-direction.ts";
 
 const asset=name=>assert(statSync("public/vfx/showcase/"+name).size>1000,name);
+assert.equal(new Set(LOGO_LOOKS).size,16);
+assert.equal(LOGO_LOOKS.length,16);
+assert.deepEqual(readFileSync("public/vfx/ketamind-field.png"),readFileSync("desktop/stage/ketamind-field.png"));
+for(let i=0;i<LOGO_LOOKS.length;i++){
+  asset("motif-"+(LOGO_FIRST+i)+".jpg");
+  assert.equal(logoPrint(60+i),-10-i);
+}
+for(let i=0;i<=16;i++){
+  assert.equal(logoPrint(59,i*32),-10-i%16);
+  assert.equal(logoPrint(59,i*32+31.99),-10-i%16);
+}
+assert.equal(logoPrint(76),undefined);
 const cues=venueScore("visual-picker",2,8);
 assert.equal(ROCKS_LOOKS.length,ROCKS_SCULPTURES.length);
 assert(!isRocks(ROCKS_ALT-1)&&!isRocks(ROCKS_ALT+ROCKS_SCULPTURES.length));

@@ -1,8 +1,9 @@
+import {LOGO_ART} from './ketamind-logo-art';
 import {STAGE_ART} from './stage-art';
 export const TRIPPY_FRAGMENT=`
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D uLogo;
+uniform sampler2D uLogo,uKeta;
 uniform float uRise;
 uniform vec4 uVenue;
 uniform vec3 uTints;
@@ -10,6 +11,7 @@ uniform vec4 uRig,uWindow,uPreviousA,uPreviousB,uPreviousC;
 uniform float uHandover,uLogoProgress;
 uniform float uFrom,uTo,uMix,uPhase,uHue,uWarp,uPulse,uLogoMix,uPower,uAspect,uFill,uMirror,uDiamond,uSaturation,uDrop,uVariant,uImpact,uConnected;
 ${STAGE_ART}
+${LOGO_ART}
 vec3 ink(float mode){
  if(mode<1.5)return vec3(.08,.72,1.);
  if(mode<2.5)return vec3(.95,.9,.78);
@@ -63,6 +65,15 @@ vec3 renderScene(vec2 p,vec4 a,vec4 b,vec4 c){
 void main(){
  vec2 p=vUv*uWindow.zw+uWindow.xy-.5;
  if(uDiamond>.5)p=vec2(p.x-p.y,p.x+p.y)*.5;
+ if(uVenue.z<=-10. && uVenue.z>=-25.){
+  // Keep text legible on mirrored or panoramic walls.
+  vec2 logoSpace=p*2.*vec2(uAspect,1.)*max(1.,1.777778/max(.01,uAspect));
+  vec3 brand=kmShow(logoSpace,-10.-uVenue.z,uPhase,uImpact+.45*uPulse);
+  brand=mix(vec3(dot(brand,vec3(.2126,.7152,.0722))),brand,uSaturation);
+  gl_FragColor=vec4(max(vec3(0.),brand)*uPower,1.);
+  #include <colorspace_fragment>
+  return;
+ }
  if(uMirror>.5)p.x=abs(p.x);
  float ratio=uAspect/1.777778;p*=mix(vec2(max(1.,ratio),max(1.,1./ratio)),vec2(min(1.,ratio),min(1.,1./ratio)),uFill);
  // A travelling pressure wave shares the moving heads’ arc and fan aperture.

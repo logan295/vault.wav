@@ -226,6 +226,10 @@ func _ready():
  var panel=solid(Color(.006,.008,.016))
  for i in 12: neon.append(solid(Color.BLACK))
  wall.shader=preload("res://portal.gdshader")
+ var field_image=Image.new()
+ if field_image.load_png_from_buffer(FileAccess.get_file_as_bytes("res://ketamind-field.png"))==OK:
+  field_image.flip_y()
+  wall.set_shader_parameter("uKeta",ImageTexture.create_from_image(field_image))
  deck.shader=preload("res://deck.gdshader")
  var screen=QuadMesh.new()
  screen.size=Vector2(34.,12.88)

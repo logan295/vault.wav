@@ -2,12 +2,13 @@
 
 In **Visuals & lighting**, choose **Visual library** in the top bar. On a small screen, look for the four squares. Search by name, category or collection. A selection goes straight to the controller and any open stage display. When the music is paused it starts a silent preview.
 
-- **Auto** follows the song, rotates Red Rocks sculptures, or mixes clips on drops.
+- **Auto** follows the song, rotates Ketamind logos or Red Rocks sculptures, or mixes clips on drops.
+- **Ketamind** lets you hold one of 16 beat-reactive looks. For the full sequence choose **Auto → Ketamind · Auto**. It switches every 32 beats and wraps after 512 beats. At 120 BPM the cycle lasts 4 minutes 16 seconds.
 - **Red Rocks** holds any of twelve 3D sculptures on the concert wall. The six rendered video loops are under **Videos**.
 - **Concert**, **Originals** and **Studio** contain live artwork. Selecting a thumbnail switches the artwork while keeping the current venue.
 - **Videos** contains bundled MP4s. **Imports** appears when local imports are available.
 - **Archive** reads clips from the local December 21 archive on this Mac. It is separate from All and excluded from automatic selection. A clip selected by hand stays selected when the music starts. Select Song sync to return to automatic visuals.
 
-With playback stopped, choose **Tour stages** in the library to cycle through 13 venues and 66 real-time looks. Each chapter lasts 64 beats. **Stop tour** or starting the music restores the previous visual settings. For a continuous Red Rocks rotation, use **Long reel** on the main controller.
+With playback stopped, choose **Tour stages** in the library to cycle through 13 venues and 82 real-time looks. Each chapter lasts 64 beats. **Stop tour** or starting the music restores the previous visual settings. For a continuous Red Rocks rotation, use **Long reel** on the main controller.
 
 Use **Open stage** to send the clean stage view to a separate window. The native Godot output has its own materials and does not reproduce the full browser video and 3D library.

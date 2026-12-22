@@ -4,7 +4,7 @@ func _initialize():
  if p.pck_start("res://stage.pck") != OK:
   quit(1)
   return
- for file in ["project.godot","stage.tscn","stage.gd","beam.gdshader","portal.gdshader","deck.gdshader"]:
+ for file in ["project.godot","stage.tscn","stage.gd","ketamind-field.png","beam.gdshader","portal.gdshader","deck.gdshader"]:
   if p.add_file("res://"+file, "res://"+file) != OK:
    quit(1)
    return

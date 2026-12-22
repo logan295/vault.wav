@@ -15,6 +15,7 @@ import { StagePlaybackBar } from "./stage-playback-bar";
 import {songMarkers} from "@/lib/local-audio/song-markers";
 import {arrangementForTrack} from "@/lib/local-audio/arrangement-profile";
 import {TrippyShowMaterial} from "./trippy-show-material";
+import {logoPrint,LOGO_AUTO,LOGO_FIRST,LOGO_LOOKS} from "@/lib/vfx/ketamind-logos";
 import {VisualLibrary, tourLooks, visualName, type VisualChoice} from "./visual-library";
 import {ROCKS_ALT,ROCKS_SCULPTURES,ROCKS_AUTO,ROCKS_LOOKS,isRocks,rocksAt,rocksLevel,rocksOffset} from "@/lib/vfx/red-rocks";
 import {arrangeRecording,recordingAt,scoreRecording} from "@/lib/vfx/song-direction";
@@ -644,8 +645,8 @@ function useStageClock(props: StageProps) {
     }else f.stageLook=auto && drop!==null?[art,art,0]:[pose.from,pose.to,pose.mix];
     // Wall selector 0 = song motif, 1 = automatic, 2 onward = concert prints.
     const manualArt=trippyMotif-TRIPPY_LOOPS.length;
-    const print=manualArt>=0 && manualArt<CONCERT_LOOKS.length ? 2+manualArt
-      : auto && drop!==null ? 2+cue.artwork : undefined;
+    const print=logoPrint(trippyMotif,f.beat)??(manualArt>=0 && manualArt<CONCERT_LOOKS.length ? 2+manualArt
+      : auto && drop!==null ? 2+cue.artwork : undefined);
     f.direction={cue,laser,light,auto,print};
     const palette=cue.colors;
     if (!laserColors.length) f.autoLaserColors=palette;
@@ -1300,6 +1301,7 @@ export function LaserShowRenderer({ onBrowse, trackId: localTrackId, progress: l
         }}>
           <option value={-2} disabled>{tour?.title || visualLabel || "Custom mix"}</option><option value={-1}>Auto · song sync</option>
           {rocksOptions}
+          <optgroup label="Ketamind · Live logos"><option value={LOGO_AUTO}>Ketamind · Auto</option>{LOGO_LOOKS.map((name,i)=><option key={name} value={i+LOGO_FIRST}>{name}</option>)}</optgroup>
           <optgroup label="Concert artwork">{CONCERT_LOOKS.map((name,i)=><option key={name} value={i+TRIPPY_LOOPS.length}>{name}</option>)}</optgroup>
           <optgroup label="Original loops">{TRIPPY_LOOPS.map((name,i)=><option key={name} value={i}>{name}</option>)}</optgroup>
         </select></label>
