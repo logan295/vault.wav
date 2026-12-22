@@ -14,3 +14,11 @@ With playback stopped, choose **Tour stages** in the library to cycle through 13
 Use **Open stage** to send the clean stage view to a separate window. The native Godot output has its own materials and does not reproduce the full browser video and 3D library.
 
 For a 4K display, select **Mix & camera → Render quality → Stage only / native up to 4K**. Move the separate stage window to that display and enter fullscreen. This mode uses the window’s physical pixels up to 3840 × 2160, keeps the controller preview lightweight and skips bloom and shadow passes. A smaller window renders at its own size. Use **Balanced** if the frame rate drops.
+
+## Ketamind on the Red Rocks rig
+
+Choose **Red Rocks 3D** first to load the panorama, arena camera and Follow song lighting. Then open **Visual library → Auto → Ketamind · Auto**. The controller shows the current look number and name. The clean stage has no overlay.
+
+Each 32-beat phrase holds the wordmark for four beats, morphs into a pattern over eight, stays in that shape for twelve, and returns over eight. The full rotation takes 512 beats, about 3 minutes 39 seconds at 140 BPM. A drop on a scene change skips the soft transition so the new look hits immediately. Manual laser and light palettes override the automatic colors.
+
+To see the twelve standalone sculptures instead, select **Red Rocks** in the library. Choose **Auto → Red Rocks · Auto** for song-driven sculpture changes. These settings control the live artwork. The bundled video clips remain separate.

@@ -3,6 +3,7 @@ import {useFrame,useThree} from "@react-three/fiber";
 import * as T from "three";
 import {createWonkyGeometry} from "@/lib/vfx/wonky-geometry";
 import {createSculpture} from "@/lib/vfx/rocks-sculpture";
+import {follow} from "@/lib/vfx/stage-dynamics";
 import {ROCKS_PRINT} from "@/lib/vfx/red-rocks";
 import {showMotionAt} from "@/lib/local-audio/song-show";
 import type {ArenaFrame} from "./circular-arena";
@@ -18,7 +19,11 @@ void main(){
  vec2 p=v;
  if(mirror>.5)p.x=abs(v.x-.5)*2.;
  vec3 col=texture2D(picture,p).rgb;
- col+=.18*textureLod(picture,p,3.).rgb+.105*textureLod(picture,p,5.).rgb;
+ // Soft local bloom confined to emissive details, leaving shadows intact.
+ vec3 nearGlow=textureLod(picture,p,2.7).rgb;
+ vec3 farGlow=textureLod(picture,p,5.1).rgb;
+ col+=.28*nearGlow*nearGlow+.16*farGlow;
+ col*=1.24-.22*min(1.,dot(col,vec3(.24,.64,.12)));
  float grey=dot(col,vec3(.2126,.7152,.0722));
  col=max(vec3(0.),mix(vec3(grey),col,saturation));
  gl_FragColor=vec4(col*gain,1.);
@@ -32,7 +37,11 @@ export function RocksWall({frame,power,speed,freeze,saturation,mirror,position,w
  frame:ArenaFrame;alternate?:boolean;rotateLooks?:boolean;wonk?:number;power:number;speed:number;freeze:boolean;saturation:number;mirror:boolean;
  position:[number,number,number];
 }){
- const width=useThree(s=>s.size.width<900?896:s.size.width<1500?1536:2048);
+ const width=useThree(s=>{
+  const pixels=s.size.width*s.viewport.dpr;
+  return pixels<1050?960:pixels<1750?1536:pixels<2500?2048:pixels<3300?2560:3328;
+ });
+ const motion=useRef({time:-1,bass:0,hit:0,opening:0,build:0});
  const rig=useMemo(()=>{
   const base=createSculpture();
   const extra=createWonkyGeometry(base.scene);
@@ -45,7 +54,7 @@ export function RocksWall({frame,power,speed,freeze,saturation,mirror,position,w
  const rendered=useRef<T.WebGLRenderTarget|null>(null);
  useEffect(()=>()=>{rig.dispose();rig.extra.dispose();},[rig]);
  useEffect(()=>()=>target.dispose(),[target]);
- useFrame(({gl})=>{
+ useFrame(({gl},delta)=>{
   if(!material.current)return;
   const f=frame.current,uniforms=material.current.uniforms;
   const quiet=f.cue?.section==="Quiet";
@@ -57,12 +66,20 @@ export function RocksWall({frame,power,speed,freeze,saturation,mirror,position,w
   const phase=showMotionAt(f.cue,f.time,f.bpm);
   const index=id>=0&&id<6?id:0;
   const w=Math.max(0,Math.min(1,wonk));
-  const t=(.15*f.beat+.58*(f.cue?phase:f.beat))*speed;
+  const t=(.15*f.beat+.51*(f.cue?phase:f.beat))*speed;
   const bass=f.bass??0,build=f.build??0,opening=f.concert?.opening??0,air=f.highs??0;
+  const m=motion.current;
+  const jump=Math.abs(f.time-m.time)>.32||f.time<m.time-.03;
+  const dt=jump?0:delta;
+  m.time=f.time;
+  m.bass=follow(m.bass,bass,dt,.05,.155);
+  m.hit=follow(m.hit,f.hit,dt,.025,.115);
+  m.opening=follow(m.opening,opening,dt,.025,.18);
+  m.build=follow(m.build,build,dt,.09,.23);
   const chapter=f.direction?.cue.ordinal??0;
   const variation=alternate ? 1 : rotateLooks && (chapter+Math.floor(chapter/6))%2 ? 1+Math.floor(chapter/6)%5 : 0;
-  rig.update(index,t,bass,f.hit,build,opening,w,f.beat*speed,air,variation);
-  rig.extra.update(index,t,f.beat*speed,bass,f.hit,air,build,opening,w,rig.uniforms.key.value,rig.uniforms.fill.value);
+  rig.update(index,t,m.bass,m.hit,m.build,m.opening,w,f.beat*speed,air,variation);
+  rig.extra.update(index,t,f.beat*speed,m.bass,m.hit,air,m.build,m.opening,w,rig.uniforms.key.value,rig.uniforms.fill.value,variation!==0);
   const previous=gl.getRenderTarget();
   try{
    gl.setRenderTarget(target);

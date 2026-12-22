@@ -101,7 +101,7 @@ void main(){
  float roughness=.48+.34*grain;
  float falloff=1.-smoothstep(.04,.54,abs(vUv.y-.5));
  float pool=exp(-abs(p.y+4.)*.19)*exp(-abs(p.x)*.071);
- float reflected=(.011+.37*beams*sheen+(.012+.048*beams)*exp(-g*120.)+pool*roughness*.19)*falloff;
+ float reflected=(.016+.43*beams*sheen+(.012+.048*beams)*exp(-g*120.)+pool*roughness*.26)*falloff;
  gl_FragColor=vec4(col*power*(shock+reflected),1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -149,15 +149,15 @@ function PanoramaWings({frame,power,colors}:StageBus){
    const wave=.5+.5*Math.sin(phi);
    const lift=.5+.5*Math.cos(phi*2+half*.48);
    const h=2.07+wave*1.74+.6*(f.build??0);
-   body.position.set(side*(7.05+1.52*i+.55*open),6.2+half*(1.2+h*.46+lift*.65),-3.66+lift*.92);
+   body.position.set(side*(9.32+1.23*i+.55*open),6.2+half*(1.2+h*.46+lift*.65),-3.66+lift*.92);
    body.rotation.set(half*(.24+.35*wave),-side*(.32+.3*lift),side*half*(.36+.24*sweep+.18*open),"ZXY");
    body.updateMatrix();
-   ink.set(c[i%3]??c[0]).multiplyScalar(level*(.07+.32*wave+.38*open));
+   ink.set(c[i%3]??c[0]).multiplyScalar(level*(.027+.14*wave+.25*open));
    trim.set(c[(i+1)%3]??c[0]).multiplyScalar(level*(.1+lift*.9));
    part(0,0,0,1.24,h,.63,steel);
-   part(0,0,.33,.91,h-.28,.07,ink);
+   part(0,0,.33,.74,h-.28,.07,ink);
    part(-side*.55,0,.34,.052,h-.11,.11,trim);
-   for(let j=0;j<7;j++)part(0,(j-3)*h/8,.4,1.14,.071,.125,steel);
+   for(let j=0;j<7;j++)part(0,(j-3)*h/8,.4,1.14,.039,.105,steel);
    part(0,half*(h*.5-.2),.41,.91,.11,.09,trim);
   }
   m.instanceMatrix.needsUpdate=true;

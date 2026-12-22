@@ -4,7 +4,7 @@ export const TRIPPY_FRAGMENT=`
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D uLogo,uKeta;
-uniform float uRise;
+uniform float uRise,uLogoReveal;
 uniform vec4 uVenue;
 uniform vec3 uTints;
 uniform vec4 uRig,uWindow,uPreviousA,uPreviousB,uPreviousC;
@@ -68,7 +68,15 @@ void main(){
  if(uVenue.z<=-10. && uVenue.z>=-25.){
   // Keep text legible on mirrored or panoramic walls.
   vec2 logoSpace=p*2.*vec2(uAspect,1.)*max(1.,1.777778/max(.01,uAspect));
-  vec3 brand=kmShow(logoSpace,-10.-uVenue.z,uPhase,uImpact+.45*uPulse);
+  float id=-10.-uVenue.z;
+  float push=uImpact+.45*uPulse;
+  vec3 brand=kmShow(logoSpace,id,uPhase,push);
+  if(uLogoReveal<.9999){
+   // The lettering stays centred as the previous background peels outwards.
+   float radius=clamp(length(logoSpace*vec2(.43,.82)),0.,1.);
+   float mask=smoothstep(.58*radius,.58*radius+.42,uLogoReveal);
+   brand=mix(kmShow(logoSpace,mod(id+15.,16.),uPhase,push),brand,mask);
+  }
   brand=mix(vec3(dot(brand,vec3(.2126,.7152,.0722))),brand,uSaturation);
   gl_FragColor=vec4(max(vec3(0.),brand)*uPower,1.);
   #include <colorspace_fragment>

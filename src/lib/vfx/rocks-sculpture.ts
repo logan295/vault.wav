@@ -32,10 +32,14 @@ void main(){
            +fill*exp(-rim*32.)+key*.53*exp(-abs(R.y+.68)*19.);
   float film=.5+.5*cos(8.*R.z+R.x*4.+p.y*.67+clock*.88);
   spec+=wonk*(.72*accent*pow(film,3.)*(.12+.88*edge)+.41*ink*exp(-abs(R.z-.4)*16.));
-  vec3 steel=ink*(.026+.11*wrap*wrap+.39*edge)+spec*(.14+finish.z*.86)+edge*.055;
+  // Broad coloured bounce and moving studio strips read on curved surfaces.
+  float bounce=pow(max(0.,dot(N,normalize(vec3(.78,-.24,.59)))),3.);
+  float sky=smoothstep(.04,.86,R.y);
+  vec3 reflection=mix(accent,fill,sky)*(.044+.115*sky+.17*bounce);
+  vec3 steel=ink*(.035+.18*wrap*wrap+.39*edge)+(spec+reflection)*(.14+finish.z*.86)+edge*.09;
   vec3 color=steel*(.19+.81*finish.z)+finish.y*(ink*(.66+.34*wrap)+.22*edge);
   float depth=max(0.,-p.z-10.);
-  gl_FragColor=vec4(color*exp(-.075*depth)+key*.024*(1.-exp(-.11*depth)),1.);
+  gl_FragColor=vec4(color*exp(-.105*depth)+key*.031*(1.-exp(-.11*depth)),1.);
 }`;
 
 const tau=Math.PI*2;
@@ -65,7 +69,7 @@ export function createSculpture(){
  const rim=batch(new T.TorusGeometry(1,.044,8,80),56);
  const hoop=batch(new T.TorusGeometry(1,.012,6,88),64);
  const crystal=batch(new T.OctahedronGeometry(1),100);
- const core=batch(new T.IcosahedronGeometry(1,2),40);
+ const core=batch(new T.IcosahedronGeometry(1,2),64);
  const helix=batch(new T.TorusKnotGeometry(1,.17,224,12,2,3),6);
  const braid=batch(new T.TorusKnotGeometry(1,.096,288,10,3,5),4);
  const profile=[[.012,-.2],[.22,-.18],[.42,-.4],[.76,-.08],[.83,.07],[.93,.08],[1,0],[1,-.48],[.01,-.48]];
@@ -91,22 +95,22 @@ export function createSculpture(){
  function update(id:number,time:number,bass:number,pulse:number,build:number,opening:number,wonk=0,beat=time,high=0,variation=0){
   for(const mesh of batches)mesh.count=0;
   const t=time,drive=.6*bass+.4*pulse;
-  const w=wonk,step=beat*Math.PI/4,roll=Math.sin(step*.5),snap=Math.tanh(2.4*Math.sin(step));
-  const shake=w*(.04+.18*drive+.26*opening);
+  const w=wonk,step=beat*Math.PI/4,roll=Math.sin(step*.5),snap=Math.sin(step);
+  const shake=w*(.036+.072*drive+.1*opening);
   uniforms.wonk.value=w;
   uniforms.accent.value.set(["#ff148d","#ffe72f","#ff32ae","#bf00ff","#2afaff","#ec3eff"][id]);
   uniforms.key.value.set(paints[id][0]);uniforms.fill.value.set(paints[id][1]);uniforms.clock.value=t;
   // New colour washes develop over phrases without reallocating materials.
   if(variation){
-   const shift=.07*Math.sin(beat*.013)+.137*variation;
+   const shift=.032*Math.sin(beat*.013)+.095;
    uniforms.key.value.offsetHSL(shift,0,0);
    uniforms.fill.value.offsetHSL(shift,0,0);
    uniforms.accent.value.offsetHSL(shift,0,0);
   }
   const yaw=.24*Math.sin(t*.23)+shake*roll,pitch=.14*Math.sin(t*.36)+shake*.44*snap;
-  camera.position.set(1.18*Math.sin(t*.19)+w*1.07*roll,.65*Math.sin(t*.32)+w*.44*Math.sin(step*.64),11.9+build*2.9-.63*opening+.56*Math.cos(t*.37)+w*(.85-.52*snap-.52*drive));
+  camera.position.set(1.18*Math.sin(t*.19)+w*1.07*roll,.65*Math.sin(t*.32)+w*.44*Math.sin(step*.64),12.65+build*1.83-.4*opening+.56*Math.cos(t*.37)+w*(.85-.52*snap-.52*drive));
   camera.lookAt(0,0,0);
-  camera.rotateZ(.05*Math.sin(t*.27)+w*(.095*snap+.063*roll));
+  camera.rotateZ(.05*Math.sin(t*.27)+w*(.054*snap+.047*roll));
   // Receding banks of armoured ribs with recessed luminous inserts.
   group(0,0,0,0,0,0);
   for(let j=0;j<15;j++){
@@ -116,7 +120,7 @@ export function createSculpture(){
    for(const sign of [-1,1]){
     const x=sign*(6.2+.83*Math.cos(a)+w*(2.36+1.2*Math.sin(a+step*.24))),ry=-sign*.6;
     const tint=id===1?Number(sign>0):.48+.46*Math.sin(a);
-    place(panel,x,0,z,1.72-w*.7,10-w*4.,1.27,.15*Math.sin(a)+w*.52*roll,ry,sign*.18*Math.cos(a),tint,.008,.06);
+    place(panel,x,0,z,(1.72-w*.7)*Math.max(.001,fade),10-w*4.,1.27,.15*Math.sin(a)+w*.52*roll,ry,sign*.18*Math.cos(a),tint,.008,.06);
     for(let k=-1;k<=1;k++){
      const y=k*2.96;
      place(bar,x-sign*.98,y,z+.46,.14,2.65,.17,0,ry,sign*.15,tint,fade*(.17+.73*drive+.63*Math.pow(.5+.5*Math.sin(a-y),5)));
@@ -178,10 +182,10 @@ export function createSculpture(){
      place(core,r*Math.cos(a),y*Math.cos(angle),y*Math.sin(angle),q,q,q,0,a,0,j%2,.09);
     }
    }
-   place(helix,0,0,0,1.55,1.55,1.55,t,t*.54,0,1,1);
+   place(core,0,0,0,1.12,1.12,1.12,t,t*.54,0,1,.19);
   }else if(variation && id===3){
    // A folded stack of independently rotating square frames.
-   group(0,0,0,.45+yaw,t*.29,.35);
+   group(0,0,-1.25,.2+yaw,.36*Math.sin(t*.29),.35);
    for(let i=-9;i<=9;i++)for(let j=0;j<4;j++){
     const a=j*tau/4+.35*Math.sin(i*.42+t)+i*.11;
     const r=2.72+.36*Math.sin(i*.57+step)+opening*.46;
@@ -201,7 +205,7 @@ export function createSculpture(){
    // Double helix unfurls into faceted wings on each accent.
    group(0,0,0,pitch,yaw,roll*.2);
    for(let j=0;j<32;j++){
-    const x=(j-15.5)*.49,a=x*.86+t*1.2,r=1.84+drive+.76*opening;
+    const x=(j-15.5)*.49,a=x*Math.PI*.4+Math.PI*4+t*1.2,r=1.84+.45*bass+.5*opening;
     place(bar,x,0,0,.1,2*r,.1,a,0,0,.5,.56);
     for(const sign of [-1,1]){
      place(panel,x,sign*r*Math.cos(a),sign*r*Math.sin(a),.37,1.3+.6*Math.sin(x+step),.53,a,0,sign*.32,Number(sign>0),.3+.37*drive);
@@ -216,7 +220,14 @@ export function createSculpture(){
     place(speaker,0,0,.18+pump,1.52,1.52,1.48,0,0,0,0,.13);
     place(core,0,0,.17+pump,.63,.63,.47,0,t,0,1,.17+drive*.34);
     for(let k=0;k<4;k++)ring(k===0?rim:hoop,[1.57,1.32,.72,.93][k],.42+pump-k*.08,k%2,.46+.86*drive);
-    tickRing(44,1.62,.39+pump,t*.12*row,.14,1);
+    // A travelling crown of chrome fins floats clear of each cone.
+    for(let j=0;j<24;j++){
+     const a=j*tau/24+t*.23*row;
+     const flex=.5+.5*Math.cos(4*a-step+side*.84);
+     place(panel,1.56*Math.cos(a),1.56*Math.sin(a),.44+pump+.15*flex,
+       .21+.16*flex,.102,.19+.32*flex,.24*side,.47*flex,a+.31,flex,.08+flex*.32);
+    }
+    tickRing(44,1.62,.59+pump,t*.12*row,.14,1);
    }
    // A sprung smile. The lower jaw opens independently of the drivers.
    if(w>.01){
@@ -227,7 +238,7 @@ export function createSculpture(){
      const x=j*.29,y=.64*x*x*.32;
      for(const jaw of [-1,1]){
       const h=.39+.19*Math.cos(j)+.14*Number(j%3===0);
-      place(panel,x,y+(jaw>0?.13:-gap),.56-.073*x*x,.257,h,.24,.1*jaw,.13*x,.35*x,1,1.33);
+      place(panel,x,y+(jaw>0?.13:-gap),.56-.073*x*x,.232,h,.24,.1*jaw,.13*x,.35*x,1,.47+.35*Math.cos(step*.5+x));
      }
     }
    }
@@ -237,7 +248,7 @@ export function createSculpture(){
    for(let tier=0;tier<2;tier++){
     const r=2.03+tier*1.33+.24*drive+.36*w;
     for(let j=0;j<24;j++){
-     const a=j*tau/24+(tier?-t*.62:0),tint=Number(Math.cos(a+t*.24)>0);
+     const a=j*tau/24+(tier?-t*.62:0),tint=.5+.5*Math.tanh(5*Math.cos(a+t*.24));
      const x=r*Math.cos(a),y=r*Math.sin(a),z=(.36+w*.77)*Math.sin(a*4+t)-tier*1.72;
      const tilt=.57+.42*Math.sin(a*3+t*.7)+.3*build;
      place(panel,x,y,z,2.47,.68,.52,tilt+w*.52*snap,.23,a+.46,tint,.22);
@@ -257,7 +268,13 @@ export function createSculpture(){
    place(helix,0,0,0,2.12,2.12,2.12,0,0,0,0,.52+drive*.36);
    place(braid,0,0,0,1.52+shake,1.52-shake,1.52,0,t*.35,0,1,.96+drive);
    for(let k=0;k<6;k++)ring(k%2?hoop:rim,3.04+k*.14,0,k%2,k%2?1.12:.095,k*.5,t*.26+k*.8);
-   place(core,0,0,0,.87,.87,.87,t,0,0,1,2);
+   // Separate pearls run down the braid, diving behind the hot core.
+   for(let j=0;j<32;j++){
+    const a=t*.59+tau*j/32,rad=2.42+.82*Math.sin(3*a+t*.35);
+    const size=.1+.12*(.5+.5*Math.cos(a*4-step));
+    place(core,rad*Math.cos(a),rad*Math.sin(a),1.95*Math.cos(3*a+t*.35),size,size,size,0,t,a,j%2,.29);
+   }
+   place(core,0,0,0,.87,.87,.87,t,0,0,1,.89);
   }else if(id===3){
    // Cube made of floating, individually extruded cells. Reveal the inner die.
    group(0,0,0,.52+.21*Math.sin(t*.5),t*.38,.22*Math.cos(t*.45),.9+.06*opening);
@@ -269,7 +286,7 @@ export function createSculpture(){
     const k=q+w*(.26*wave+.28*opening);
     const u=k*(x*Math.cos(bend)-z*Math.sin(bend)),v=k*(z*Math.cos(bend)+x*Math.sin(bend));
     const h=y*q+w*.41*Math.sin(step+x*.8+z*.45);
-    const side=.66-w*.19*wave;
+    const side=.61-w*.22*wave;
     place(panel,u,h,v,side,side,side,.41*w*wave,-bend,.22*w*snap,wave,.014+.22*wave);
     place(bar,u,h,v,side*.72,side*.72,side+.05,.41*w*wave,-bend,.22*w*snap,1,.025+1.24*wave);
    }

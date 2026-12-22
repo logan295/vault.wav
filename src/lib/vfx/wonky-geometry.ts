@@ -10,6 +10,7 @@ varying vec2 st;
 varying float seed;
 const float TAU=6.2831853;
 vec2 polar(float a){return vec2(cos(a),sin(a));}
+vec2 kmTurn(vec2 p,float a){vec2 k=polar(a);return mat2(k.x,k.y,-k.y,k.x)*p;}
 float wave(float a){return .5+.5*cos(a);}
 `;
 const spineVertex=common+`
@@ -74,7 +75,7 @@ void main(){
  vec3 normalDir=cos(theta)*right+sin(theta)*up;
  float rib=wave(u*95.-t*4.+a);
  float bulge=pow(wave(u*15.-beat*1.57+a*3.),4.);
- float width=look>3.5&&look<4.5?.183:look>2.5&&look<3.5?.112:.28;
+ float width=look>3.5&&look<4.5?.16:look>2.5&&look<3.5?.088:.21;
  float r=width*(1.-u*.66)*(.88+rib*.22+bulge*(.78+bass))*(1.+.21*hit);
  if(look>4.5)r*=.81+.37*cos(theta*5.);
  r*=smoothstep(0.,.047,u)*(1.-smoothstep(.9,1.,u))*amount;
@@ -86,7 +87,7 @@ void main(){
 const skin=common+`
 void main(){
  vec3 n=normalize(N),v=normalize(-P),r=reflect(-v,n);
- float edge=pow(1.-abs(dot(n,v)),2.);
+ float edge=pow(1.-min(1.,abs(dot(n,v))),2.);
  float shell=wave(st.y*53.+seed*2.-t*3.);
  float bands=smoothstep(.42,.57,wave(6.283*st.x*3.+st.y*18.+seed+t*1.6));
  vec3 ink=mix(aColor,bColor,bands);
@@ -158,13 +159,107 @@ void main(){
  float phase=x*12.+y*9.+t*.5;
  float roll=y*53.+t*2.35+spin*1.36;
  float check=sin(phase)*cos(roll);
+ float trail=wave(x*24.+spin+look*2.);
+ float chase=pow(wave(y*23.+beat*.785398+spin),8.);
+ float hatch=pow(trail,12.)*(1.-smoothstep(.3,1.4,fwidth(trail)));
  float limit=max(.02,fwidth(check)*.76);
  float tile=smoothstep(-limit,limit,check);
  vec3 hue=mix(aColor,cColor,wave(x*3.+y*7.-t*.82));
  float edge=exp(-13.*abs(check));
  float ripple=pow(wave(y*24.+beat*.785+spin*.68),6.);
  vec3 rgb=hue*(.012+tile*.083+edge*.14+ripple*.16)+bColor*edge*ripple*.38;
- gl_FragColor=vec4(rgb*(1.-smoothstep(.54,1.,y))*(.52+.58*bass+.14*air),1.);
+ gl_FragColor=vec4((rgb*.62+bColor*hatch*(.08+.42*chase)+hue*.075*chase)*(1.-smoothstep(.62,1.,y))*(.67+.49*bass+.16*air),1.);
+}`;
+
+// The six alternate prints have their own moving surfaces. Surface coordinates
+// are periodic around each ring, with a second axis across the ribbon.
+const silkVertex=common+`
+attribute float arm;
+uniform float count;
+vec3 ribbon(float u, float v){
+ float i=arm, a=TAU*u, lane=i*TAU/count;
+ float waveTime=t*.47;
+ float breath=.18*sin(beat*.392699)+.25*bass+.28*slam;
+ float width=v*(.86+.14*cos(4.*a+lane+t));
+ vec3 pos;
+ if(look<.5){
+  // Two opposing impellers. Fold the leading edges toward the audience.
+  float side=i<.5?-1.:1.;
+  float spin=a+side*waveTime;
+  float petal=sin(12.*a+2.2*v+t);
+  float r=2.25+.58*v+.24*petal+breath;
+  pos=vec3(polar(spin)*r,1.1+.48*cos(12.*a+2.2*v+t)+.6*v);
+  pos.xz=kmTurn(pos.xz,-side*.31);
+  pos.x+=side*3.28;
+  pos.y+=.6*sin(t*.5+side);
+ }else if(look<1.5){
+  // A breathing aperture. Staggered scallops travel down its throat.
+  float th=a+t*.16+lane;
+  float r=.87+i*.32+.19*width+.19*sin(8.*a+waveTime+v)+breath;
+  pos=vec3(polar(th)*r,2.25-i*.21+.32*cos(8.*a+waveTime+v)+v*.26);
+ }else if(look<2.5){
+  // Three light sails, precessing through one another on separate axes.
+  float th=a+lane;
+  float r=2.68+i*.48+width*.38+breath;
+  pos=vec3(r*polar(th),.62*sin(3.*a+t+v*.7));
+  pos.yz=kmTurn(pos.yz,lane+waveTime);
+  pos.xz=kmTurn(pos.xz,.63*sin(.48*t)+lane);
+ }else if(look<3.5){
+  // Superellipses join the square frames into a continuous corkscrew.
+  float d=(i+.42*v)/count;
+  vec2 dir=polar(a);
+  vec2 box=dir/pow(dot(pow(abs(dir),vec2(8.)),vec2(1.)),.125);
+  float r=2.24+.24*cos(t+d*9.)+.5*breath+.09*v;
+  pos=vec3(kmTurn(box*r,3.4*d+.48*sin(5.*d+waveTime)),3.2-14.*d);
+  pos.xy+=vec2(sin(5.*d+t),cos(4.*d+t*.6))*d*1.76;
+ }else if(look<4.5){
+  // Rippling accretion discs, with a separate orbit for each planet.
+  float th=a+waveTime+lane;
+  float r=1.44+.23*width+.17*sin(5.*a+t)+.31*breath;
+  pos=vec3(r*polar(th),.25*sin(3.*a+t*2.+v));
+  pos.yz=kmTurn(pos.yz,1.04+.38*cos(lane+t));
+  pos.xy=kmTurn(pos.xy,lane+t*.61);
+  pos+=vec3(polar(lane+t*.32)*(3.18+.43*sin(beat*.785398+2.*lane)),1.35*cos(3.*lane+t));
+ }else{
+  // Paired continuous DNA bands. The width follows the strand normal.
+  float th=4.*a+t*1.2+lane+.21*v;
+  float r=1.84+.36*v+.45*bass+.5*slam+.21*cos(a*11.+t);
+  pos=vec3((u-.5)*20.,polar(th)*r);
+  pos.y+=.46*sin(a*2.+t*.6);
+ }
+ pos.xy=kmTurn(pos.xy,.085*sin(t*.34));
+ return pos;
+}
+void main(){
+ st=uv;seed=arm;
+ float v=uv.y*2.-1.;
+ vec3 point=ribbon(uv.x,v);
+ vec3 dx=ribbon(uv.x+.0005,v)-ribbon(uv.x-.0005,v);
+ vec3 dy=ribbon(uv.x,v+.005)-ribbon(uv.x,v-.005);
+ N=normalMatrix*normalize(cross(dx,dy));
+ vec4 view=modelViewMatrix*vec4(point,1.);
+ P=view.xyz; gl_Position=projectionMatrix*view;
+}`;
+const silkFragment=common+`
+void main(){
+ vec3 n=normalize(N),v=normalize(-P);
+ if(dot(n,v)<0.)n=-n;
+ vec3 r=reflect(-v,n);
+ float fres=pow(1.-clamp(dot(n,v),0.,1.),2.5);
+ float flow=st.x*TAU+seed*1.73;
+ float light=wave(flow*3.-t+st.y*2.);
+ vec3 tint=mix(aColor,bColor,light);
+ vec3 coat=mix(tint,cColor,.41*wave(7.*r.z+flow+t));
+ float line=abs(st.y-.5)*2.;
+ float seam=smoothstep(.84,.97,line);
+ float brushed=sin(85.*st.y+flow*4.)*(1.-smoothstep(.008,.05,fwidth(st.y)));
+ float lamp=exp(-abs(r.x+.21*r.y+.4*sin(t*.33))*16.)+exp(-abs(r.y-.39)*24.);
+ float tracer=pow(wave(flow*2.-beat*1.570796),14.);
+ vec3 rgb=coat*(.13+.22*n.y*n.y+.25*light+.034*brushed+.5*fres);
+ rgb+=mix(bColor,vec3(1.),.65)*lamp*(.64+.4*air);
+ rgb+=(.13+tint)*(.30+tracer+.45*hit)*seam+coat*tracer*(.26+.48*slam);
+ float fog=exp(-.095*max(0.,-P.z-11.));
+ gl_FragColor=vec4(rgb*fog+.019*aColor*(1.-fog),1.);
 }`;
 
 const counts=[14,22,8,12,24,36];
@@ -183,16 +278,26 @@ export function createWonkyGeometry(scene:T.Scene){
  const limbs=new T.Mesh(geometry,material(spineVertex,skin));
  const tunnel=new T.Mesh(new T.PlaneGeometry(1,1,120,60),material(tunnelVertex,tunnelFragment));
  const eyes=new T.InstancedMesh(new T.SphereGeometry(1,56,32),material(eyeVertex,eyeFragment),4);
- const objects=[limbs,tunnel,eyes];
+ const sheet=new T.PlaneGeometry(1,1,144,10);
+ const sweep=new T.InstancedBufferGeometry();
+ sweep.setIndex(sheet.index);
+ sweep.setAttribute("position",sheet.attributes.position);
+ sweep.setAttribute("uv",sheet.attributes.uv);
+ sweep.setAttribute("arm",new T.InstancedBufferAttribute(Float32Array.from({length:18},(_,i)=>i),1));
+ const silk=new T.Mesh(sweep,material(silkVertex,silkFragment));
+ const objects=[limbs,tunnel,eyes,silk];
  for(const obj of objects){obj.frustumCulled=false;scene.add(obj);}
  const pose=new T.Object3D();
- function update(id:number,t:number,beat:number,bass:number,hit:number,air:number,build:number,slam:number,amount:number,key:T.Color,fill:T.Color){
+ function update(id:number,t:number,beat:number,bass:number,hit:number,air:number,build:number,slam:number,amount:number,key:T.Color,fill:T.Color,alternate=false){
   const u=uniforms;
   u.t.value=t;u.beat.value=beat;u.bass.value=bass;u.hit.value=hit;u.air.value=air;
   u.build.value=build;u.slam.value=slam;u.look.value=id;u.amount.value=amount;
   u.aColor.value.copy(key);u.bColor.value.copy(fill);u.cColor.value.set(accents[id]);
   u.count.value=geometry.instanceCount=counts[id];
-  limbs.visible=tunnel.visible=amount>.01;
+  tunnel.visible=amount>.01;
+  limbs.visible=tunnel.visible&&!alternate;
+  silk.visible=alternate;
+  if(alternate)u.count.value=sweep.instanceCount=[2,9,3,18,6,2][id];
   eyes.count=0;
   const blink=1-.94*Math.pow(Math.max(0,Math.cos(beat*Math.PI/8+.72)),150);
   function eye(x:number,y:number,z:number,size:number,tilt:number){
@@ -204,7 +309,7 @@ export function createWonkyGeometry(scene:T.Scene){
   if(id===0)for(const side of [-1,1])eye(side*(1.88+.44*build),1.76+.4*build,1.42+.26*bass,1.08+.11*hit,.2*side);
   if(id===1)eye(0,0,1.1,1.83+.2*hit+.24*slam,.2*Math.sin(t));
   if(id===4)for(const k of [-1,0,1])eye(k*4.38,.85+.6*Math.cos(k*2+t),1.08-Math.abs(k),k===0?1.26:.91,k*.28);
-  eyes.visible=amount>.01&&eyes.count>0;
+  eyes.visible=!alternate&&amount>.01&&eyes.count>0;
   if(eyes.visible)eyes.instanceMatrix.needsUpdate=true;
  }
  function dispose(){

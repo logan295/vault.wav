@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import {trippyAt} from '@/lib/vfx/trippy-show';
 import {advanceKetamind,ketamindAt,ketamindBrandAt,type KetamindHandover,type KetamindIdentity} from '@/lib/vfx/ketamind-show';
 import {MENAGERIE_VERTEX} from '@/lib/vfx/menagerie-shader';
+import {LOGO_AUTO} from '@/lib/vfx/ketamind-logos';
+import {logoTransition} from '@/lib/vfx/stage-dynamics';
 import {TRIPPY_FRAGMENT} from '@/lib/vfx/trippy-shader';
 import type {MorphClock} from '@/lib/vfx/adaptive-menagerie';
 export function TrippyShowMaterial({clock,drops,motif=-1,brandEvery=1,speed=1,playing,frozen=false,power,aspect,diamond=false,fit='fill',contentWindow,saturation=1,mirror=false,connected=true,songKey='',songTitle='',songArtist='',duration=0,beatOffset=0,program}:KetamindIdentity&{clock:()=>MorphClock;drops:readonly number[];motif?:number;brandEvery?:number;speed?:number;playing:boolean;frozen?:boolean;power:number;aspect:number;diamond?:boolean;fit?:'fit'|'fill';contentWindow?:[number,number,number,number];saturation?:number;mirror?:boolean;connected?:boolean}){
@@ -11,7 +13,7 @@ export function TrippyShowMaterial({clock,drops,motif=-1,brandEvery=1,speed=1,pl
  const identity=useMemo(()=>({songKey,songTitle,songArtist,duration,beatOffset,program}),[songKey,songTitle,songArtist,duration,beatOffset,program]);
  const logo=useLoader(THREE.TextureLoader,process.env.NEXT_PUBLIC_KETAMIND_LOGO || '/vfx/adaptive-menagerie/logo-sdf.png');
  const field=useLoader(THREE.TextureLoader,"/vfx/ketamind-field.png");
- const uniforms=useMemo(()=>({uKeta:{value:field},uRise:{value:0},uVenue:{value:new THREE.Vector4(-1,0,0,0)},uTints:{value:new THREE.Vector3()},uRig:{value:new THREE.Vector4(0,0,1,0)},uLogo:{value:logo},uWindow:{value:new THREE.Vector4(0,0,1,1)},uFrom:{value:0},uTo:{value:1},uMix:{value:0},uPhase:{value:0},uHue:{value:0},uWarp:{value:.1},uPulse:{value:0},uLogoMix:{value:0},uLogoProgress:{value:0},uPower:{value:0},uAspect:{value:16/9},uFill:{value:1},uMirror:{value:0},uDiamond:{value:0},uSaturation:{value:1},uDrop:{value:0},uVariant:{value:0},uImpact:{value:0},uConnected:{value:1},uFade:{value:1},uHandover:{value:1},uPreviousA:{value:new THREE.Vector4()},uPreviousB:{value:new THREE.Vector4()},uPreviousC:{value:new THREE.Vector4()}}),[logo,field]);
+ const uniforms=useMemo(()=>({uLogoReveal:{value:1},uKeta:{value:field},uRise:{value:0},uVenue:{value:new THREE.Vector4(-1,0,0,0)},uTints:{value:new THREE.Vector3()},uRig:{value:new THREE.Vector4(0,0,1,0)},uLogo:{value:logo},uWindow:{value:new THREE.Vector4(0,0,1,1)},uFrom:{value:0},uTo:{value:1},uMix:{value:0},uPhase:{value:0},uHue:{value:0},uWarp:{value:.1},uPulse:{value:0},uLogoMix:{value:0},uLogoProgress:{value:0},uPower:{value:0},uAspect:{value:16/9},uFill:{value:1},uMirror:{value:0},uDiamond:{value:0},uSaturation:{value:1},uDrop:{value:0},uVariant:{value:0},uImpact:{value:0},uConnected:{value:1},uFade:{value:1},uHandover:{value:1},uPreviousA:{value:new THREE.Vector4()},uPreviousB:{value:new THREE.Vector4()},uPreviousC:{value:new THREE.Vector4()}}),[logo,field]);
  useFrame((_,delta)=>{
   const u=material.current?.uniforms;if(!u)return;
   const sample=clock();
@@ -40,6 +42,12 @@ export function TrippyShowMaterial({clock,drops,motif=-1,brandEvery=1,speed=1,pl
    }else{
     handover.current=null;u.uHandover.value=1;const score=trippyAt(sample,drops,motif,brandEvery,playing,speed);u.uFrom.value=score.from;u.uTo.value=score.to;u.uMix.value=score.mix;u.uPhase.value=score.phase;u.uHue.value=score.hue;u.uWarp.value=score.warp;u.uPulse.value=score.pulse;u.uLogoMix.value=score.logo;u.uLogoProgress.value=0;u.uDrop.value=score.drop;u.uVariant.value=score.variant;u.uImpact.value=score.impact;u.uFade.value=1;
    }
+  }
+  if(!frozen && motif>=LOGO_AUTO){
+   // Automatic chapters use the deck grid even if the preceding song used a different speed.
+   const beat=Math.max(0,sample.beat??sample.time*sample.bpm/60);
+   u.uPhase.value=(beat*(motif===LOGO_AUTO?1:speed)%32)*Math.PI/8;
+   u.uLogoReveal.value=motif===LOGO_AUTO?logoTransition(beat,sample.dropBeat):1;
   }
   u.uConnected.value=Number(connected);u.uPower.value=Math.max(0,power)*(sample.screenGain??1)*u.uFade.value;u.uAspect.value=aspect;u.uFill.value=Number(fit==='fill');u.uMirror.value=Number(mirror);u.uDiamond.value=Number(diamond);u.uSaturation.value=saturation;u.uWindow.value.fromArray(contentWindow??[0,0,1,1]);
  });

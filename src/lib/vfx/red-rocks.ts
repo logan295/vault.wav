@@ -5,6 +5,11 @@ export const ROCKS_AUTO = 40;
 export const ROCKS_ALT = 50;
 export const ROCKS_SCULPTURES = ["Bass turbines", "Iris scales", "Flywheels", "Square spiral", "Planetary knots", "Double helix"];
 export const ROCKS_PRINT = 22;
+export const ROCKS_ALT_LIGHTS = [
+ ["#bc4bff","#ff4199","#e1c4ff"], ["#ffcc33","#4dc4ff","#fff0c2"],
+ ["#ff8619","#ffee40","#fffbc5"], ["#25bedf","#7c55ff","#cffdff"],
+ ["#ff4e95","#ff9a61","#ffd0fa"], ["#5b55ff","#e878ff","#f2e6ff"],
+];
 export const ROCKS_LOOKS = [
   {name:"Blue Stack",   hues:[220,194,237], lasers:[1,4,7,0], heads:[1,2,6,7], beams:["#edfaff","#87ddff","#f7ffff"]},
   {name:"Split Signal", hues:[171,354,184], lasers:[4,1,6,4], heads:[6,1,5,2], beams:["#00ffbf","#ff2348","#26edff"]},

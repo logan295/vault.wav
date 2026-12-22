@@ -404,6 +404,7 @@ func draw_rig(f):
   if directed: wall.set_shader_parameter("cue_hues",Vector3(f[43],f[44],f[45]))
   deck.set_shader_parameter("form",float(variant%4))
   screen_beat=beat*(f[27] if ext else 1.)
+  if directed and f[46]<=-10.: screen_beat=fposmod(screen_beat,32.)
   screen_lift=f[8]
   screen_sweep=f[7]
   screen_color=palette

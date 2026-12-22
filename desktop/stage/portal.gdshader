@@ -940,6 +940,102 @@ float kmLine(float x,float k){return exp(-abs(x)*k);}
 vec3 kmSpectrum(float x){return .54+.46*cos(x+vec3(.0,2.1,4.2));}
 vec2 kmRot(vec2 p,float a){return vec2(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a));}
 float kmDashes(float x,float k){return kmLine(fract(x)-.5,k);}
+// Positive-inside fields. Keep scene coordinates in units of half the wall height.
+float kmSculpt(vec2 p,float id,float t,float h){
+ vec2 z=kmRot(p,.09*sin(t+id))*(1.-.048*h);
+ float r=length(z),a=atan(z.y,z.x+.000001),x=z.x,y=z.y;
+ float f=0.;
+ if(id<.5){
+  // Gallium: droplets merge into a continuous ribbon.
+  float pool=0.;
+  for(int i=0;i<7;i++){
+   float j=float(i)-3.;
+   vec2 b=z-vec2(j*.409+.08*sin(t+j),.39*sin(j*1.19+t));
+   pool+=(.061+.021*cos(2.*j-t))/(.014+dot(b,b));
+  }
+  f=.19*(pool-1.68);
+ }else if(id<1.5){
+  // Interleaved hot turbine fins.
+  float blade=cos(11.*a+6.*r-2.*t);
+  f=max(.065-abs(r-.31),min(.36-abs(r-.74),.12*(blade-.04)));
+  f=max(f,.026-abs(r-1.23-.06*sin(a*11.-2.*t)));
+ }else if(id<2.5){
+  // Counter-rotating iris and suspended pupil.
+  float iris=.42+.08*sin(t*2.);
+  float vane=abs(sin(7.*a+2.*r+t));
+  f=max(iris*.57-r,min(.282-abs(r-iris-.32),.13*(vane-.22)));
+  f=max(f,.024-abs(r-iris));
+ }else if(id<3.5){
+  vec2 u=z*1.85+.25*sin(z.yx*4.+t);
+  float petal=cos(u.x*3.+t)*cos(u.y*3.-t)+.31*sin(4.*a+5.*r+t);
+  f=.17*(petal-.03);
+ }else if(id<4.5){
+  // Swollen glass bubbles drifting in a staggered lattice.
+  vec2 v=z*vec2(1.72,1.9)+.23*sin(z.yx*3.+vec2(t,-t));
+  v.x+=.5*floor(v.y);
+  vec2 cell=floor(v);
+  f=(.39+.087*sin(2.*cell.x+cell.y+t)-length(fract(v)-.5))*.52;
+ }else if(id<5.5){
+  vec2 v=kmRot(z,.37*sin(t));
+  float edge=max(abs(v.x)*.71,abs(v.y))+.046*sin(5.*v.x+4.*v.y+t);
+  f=.046-abs(mod(edge+.17*sin(t),.184)-.092);
+ }else if(id<6.5){
+  // Solar prominences surrounding an eclipsed core.
+  float sun=.53+.045*cos(7.*a-t)+.02*cos(19.*a+3.*t);
+  f=max(.103-abs(r-sun),.04-abs(r-sun-.27-.14*cos(9.*a+2.*t)));
+  f=max(f,.013-abs(r-sun-.52-.03*sin(23.*a-t)));
+ }else if(id<7.5){
+  // Twisted fibre bundle, with variable strand radii.
+  f=-3.;
+  for(int i=0;i<7;i++){
+   float j=float(i)*.897598;
+   float w=x*2.7+t+j;
+   f=max(f,.048+.024*cos(w)-abs(y-.57*sin(w)-.12*cos(x*5.-t)));
+  }
+ }else if(id<8.5){
+  // Velvet torus knot.
+  f=-3.;
+  for(int i=0;i<3;i++){
+   float j=float(i)*2.094395;
+   f=max(f,.091+.043*cos(2.*a+j+t)-abs(r-.61-.275*sin(3.*a+j+t)));
+  }
+ }else if(id<9.5){
+  vec2 u=kmRot(z,.36)*3.1;
+  vec2 cell=floor(u);
+  vec2 v=kmRot(fract(u)-.5,.785398*(1.+sin(t+cell.x*.9-cell.y)));
+  f=.32*(.31+.12*sin(cell.x+cell.y+t*2.)-max(abs(v.x),abs(v.y)));
+ }else if(id<10.5){
+  float flute=.61+.19*cos(8.*a+t)+.09*sin(4.*a-t);
+  f=max(.113-abs(r-flute),.061-abs(r-.29-.036*sin(8.*a-t)));
+  f=max(f,.026-abs(r-flute-.28));
+ }else if(id<11.5){
+  float well=log(.09+r)*2.3+sin(4.*a+t)*.24;
+  f=min(r-.115,.22*r*(cos(6.*a+well*4.-2.*t)-.17));
+ }else if(id<12.5){
+  // Segmented floating columns.
+  float lane=floor(x*5.5);
+  float v=y+.41*cos(lane*.81+t);
+  vec2 tile=vec2(fract(x*5.5)-.5,fract(v*3.)-.5);
+  f=min(.18*(.39-max(abs(tile.x),abs(tile.y))),.69-abs(v));
+ }else if(id<13.5){
+  // Faceted rose window.
+  float fold=mod(a+t*.25+.261799,.523598)-.261799;
+  vec2 v=vec2(cos(fold),sin(fold))*r;
+  f=.125-abs(v.y)-abs(v.x-.66-.08*sin(2.*t))*.28;
+  f=max(f,.055-abs(r-.255));
+ }else if(id<14.5){
+  float disc=.78-length(z-vec2(0.,.09));
+  float slat=.06-abs(mod(y+.038*sin(6.*x+t)+.17*sin(t),.17)-.085);
+  f=min(disc,max(slat,y-.19));
+ }else{
+  // Split prisms in a triangular lattice.
+  vec2 u=kmRot(z,.26*sin(t))*2.64;
+  u.x+=u.y*.5+.15*sin(3.*z.y+t);
+  vec2 v=fract(u);
+  f=.32*(min(min(v.x,1.-v.x),min(min(v.y,1.-v.y),abs(v.x-v.y)*.707))-.035-.022*cos(t*2.+floor(u.x)));
+ }
+ return clamp(f*216.,-74.,74.);
+}
 vec3 kmShow(vec2 p,float id,float t,float amp){
  float h=clamp(amp,0.,1.);
  float r=length(p),a=atan(p.y,p.x+.00001);
@@ -1005,12 +1101,26 @@ vec3 kmShow(vec2 p,float id,float t,float amp){
   q+=vec2(.08,-.12)*cos(slice*3.+t*2.)*(.12+.88*snap);
   q.y+=.11*sin(3.*x-t*2.);
  }
- float d=kmField(q);
+ // 4 beats readable, 8 to unfold, 12 in the sculpture, 8 to resolve.
+ float barBeat=mod(t*2.54647908947,32.);
+ float morph=smoothstep(4.,12.,barBeat)*(1.-smoothstep(24.,32.,barBeat));
+ float bridge=4.*morph*(1.-morph);
+ vec2 flow=vec2(sin(4.*y+t+id),cos(3.*x-t+id))*.16*bridge;
+ float inkDistance=kmField(q+flow);
+ float form=inkDistance;
+ if(morph>0.)form=kmSculpt(p-flow,id,t,h);
+ float d=mix(inkDistance,form,morph)+bridge*(7.+4.*sin(x*7.+t)*cos(5.*y-t));
  float aa=clamp(fwidth(d)*.56,.16,3.5);
  float mask=smoothstep(-aa,aa,d);
  float line=1.-smoothstep(aa,aa+.87,abs(d));
  vec2 grad=vec2(kmField(q+vec2(.009,0.))-kmField(q-vec2(.009,0.)),kmField(q+vec2(0.,.009))-kmField(q-vec2(0.,.009)))*.19;
  vec3 n=normalize(vec3(-grad*exp(-.046*max(0.,d)),.38+.02*max(d,0.)));
+ // Surface normals from the moving relief. Account for flipped stage UVs.
+ vec2 slope=vec2(dFdx(d)*sign(dFdx(p.x)),dFdy(d)*sign(dFdy(p.y)));
+ vec2 axis=slope*inversesqrt(.00001+dot(slope,slope));
+ float depth=clamp(d*.052,0.,1.);
+ vec3 relief=normalize(vec3(-axis*(1.-.84*depth),.19+sqrt(depth)));
+ n=normalize(mix(n,relief,morph*.98));
  float spec=dot(n,normalize(vec3(cos(t),sin(t),.7)));
  float stripe=sin(3.*x+t*2.+sin(4.*y-t));
  float glow=exp(-abs(d)*.12);
@@ -1035,7 +1145,7 @@ vec3 kmShow(vec2 p,float id,float t,float amp){
   for(int i=8;i>=1;i--){
    float j=float(i);
    float v=kmField(q+vec2(.033,-.041)*j*(.82+.16*sin(t*2.)));
-   bg=mix(bg,vec3(1.,.024,.008)*(.17+.72*kmLine(v,1.)),smoothstep(-1.,1.,v));
+   bg=mix(bg,vec3(1.,.024,.008)*(.17+.72*kmLine(v,1.)),(1.-morph)*smoothstep(-1.,1.,v));
   }
   face=mix(vec3(1.,.085,.01),vec3(1.,.94,.69),smoothstep(-.45,.34,y+.09*stripe+.22*n.y));
   rim=vec3(1.,.35,.045);
@@ -1071,7 +1181,7 @@ vec3 kmShow(vec2 p,float id,float t,float amp){
   vec2 z=kmRot(p,.14);
   float row=floor(z.y*1.32+.5);
   vec2 v=vec2((fract(z.x/2.94+.5+row*t/6.283185)-.5)*2.94,z.y-row/1.32);
-  float ghost=kmField(v*1.14);
+  float ghost=mix(kmField(v*1.14),form-7.,morph);
   bg=vec3(.028+.24*kmLine(ghost,.55)+.1*kmLine(ghost-6.,.95));
   float reg=kmDashes(z.x*2.5,66.)*kmDashes(z.y*2.5,8.);
   bg+=vec3(.78)*reg;
@@ -1116,7 +1226,7 @@ vec3 kmShow(vec2 p,float id,float t,float amp){
   // Bone-white bas-relief with cobalt cut edges.
   float s=sin(4.*x+sin(y*6.+t)+t)+cos(5.*y+stripe);
   bg=vec3(.87,.855,.79)*(.76+.2*cos(9.*s)+.045*cos(38.*s));
-  bg*=1.-.72*kmLine(kmField(q+vec2(-.046,.07)),.07);
+  bg*=1.-.72*(1.-morph)*kmLine(kmField(q+vec2(-.046,.07)),.07);
   face=vec3(.035,.12,.57)*(.5+.45*light)+vec3(.28,.62,1.)*pow(max(0.,spec),5.);
   rim=vec3(.03,.08,.24);
  }else if(id<11.5){
@@ -1162,6 +1272,15 @@ vec3 kmShow(vec2 p,float id,float t,float amp){
  float wake=kmLine(echo-.5,32.)*smoothstep(-74.,-16.,d)*(1.-smoothstep(-12.,-3.,d));
  bg+=rim*wake*(.16+.43*h);
  face+=rim*(.14+.21*h)*kmLine(d-2.4,1.2);
+ // Sweeping softbox, edge reflection and contact shadow on the expanded material.
+ vec3 reflected=reflect(vec3(0.,0.,-1.),n);
+ float softbox=kmLine(reflected.y-.32*sin(t+reflected.x*3.),12.);
+ float fresnel=pow(1.-clamp(n.z,0.,1.),3.);
+ float keyLight=max(0.,dot(n,normalize(vec3(.72*cos(t),.86,.6))));
+ float polish=(abs(id-3.)<.1||abs(id-5.)<.1||abs(id-9.)<.1||abs(id-14.)<.1)?.22:1.;
+ vec3 coat=face*(.51+.44*keyLight+.2*n.z)+polish*(vec3(.93,.97,1.)*(.56*softbox+.83*pow(max(spec,0.),24.))+rim*.57*fresnel);
+ face=mix(face,coat,morph);
+ bg*=1.-morph*(.42+.34*kmLine(d,.08));
  vec3 c=mix(bg,face,mask);
  c=mix(c,rim,line*.84)+rim*glow*(.16+.28*h);
  c*=.88+.12*cos(.75*r)+.08*h;
