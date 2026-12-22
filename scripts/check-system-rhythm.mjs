@@ -324,3 +324,21 @@ for (const gain of [1, 0.22]) {
     assert.equal(release.impactAt, beats === 14 ? null : (2101 + beats * 50) / 100);
   }
 }
+
+// Repeating a short loop gives a kick the same attack and lead-in on
+// each bar. A new layer on the downbeat must still be allowed through.
+for (const gain of [1, 0.25]) {
+  for (const changed of [false, true]) {
+    const detector = new SystemRhythm();
+    let frame;
+    for (let tick = 1; tick <= 412; tick++) {
+      const kick = (tick > 200 && tick <= 212) || tick > 400;
+      const bands = !kick ? [0.15, 0.02, 0.12, 0.02]
+        : changed && tick > 400 ? [0.81, 0.61, 0.46, 0.33]
+        : [0.7, 0.61, 0.35, 0.08];
+      frame = detector.push(tick / 100, ...bands.map((v) => v * gain), 120);
+    }
+    assert.equal(frame.impacts, Number(changed), "only a changed attack should fire on the second bar");
+    if (changed) assert.equal(frame.impactAt, 4.01);
+  }
+}

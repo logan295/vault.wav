@@ -301,6 +301,31 @@ export class SystemRhythm {
     };
   }
 
+  // A looped drum hit can follow a short rest on every bar. Compare
+  // the attack and 410 ms leading into it with the last few beats.
+  // Only run this on candidate releases. No lookahead or extra latency.
+  private repeatsGroove(time: number, energy: number, bass: number, mid: number, high: number) {
+    const frames = this.history;
+    const n = frames.length;
+    if (n < 70 || time - frames[n - 44].time > 0.46) return false;
+    const level = (energy + frames[n - 1].energy + frames[n - 2].energy + frames[n - 3].energy) / 4;
+    const limit = 45 * 4 * (0.07 * level) ** 2;
+    const attackLimit = 16 * (0.12 * level) ** 2;
+    const current = { time, energy, bass, mid, high };
+    candidate: for (let lag = 26; lag <= n - 44; lag++) {
+      let delta = 0;
+      for (let i = n; i > n - 45; i--) {
+        const a = i === n ? current : frames[i];
+        const b = frames[i - lag];
+        delta += (a.energy - b.energy) ** 2 + (a.bass - b.bass) ** 2 +
+          (a.mid - b.mid) ** 2 + (a.high - b.high) ** 2;
+        if (delta >= limit || (i === n - 3 && delta >= attackLimit)) continue candidate;
+      }
+      return true;
+    }
+    return false;
+  }
+
   private detectDrop(time: number, bass: number, energy: number, mid: number, high: number, bpm: number, dt: number) {
     if (time - this.start < 3 || this.history.length < 100) return null;
     const interval = 60 / bpm;
@@ -466,6 +491,6 @@ export class SystemRhythm {
       if (h.bass > body * 0.35) heavy++;
     }
     if (heavy > active * 0.73) return null;
-    return onset.time;
+    return this.repeatsGroove(time, energy, bass, mid, high) ? null : onset.time;
   }
 }
