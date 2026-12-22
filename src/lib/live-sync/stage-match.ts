@@ -165,7 +165,18 @@ export class StageMatcher {
         aligned(end) || aligned(end - 1) || aligned(end + 1);
       if (end > ref.low.length || !agrees) this.misses++;
       else this.misses = 0;
-      if (this.misses >= 12 || end > ref.low.length || this.silent >= 24) {
+      // A repetitive groove can briefly match a different recording. Before
+      // sending its next release, verify the full fingerprint or a strong
+      // recent match. Allow one bin of phase error on either side.
+      const imminent = ref.drops.some((at) => at + start >= time && at + start < time + 1 / 25);
+      const lostRelease = imminent && ![end, end - 1, end + 1].some((pos) =>
+        pos >= span && pos <= ref.low.length && (
+          this.score(ref, pos) >= 0.58 ||
+          this.score(ref, pos, 32) >= 0.5 ||
+          this.score(ref, pos, 16) >= 0.6
+        ),
+      );
+      if (lostRelease || this.misses >= 12 || end > ref.low.length || this.silent >= 24) {
         this.match = this.candidate = null;
         this.misses = 0;
         this.nextScan = time + 1.2;

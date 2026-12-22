@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+const probe = require('./timing-probe.cjs');
 const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const { join } = require('node:path');
@@ -58,6 +59,7 @@ module.exports = function registerSystemAudio(ipcMain, root, origin, getWindow) 
       if (!windows.length || windows.length > 160 || windows.length % 5 || !windows.every(Number.isFinite)) return;
       clearTimeout(capture.timeout);
       publish({ windows });
+      probe('bands', windows);
     });
   });
   return stop;

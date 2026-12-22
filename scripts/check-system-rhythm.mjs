@@ -171,3 +171,26 @@ for (let tick = 1; tick <= 700; tick++) {
 console.log("PASS: capture reset releases stale cues and reacquires without a second fetch.");
 assert.equal(packets.push(21, 0.4, 0.5), null);
 console.log("PASS: missing capture ticks keep position, long gaps release the song.");
+
+// A coincidental match can survive the normal loss timeout. Verify the
+// final 40 ms bin before a scheduled release independently of that timeout.
+function verifyRelease(switchAway) {
+  let state = 9;
+  const noise = () => ((state = Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const low = Array.from({ length: 800 }, noise);
+  const high = Array.from({ length: 800 }, noise);
+  const follower = new StageMatcher();
+  follower.load([{ low, high, bpm: 120, anchor: 0, drops: [8.015] }]);
+  let location;
+  for (let bin = 0; bin < 200; bin++) {
+    const changed = switchAway && bin >= 154;
+    const bass = changed ? noise() : low[bin];
+    const treble = changed ? noise() : high[bin];
+    for (let i = 1; i <= 4; i++) location = follower.push((bin * 4 + i) / 100, bass, treble);
+    if (bin === 125 || bin === 198) assert(location, "expected lock before the final check");
+  }
+  return location;
+}
+assert(verifyRelease(false), "keep a corroborated release");
+assert.equal(verifyRelease(true), null, "discard the release when the current audio no longer agrees");
+console.log("PASS: verify live audio before firing an indexed release.");

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+const probe = require('./timing-probe.cjs');
 const dgram = require('node:dgram');
 const fields = 17;
 function oscText(text) {
@@ -68,7 +69,10 @@ function registerOutput(ipcMain, getWindow, origin, root, log) {
   ipcMain.on('womp:show-frame',(event,values,look)=>{
     if(!socket||!trusted(event))return;
     const data=stage?encodeStage(values,look):encode(values);
-    if(data)socket.send(data,9010,'127.0.0.1');
+    if (data) {
+      socket.send(data,9010,'127.0.0.1');
+      probe('frame', values);
+    }
   });
   ipcMain.on('womp:show-ready',event=>{
     if(event.sender===getWindow()?.webContents) event.reply('womp:show-enabled',!!socket,!!stage);
