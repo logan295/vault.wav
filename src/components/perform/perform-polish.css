@@ -142,3 +142,33 @@
  .perform-dj .dj-browser .perform-library-row{gap:5px!important}
  .perform-dj .dj-browser .dj-track-head{column-gap:5px}
 }
+
+/* Performance pads and transport */
+.perform-workspace.perform-dj .perform-top .rb-deck .dj-pad-help{display:flex;align-items:center;gap:3px;margin-bottom:4px!important;min-height:20px}
+.perform-workspace.perform-dj .perform-top .rb-deck .dj-pad-help button{height:20px!important;min-height:20px!important;font:600 10px system-ui!important;border-radius:3px;padding:0 5px!important;color:#bcc8d4;border:1px solid #39424b;background:#20262c}
+.perform-workspace.perform-dj .perform-top .rb-deck .dj-pad-help button[aria-pressed=true]{color:#e0f2ff!important;border-color:#419ed8!important;background:#174564!important}
+.perform-workspace.perform-dj .perform-top .rb-deck .perform-cues{grid-template-rows:repeat(4,clamp(16px,2.5vh,24px))!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px!important;grid-auto-flow:column!important}
+.perform-workspace.perform-dj .perform-top .rb-deck .perform-cues button{height:100%!important;min-height:0!important;font:600 11px system-ui!important;border-radius:3px;background:#15191e;border:1px solid #343d45;border-left:3px solid var(--cue-color);color:#c5d1da}
+.perform-workspace.perform-dj .perform-top .rb-deck .perform-cues :is(b,small){font-size:10px}
+.perform-workspace.perform-dj .perform-top .rb-deck .perform-cues button.has-cue{background:color-mix(in srgb,var(--cue-color) 20%,#10151a);color:#fff}
+.perform-workspace.perform-dj .perform-top .rb-deck .perform-cues button[aria-pressed=true]{background:#ffb444!important;color:#171208!important}
+.perform-workspace.perform-dj .perform-top .rb-deck .perform-cues button:enabled:hover{border-color:var(--cue-color)}
+.perform-workspace.perform-dj .rb-deck-body{background:linear-gradient(110deg,#191e23,#121518)}
+.perform-workspace.perform-dj .perform-footer button{color:#ffbf73;font-size:10px;padding:0 7px}
+.perform-workspace.perform-dj .perform-footer button[aria-pressed=true]{color:#71dfac}
+@media(max-width:1150px){
+ .perform-workspace.perform-dj .perform-top .rb-deck .dj-pad-help button{font-size:9px!important;padding:0 2px!important}
+ .perform-workspace.perform-dj .dj-alignment output{display:none}
+}
+.perform-workspace.perform-dj .perform-top .rb-deck-body{container-type:size}
+.perform-workspace.perform-dj .perform-top .rb-deck .dj-alignment button:last-of-type{font:600 10px system-ui!important;color:#84c9ff;padding:0 6px!important;height:17px!important;min-height:17px!important}
+.perform-workspace.perform-dj .perform-top .rb-deck .perform-cues{grid-template-rows:repeat(4,min(24px,calc(25cqh - 9px)))!important}
+@container (height < 120px){
+ .perform-workspace.perform-dj .perform-top .rb-deck .perform-cues{grid-template-rows:repeat(2,min(30px,calc(50cqh - 15px)))!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-auto-flow:row!important}
+ .perform-workspace.perform-dj .perform-top .rb-deck .perform-cues button{font-size:9px!important;padding:0 2px!important;gap:2px!important;line-height:10px!important}
+ .perform-workspace.perform-dj .perform-top .rb-deck .perform-cues small{font-size:8px!important}
+ .perform-workspace.perform-dj .perform-top .rb-deck .perform-cues .dj-cue-label{display:none}
+ .perform-workspace.perform-dj .perform-top .rb-deck .dj-tempo>input{height:calc(100cqh - 46px)!important;min-height:20px!important}
+ .perform-workspace.perform-dj .perform-top .rb-deck .dj-tempo>label:last-child{font-size:0;line-height:1}
+ .perform-workspace.perform-dj .perform-top .rb-deck .dj-tempo select{font-size:9px!important;height:17px!important;min-height:17px!important}
+}

@@ -34,7 +34,9 @@ function MixingLane({
     if(!element||!c)return;
     let width=0,height=0,ratio=1,frame=0;
 
+    let previous="";
     const resize=()=>{
+      previous="";
       const bounds=element.getBoundingClientRect();
       ratio=Math.min(2,window.devicePixelRatio||1);
       width=bounds.width;height=bounds.height;
@@ -48,6 +50,14 @@ function MixingLane({
       const deck=engine.decks[index];
       const position=engine.position(index);
       const span=beats*60/engine.clock.bpm*engine.desiredRate(index);
+      // Skip identical paused frames, including empty decks. Scrubs still update at display rate.
+      if(!deck.playing){
+        const key=[deck.generation,!!deck.buffer,!!deck.bands,position,span,deck.track?.bpm,
+          deck.track?.performance?.firstBeatSecs,deck.settings.loop,deck.settings.loopStart,
+          deck.settings.loopEnd,deck.settings.loopBars,deck.settings.cue,...deck.hotCues].join("|");
+        if(key===previous){frame=requestAnimationFrame(paint);return}
+        previous=key;
+      } else previous="";
       const start=waveformAlignedStart(position-span*.5,span,width,ratio);
       // Use the audio clock at the display refresh rate, independent of React's UI timer.
       if(width>0&&height>0){
@@ -59,12 +69,18 @@ function MixingLane({
         const beat=60/(deck.track?.bpm||engine.clock.bpm);
         drawBeatGrid(c,anchor,beat,start,span,width,height,ratio);
         if(deck.settings.loop){const a=(deck.settings.loopStart-start)/span*width,b=((deck.settings.loopEnd??deck.settings.loopStart+deck.settings.loopBars*4*beat)-start)/span*width;c.fillStyle='#e6ae3926';c.fillRect(a,18,b-a,height-18);c.strokeStyle='#e6ae39';c.strokeRect(a,19,b-a,height-20);c.fillStyle='#f2cc79';c.font='600 9px system-ui';c.fillText('LOOP',Math.max(4,a+5),30);}
-        const cues=[{time:deck.settings.cue,label:'CUE'},...deck.hotCues.flatMap((time,i)=>time===null?[]:[{time,label:String.fromCharCode(65+i)}])];
-        for(const cue of cues){
-          const x=(cue.time-start)/span*width;
+        const colors=["#ff6874","#70c7ff","#82de76","#c895ff","#50d4c2","#ffac65","#7c9cff","#e8d16a"];
+        for(let slot=-1;slot<deck.hotCues.length;slot++){
+          const time=slot<0?deck.settings.cue:deck.hotCues[slot];
+          if(time===null||!deck.buffer)continue;
+          const x=Math.round((time-start)/span*width*ratio)/ratio;
           if(x<0||x>width)continue;
-          c.fillStyle=COLORS[index];c.fillRect(x,height-17,2,17);
-          c.font='600 9px system-ui';c.fillText(cue.label,x+4,height-4);
+          const label=slot<0?"CUE":String.fromCharCode(65+slot);
+          const y=slot<0?height-13:1;
+          c.fillStyle=slot<0?COLORS[index]:colors[slot%8];
+          c.fillRect(x,0,1,height);
+          c.fillRect(x,y,slot<0?24:12,12);
+          c.font='700 9px system-ui';c.fillStyle='#090e15';c.fillText(label,x+2,y+9);
         }
 
       }
@@ -122,11 +138,11 @@ function MixingLane({
         <div className="dj-mix-needle" />
         <div className="dj-mix-lane-controls" onPointerDown={event=>event.stopPropagation()}>
           <button aria-label={`${d.playing?'Pause':'Play'} mixing deck ${index+1}`} disabled={!d.buffer} onClick={()=>engine.toggle(index)}>{d.playing?<Pause size={12}/>:<Play size={12}/>}</button>
-          <button aria-label={`Beat sync mixing deck ${index+1}`} aria-pressed={d.settings.sync} disabled={!d.buffer||engine.clock.owner===index} onClick={()=>engine.beatSync(index)}>SYNC</button>
+          <button aria-label={`Beat sync mixing deck ${index+1}`} aria-pressed={d.settings.sync} disabled={!d.buffer||engine.clock.owner===index} onClick={()=>d.settings.sync?engine.set(index,{sync:false}):engine.beatSync(index)}>SYNC</button>
         </div>
         {!d.buffer && (
           <p>
-            {d.track ? d.status : "Load a track to see its mixing waveform"}
+            {d.track ? d.status : `Drop track on Deck ${index+1}`}
           </p>
         )}
       </div>
@@ -142,7 +158,7 @@ export function MixingWaveforms({
   select: (index: number) => void;
   load: (index:number,id:string)=>void;
 }) {
-  const [beats, setBeats] = useState(16);
+  const [beats, setBeats] = useState(32);
   const [style]=useWaveformStyle();
   return (
     <section
@@ -150,12 +166,12 @@ export function MixingWaveforms({
       aria-label="Stacked mixing waveforms"
     >
       <header>
-        <b>MIXING WAVEFORMS</b>
+        <b>WAVEFORM</b>
         <WaveformStyleSelect/>
         <span className="dj-rgb-legend" style={(style==='rgb'||style==='rekordbox-rgb')?undefined:{visibility:'hidden'}}>
           <i /> LOW <i /> MID <i /> HIGH
         </span>
-        <span>Drag to scrub · Click to seek · {beats / 4} bars · Drop tracks onto either lane</span>
+        <span>{beats / 4} {beats===4?"bar":"bars"}</span>
         <button
           aria-label="Mixing waveforms zoom out"
           disabled={beats === 64}

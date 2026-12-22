@@ -49,6 +49,7 @@ export type Deck = {
   settings: DeckSettings;
   peaks: number[];
   bands: FrequencyPeaks | null;
+  analysisGrid: {bpm:number;anchor:number}|null;
   status: string;
   generation: number;
 };
@@ -228,6 +229,7 @@ export class PerformEngine {
       settings: {...defaults(),crossfade:i%2===0?"A":"B"},
       peaks: [],
       bands: null,
+      analysisGrid:null,
       status: "Empty",
       generation: 0,
     }));
@@ -272,8 +274,34 @@ export class PerformEngine {
     }
     return Math.min(d.buffer.duration, Math.max(0, value));
   }
+  loadLock = true;
+
+  instantDouble(index: number) {
+    const from = this.decks[1-index], to = this.decks[index];
+    if (!from.buffer || !from.track || from.pending || (this.loadLock && to.playing)) return;
+    this.stop(index, false);
+    ++to.generation;
+    // Share decoded PCM and analysis. Each channel owns its transport and mixer.
+    to.track = {...from.track};
+    to.buffer = from.buffer;
+    to.peaks = from.peaks;
+    to.bands = from.bands;
+    to.analysisGrid=from.analysisGrid;
+    to.hotCues = [...from.hotCues];
+    to.hotCueLabels = [...from.hotCueLabels];
+    to.cueHeld = false;
+    to.scrubPlaying = null;
+    const {pitch, sync, quantize, loop, loopBars, loopStart, loopEnd, cue, keyLock, keyShift} = from.settings;
+    Object.assign(to.settings, {pitch, sync, quantize, loop, loopBars, loopStart, loopEnd, cue, keyLock, keyShift});
+    to.offset = this.position(1-index);
+    to.status = "Ready";
+    if (from.playing) void this.play(index, to.offset, false);
+    if (!to.bands) void this.loadBands(index);
+    this.onChange();
+  }
+
   async load(index: number, track: LocalTrack) {
-    this.fxRack.reset();
+    if (this.loadLock && this.decks[index].playing) return;
     const cached = this.metadataCache.get(track.id);
     if (cached)
       track = {
@@ -328,6 +356,7 @@ export class PerformEngine {
     d.buffer = null;
     d.peaks = [];
     d.bands = null;
+    d.analysisGrid=null;
     d.offset = 0;
     d.status = "Decoding audio…";
     this.onChange();
@@ -386,10 +415,16 @@ export class PerformEngine {
         value.peaks?.mid?.length === value.peaks.full.length &&
         value.peaks?.high?.length === value.peaks.full.length
       ) {
+        d.analysisGrid={bpm:Number(value.gridBpm||value.bpm)||0,anchor:Number(value.beatOffsetSecs)||0};
         d.bands = value.peaks;
         this.onChange();
       }
-    } catch {}
+    } catch {} finally {
+      if(generation===d.generation&&!this.disposed&&!d.bands){
+        d.analysisGrid={bpm:0,anchor:0};
+        this.onChange();
+      }
+    }
   }
   desiredRate(index: number) {
     const d = this.decks[index];
@@ -790,7 +825,7 @@ export class PerformEngine {
     this.onChange();
   }
   eject(index: number) {
-    this.fxRack.reset();
+    if (this.loadLock && this.decks[index].playing) return;
     this.stop(index);
     const d = this.decks[index];
     d.generation++;
@@ -798,6 +833,7 @@ export class PerformEngine {
     d.track = null;
     d.peaks = [];
     d.bands = null;
+    d.analysisGrid=null;
     d.offset = 0;
     d.status = "Empty";
     this.onChange();

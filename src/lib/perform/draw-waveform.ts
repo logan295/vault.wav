@@ -30,6 +30,7 @@ export function drawWaveform(
   pixelRatio = 1,
   style: WaveformStyle = "rgb",
   overviewPeaks: number[] | null = null,
+  overview = false,
 ) {
   c.clearRect(0, 0, width, height);
   if (width <= 0 || height <= 0 || span <= 0) return;
@@ -54,7 +55,7 @@ export function drawWaveform(
   c.imageSmoothingEnabled = !pixelLocked;
   c.imageSmoothingQuality = 'high';
   for (let tile = firstTile; tile <= lastTile; tile++) {
-    const key = `${style}:${bucket}:${rasterHeight}:${color}:${tile}`;
+    const key = `${overview}:${style}:${bucket}:${rasterHeight}:${color}:${tile}`;
     let image = entry.tiles.get(key);
     if (!image) {
       image = document.createElement('canvas');
@@ -62,22 +63,47 @@ export function drawWaveform(
       image.height = rasterHeight;
       const context = image.getContext('2d');
       if (!context) continue;
+      // Use native audio for the scrolling lanes. The small whole-track
+      // envelope cannot resolve transients at performance zoom levels.
+      const detail = !overview && bucket <= 2048;
+      const local = !bands && detail && style!=="blue";
+      const spectrum = local ? new Float32Array(TILE_WIDTH*3) : null;
+      const a=1-Math.exp(-2*Math.PI*220/buffer.sampleRate);
+      const b=1-Math.exp(-2*Math.PI*4200/buffer.sampleRate);
+      let bass=0, body=0;
+      // Warm both filters before a tile so the edge doesn't flash.
+      const origin=Math.max(0,Math.floor((tile*TILE_WIDTH-2)*bucket));
+      if(local) for(let i=Math.max(0,origin-512);i<origin;i++){
+        bass+=a*(samples[i]-bass);body+=b*(samples[i]-body);
+      }
       const amplitudes=new Float32Array(TILE_WIDTH+4);
       for (let x = -2; x < TILE_WIDTH + 2; x++) {
         const offset = (tile * TILE_WIDTH + x) * bucket;
         if (offset < 0 || offset >= samples.length) continue;
         let peak = 0, square = 0, countSamples = 0;
         const summary = bands?.full || overviewPeaks;
-        if (bucket >= 256 && summary?.length) {
+        if (!detail && summary?.length) {
           // Overview/zoomed-out frames consume cached peaks, never millions of PCM reads on the UI thread.
           const first=Math.min(summary.length-1,Math.floor(offset/samples.length*summary.length));
-          const last=Math.min(summary.length-1,Math.ceil((offset+bucket)/samples.length*summary.length));
+          const last=Math.min(summary.length-1,Math.ceil((offset+bucket)/samples.length*summary.length)-1);
           for(let bin=first;bin<=last;bin++){const v=summary[bin]||0;peak=Math.max(peak,v);square+=v*v;countSamples++;}
         } else {
-          for (let sample = Math.floor(offset); sample < Math.min(samples.length,Math.ceil(offset+bucket)); sample++) {const v=samples[sample];peak=Math.max(peak,Math.abs(v));square+=v*v;countSamples++;}
+          let l=0,m=0,h=0;
+          const begin=Math.floor(offset),end=Math.min(samples.length,Math.max(begin+1,Math.floor(offset+bucket)));
+          for(let sample=begin;sample<end;sample++){
+            const v=samples[sample];
+            peak=Math.max(peak,Math.abs(v));square+=v*v;countSamples++;
+            if(local){
+              bass+=a*(v-bass); body+=b*(v-body);
+              l+=Math.abs(bass);m+=Math.abs(body-bass);h+=Math.abs(v-body);
+            }
+          }
+          if(spectrum && x>=0 && x<TILE_WIDTH){
+            spectrum[x*3]=l;spectrum[x*3+1]=m*1.5;spectrum[x*3+2]=h*2;
+          }
         }
         // Preserve transient edges without the old 4 ms peak dilation or glow.
-        const amplitude=peak*.4+Math.sqrt(square/Math.max(1,countSamples))*Math.SQRT2*.6;
+        const amplitude=peak*.62+Math.sqrt(square/Math.max(1,countSamples))*.52;
         amplitudes[x+2]=amplitude;
       }
       for(let x=0;x<TILE_WIDTH;x++){
@@ -85,15 +111,12 @@ export function drawWaveform(
         if(offset>=samples.length)break;
         // A centered, source-anchored low-pass removes one-column RGB flicker.
         // The overlap is calculated beyond tile edges so there are no seams or temporal trails.
-        const amplitude=pixelLocked
+        const amplitude=overview
           ? (amplitudes[x]+4*amplitudes[x+1]+6*amplitudes[x+2]+4*amplitudes[x+3]+amplitudes[x+4])/16
           : amplitudes[x+2];
-        const h=Math.max(1,Math.min(.92,amplitude)*rasterHeight*.94);
+        const h=Math.max(1,Math.min(.98,amplitude**.83)*rasterHeight*.97);
         context.fillStyle = color;
-        if (bands) {
-          const bin = Math.min(bands.full.length - 1, Math.floor((offset + bucket / 2) / samples.length * bands.full.length));
-          context.fillStyle = waveformColor(bands.low[bin] || 0, bands.mid[bin] || 0, bands.high[bin] || 0);
-        }
+        if(spectrum)context.fillStyle=waveformColor(spectrum[3*x],spectrum[3*x+1],spectrum[3*x+2]);
         if ((style==='rgb'||style==='rekordbox-rgb') && bands) {
           const bin = Math.min(bands.full.length - 1, Math.floor((offset + bucket / 2) / samples.length * bands.full.length));
           // Smooth spectral energy over a fixed 100 ms of source audio, never
@@ -115,14 +138,35 @@ export function drawWaveform(
           context.fillRect(x,(rasterHeight-h)/2,1,Math.max(1,h));
 
         } else if (style === 'three-band') {
-          const bin=bands?Math.min(bands.full.length-1,Math.floor((offset+bucket/2)/samples.length*bands.full.length)):0;
-          const low=bands?.low[bin]||0, mid=bands?.mid[bin]||0, high=bands?.high[bin]||0;
-          // Blue outer body, amber bass envelope and bright high-frequency detail
-          // match the three-band reference without a permanent fabricated core.
-          const sum=Math.max(.01,low+mid+high);
-          const bass=h*Math.min(1,1.4*low/sum), core=h*Math.min(1,Math.pow(high/sum,1.5));
-          context.fillStyle='#155ee5';context.fillRect(x,(rasterHeight-h)/2,1,h);
-          if(bands){context.fillStyle='#efa82d';context.fillRect(x,(rasterHeight-bass)/2,1,bass);context.fillStyle='#f1f4f6';context.fillRect(x,(rasterHeight-core)/2,1,core);}
+          // Peak-hold each band over the pixel footprint. A single midpoint
+          // loses hats and kicks on the full-track view and at wide zoom.
+          let low=0,mid=0,high=0;
+          if(bands){
+            const scale=bands.full.length/samples.length;
+            const end=Math.min(bands.full.length,Math.ceil((offset+bucket)*scale));
+            for(let bin=Math.floor(offset*scale);bin<end;bin++){
+              low=Math.max(low,bands.low[bin]);mid=Math.max(mid,bands.mid[bin]);high=Math.max(high,bands.high[bin]);
+            }
+          }else if(spectrum){
+            low=spectrum[3*x];mid=spectrum[3*x+1];high=spectrum[3*x+2];
+          }
+          const total=Math.max(.0001,low+mid+high);
+          const baseline=overview?rasterHeight-1:rasterHeight*.68;
+          const size=h*(overview?.94:.68);
+          const column=(level:number,paint:string)=>{
+            if(level<=0)return;
+            context.fillStyle=paint;
+            context.fillRect(x,baseline-level,1,level+.5);
+          };
+          column(size,'#2065ef');
+          column(size*Math.min(1,1.18*(mid+high)/total),'#ffab19');
+          column(size*Math.min(1,1.52*high/total),'#fffcef');
+          if(!overview){
+            context.fillStyle='#2450c6';
+            context.fillRect(x,baseline,1,h*(.11+.18*low/total));
+            context.fillStyle='#a2d6ff';
+            context.fillRect(x,baseline,1,1);
+          }
         } else {
           if(style==='blue')context.fillStyle='#479ae7';
           context.fillRect(x, Math.floor((rasterHeight - h) / 2), 1, Math.ceil(h));

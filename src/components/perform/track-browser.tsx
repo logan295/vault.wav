@@ -1,5 +1,5 @@
 "use client";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Search, Save, Upload, ListMusic, Library, Usb, Users, Disc3, Clock3, Folder, Columns2 } from "lucide-react";
 import {readLocalJson} from "@/lib/local-audio/client-json";
 import type { LocalTrack, LocalPlaylist } from "@/lib/local-audio/types";
@@ -16,7 +16,9 @@ function initial(key: string, fallback: number, min: number, max: number) {
     return fallback;
   }
 }
-export function PerformanceBrowser({
+function Browser({
+  loaded,
+  targetBpm,
   tracks,
   selected,
   load,
@@ -26,6 +28,8 @@ export function PerformanceBrowser({
   referenceLayout=false,
   playingTrackIds=[],
 }: {
+  loaded:(string|undefined)[];
+  targetBpm:number;
   referenceLayout?:boolean;
   playingTrackIds?:string[];
   tracks: LocalTrack[];
@@ -35,8 +39,22 @@ export function PerformanceBrowser({
   recall: () => void;
   saved: boolean;
 }) {
+  const [density,setDensity]=useState(()=>{try{return Number(localStorage.getItem("womp-row-size"))||(localStorage.getItem("womp-compact")==="off"?28:12)}catch{return 12}});
+  const rowSize=referenceLayout&&[12,16,21,28].includes(density)?density:referenceLayout?12:38;
+  const compact=rowSize<=21;
+  const [match,setMatch]=useState(false);
+  const search = useRef<HTMLInputElement>(null);
+  useEffect(()=>{
+    const focus=(e:KeyboardEvent)=>{
+      if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="f"&&!document.querySelector("dialog[open]")){
+        e.preventDefault();requestAnimationFrame(()=>search.current?.select());
+      }
+    };
+    window.addEventListener("keydown",focus);
+    return ()=>window.removeEventListener("keydown",focus);
+  },[]);
   const [railView,setRailView]=useState('all');
-  const [columnView,setColumnView]=useState(true),[folder,setFolder]=useState(''),[subBrowser,setSubBrowser]=useState(false);
+  const [columnView,setColumnView]=useState(false),[folder,setFolder]=useState(''),[subBrowser,setSubBrowser]=useState(false);
   const [rekordboxPlaylists,setRekordboxPlaylists]=useState<(LocalPlaylist&{folderPath:string;sourceName:string;missingTracks:number;totalTracks:number})[]>([]);
   const [librarySource,setLibrarySource]=useState<'collection'|'rekordbox'>('collection');
   const [rekordboxError,setRekordboxError]=useState('');
@@ -51,7 +69,7 @@ export function PerformanceBrowser({
     [playlist, setPlaylist] = useState("all");
   const [navigationQuery,setNavigationQuery]=useState("");
   const [width, setWidth] = useState(() =>
-      initial("womp-dj-sidebar", 240, 200, 420),
+      initial("womp-dj-sidebar", 200, 200, 420),
     ),
     [height, setHeight] = useState(() =>
       initial("womp-dj-browser-height-v2", 150, 150, 1600),
@@ -60,9 +78,9 @@ export function PerformanceBrowser({
   const [previews,setPreviews]=useState(()=>{try{return localStorage.getItem('womp-browser-previews')!=='false'}catch{return true}});
   const [facet,setFacet]=useState<'all'|'artist'|'album'|'date'>('all');
   const [facetValue,setFacetValue]=useState('');
-  const [sort,setSort]=useState<'title'|'artist'|'bpm'|'key'|'time'|null>(null);
+  const [sort,setSort]=useState<'album'|'title'|'artist'|'bpm'|'key'|'time'|null>(null);
   const [descending,setDescending]=useState(false);
-  const changeSort=(next:typeof sort)=>{setDescending(sort===next?!descending:false);setSort(next)};
+  const changeSort=(next:typeof sort)=>{setBrowseIndex(0);setDescending(sort===next?!descending:false);setSort(next)};
   const groups=useMemo(()=>facet==='artist'||facet==='album'?Array.from(new Set(tracks.map(t=>(facet==='artist'?t.artist:t.album)||'Unknown'))).sort((a,b)=>a.localeCompare(b)):[],[tracks,facet]);
   const deferredQuery=useDeferredValue(query);
   const tracksById=useMemo(()=>new Map(tracks.map(t=>[t.id,t])),[tracks]);
@@ -76,11 +94,34 @@ export function PerformanceBrowser({
     const observer=new ResizeObserver(()=>setAvailableHeight(parent.clientHeight));
     observer.observe(parent);return()=>observer.disconnect();
   },[]);
+  const [autoSize,setAutoSize]=useState(()=>height===150);
+  const [measured,setMeasured]=useState(150);
+  const previousSize=useRef<number|null>(null);
+  useEffect(()=>{
+    const browser=browserRef.current;
+    if(!browser || !referenceLayout)return;
+    const observer=new ResizeObserver(()=>{
+      if(browser.offsetHeight)setMeasured(browser.offsetHeight);
+    });
+    observer.observe(browser);
+    return ()=>observer.disconnect();
+  },[referenceLayout]);
   const controlReserve=414;
   const maxHeight=Math.max(150,availableHeight-224);
   const effectiveHeight=referenceLayout?Math.min(maxHeight,Math.max(150,height)):availableHeight<564?maxHeight:Math.min(maxHeight,Math.max(height,availableHeight-controlReserve));
   const libraryFocus=referenceLayout?height>=maxHeight-2&&height>150:availableHeight-effectiveHeight<controlReserve-5;
-  const resizeBrowser=(value:number)=>{setHeight(value);localStorage.setItem("womp-dj-browser-height-v2",String(value));};
+  const resizeBrowser=(value:number)=>{
+    setAutoSize(false);
+    setHeight(value);
+    try{localStorage.setItem("womp-dj-browser-height-v2",String(value))}catch{}
+  };
+  const expand=()=>{
+    if(!referenceLayout){resizeBrowser(libraryFocus?150:maxHeight);return}
+    if(!libraryFocus){previousSize.current=autoSize?null:effectiveHeight;resizeBrowser(maxHeight);return}
+    const old=previousSize.current;
+    if(old!==null && old<maxHeight-2)resizeBrowser(old);
+    else {resizeBrowser(150);setAutoSize(true)}
+  };
   const navigationEntries=[...playlists.map(p=>({id:p.id,name:p.name,count:p.trackIds.length,detail:"Saved playlist",kind:"collection"})),...rekordboxPlaylists.map(p=>({id:p.id,name:p.name,count:p.trackIds.length,detail:[p.sourceName,p.folderPath].filter(Boolean).join(" / "),kind:"rekordbox"}))].filter(p=>navigationQuery?`${p.name} ${p.detail}`.toLowerCase().includes(navigationQuery.toLowerCase()):p.kind===librarySource);
   const folders=useMemo(()=>Array.from(new Set(rekordboxPlaylists.flatMap(p=>{const parts=[p.sourceName,...p.folderPath.split(/[\\/]/)].filter(Boolean);return parts.map((_,i)=>parts.slice(0,i+1).join('/'));}))).sort((a,b)=>a.localeCompare(b)),[rekordboxPlaylists]);
   const columnEntries=navigationEntries.filter(p=>!folder||folder.startsWith('__')||p.kind==='collection'||(()=>{const entry=rekordboxPlaylists.find(r=>r.id===p.id);const path=entry?[entry.sourceName,entry.folderPath.replaceAll('\\','/')].filter(Boolean).join('/'):'';return path===folder||path?.startsWith(folder+'/')})());
@@ -97,11 +138,21 @@ export function PerformanceBrowser({
         .map((id) => tracksById.get(id))
         .filter((t): t is LocalTrack => !!t)
     : tracks,[active,tracks,tracksById]);
-  const filtered = useMemo(()=>source.filter(t=>`${t.title} ${t.artist||''}`.toLowerCase().includes(deferredQuery.toLowerCase())&&(!facetValue||(facet==='artist'?t.artist||'Unknown':t.album||'Unknown')===facetValue)).sort((a,b)=>{
-    const order=sort==='title'?a.title.localeCompare(b.title):sort==='artist'?(a.artist||a.sourceName).localeCompare(b.artist||b.sourceName):sort==='bpm'?(a.bpm||0)-(b.bpm||0):sort==='time'?(a.durationSecs||0)-(b.durationSecs||0):sort==='key'?(a.musicalKey||'').localeCompare(b.musicalKey||''):facet==='date'?b.modifiedAtMs-a.modifiedAtMs:0;
+  const matchTempo=match?targetBpm:null;
+  const terms=useMemo(()=>deferredQuery.toLowerCase().trim().split(/\s+/).filter(Boolean),[deferredQuery]);
+  const searchable=useMemo(()=>new Map(tracks.map(t=>[t.id,`${t.title} ${t.artist||''} ${t.album||''} ${t.bpm||''} ${t.musicalKey||''}`.toLowerCase()])),[tracks]);
+  const filtered = useMemo(()=>source.filter(t=>(matchTempo===null||!!t.bpm&&Math.abs(t.bpm-matchTempo)<=5)&&terms.every(term=>searchable.get(t.id)?.includes(term))&&(!facetValue||(facet==='artist'?t.artist||'Unknown':t.album||'Unknown')===facetValue)).sort((a,b)=>{
+    const order=sort==='album'?(a.album||'').localeCompare(b.album||''):sort==='title'?a.title.localeCompare(b.title):sort==='artist'?(a.artist||a.sourceName).localeCompare(b.artist||b.sourceName):sort==='bpm'?(a.bpm||0)-(b.bpm||0):sort==='time'?(a.durationSecs||0)-(b.durationSecs||0):sort==='key'?(a.musicalKey||'').localeCompare(b.musicalKey||''):facet==='date'?b.modifiedAtMs-a.modifiedAtMs:0;
     return descending?-order:order;
-  }),[source,deferredQuery,facetValue,facet,sort,descending]);
+  }),[source,terms,searchable,facetValue,facet,sort,descending,matchTempo]);
   const selectedBrowseIndex=Math.min(browseIndex,Math.max(0,filtered.length-1));
+  function quickLoad(e:React.KeyboardEvent){
+    if(!referenceLayout || !e.altKey || !["ArrowLeft","ArrowRight"].includes(e.key))return false;
+    e.preventDefault();
+    const track=filtered[selectedBrowseIndex];
+    if(!e.repeat && query===deferredQuery && track?.available)load(e.key==="ArrowLeft"?0:1,track.id);
+    return true;
+  }
   const controllerRef=useRef({filtered,load,browseIndex});
   useEffect(()=>{controllerRef.current={filtered,load,browseIndex:selectedBrowseIndex};},[filtered,load,selectedBrowseIndex]);
   useEffect(()=>{
@@ -121,6 +172,9 @@ export function PerformanceBrowser({
       ref={browserRef}
       className="perform-browser dj-browser"
       data-library-focus={libraryFocus}
+      data-auto-size={autoSize}
+      data-size={rowSize}
+      data-compact={referenceLayout && compact}
       data-previews={previews}
       data-reference={referenceLayout}
       data-sub-browser={referenceLayout&&subBrowser}
@@ -131,14 +185,14 @@ export function PerformanceBrowser({
         axis="y"
         label="Browser height"
         direction={-1}
-        value={effectiveHeight}
+        value={referenceLayout&&autoSize?Math.min(maxHeight,measured):effectiveHeight}
         min={150}
         max={maxHeight}
         onChange={resizeBrowser}
       />
       <header>
-        {referenceLayout&&<button aria-label="Toggle sub-browser" aria-pressed={subBrowser} onClick={()=>setSubBrowser(!subBrowser)}><Columns2 size={13}/> Sub-browser</button>}
-        <button className="dj-library-expand" aria-label={libraryFocus?"Show full deck controls":"Expand music library"} aria-pressed={libraryFocus} onClick={()=>resizeBrowser(libraryFocus?150:maxHeight)}>{libraryFocus?"↓ Show decks":"↑ Expand library"}</button>
+        {referenceLayout&&<button aria-label="Toggle sub-browser" aria-pressed={subBrowser} onClick={()=>setSubBrowser(!subBrowser)}><Columns2 size={13}/> Split</button>}
+        <button className="dj-library-expand" aria-label={libraryFocus?"Show full deck controls":"Expand music library"} aria-pressed={libraryFocus} onClick={expand}>{libraryFocus?"Decks":"Expand"}</button>
         <div>
           <h2>{active?.name || facetValue || "Collection"}</h2>
           <span>
@@ -148,19 +202,31 @@ export function PerformanceBrowser({
         <label>
           <Search size={14} />
           <input
+            ref={search}
+            onKeyDown={e=>{
+              if(quickLoad(e))return;
+              if(e.key==="Escape"){setQuery("");search.current?.blur()}
+              if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();setBrowseIndex(Math.max(0,Math.min(filtered.length-1,selectedBrowseIndex+(e.key==="ArrowDown"?1:-1))))}
+              if(e.key==="Enter"&&!e.repeat&&query===deferredQuery&&filtered[selectedBrowseIndex]?.available)
+                load(e.shiftKey?1-selected:selected,filtered[selectedBrowseIndex].id);
+            }}
             aria-label="Search performance library"
             value={query}
             onChange={(e) => {setQuery(e.target.value);setBrowseIndex(0);}}
-            placeholder="Search tracks or artists"
+            placeholder="⌘F  Search music"
           />
         </label>
+        {referenceLayout&&<button title={`Show tracks between ${targetBpm-5} and ${targetBpm+5} BPM`} aria-pressed={match} onClick={()=>{setMatch(!match);setBrowseIndex(0)}}>±5 BPM</button>}
+        {referenceLayout&&<select aria-label="Library row height" title="Library row height" value={rowSize} onChange={e=>{setDensity(Number(e.target.value));try{localStorage.setItem("womp-row-size",e.target.value)}catch{}}}>
+          <option value={12}>12 px</option><option value={16}>16 px</option><option value={21}>21 px</option><option value={28}>28 px</option>
+        </select>}
         <button aria-label="Show waveform previews" aria-pressed={previews} onClick={()=>{setPreviews(!previews);localStorage.setItem('womp-browser-previews',String(!previews))}}>Preview</button>
         <button onClick={save}>
           <Save size={14} />
-          {saved ? "Save State again" : "Save State"}
+          {saved ? "Save again" : "Save"}
         </button>
         <button onClick={recall}>
-          <Upload size={14} /> Recall State
+          <Upload size={14} /> Recall
         </button>
       </header>
       <div className="dj-browser-body">
@@ -204,10 +270,17 @@ export function PerformanceBrowser({
         <div className="dj-track-table rb-primary-table" tabIndex={-1} onKeyDown={event=>{
           const target = event.target as HTMLElement;
           if (target.closest("button, input, select") || !filtered.length) return;
+          if(quickLoad(event))return;
+          if(["PageDown","PageUp","Home","End"].includes(event.key)){
+            event.preventDefault();
+            const page=Math.max(1,Math.floor((event.currentTarget.clientHeight-24)/rowSize));
+            setBrowseIndex(event.key==="Home"?0:event.key==="End"?filtered.length-1:Math.min(filtered.length-1,Math.max(0,selectedBrowseIndex+(event.key==="PageDown"?page:-page))));
+            event.currentTarget.focus({preventScroll:true});return;
+          }
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
             const direction = event.key === "ArrowDown" ? 1 : -1;
-            setBrowseIndex(index=>Math.max(0,Math.min(index + direction,filtered.length - 1)));
+            setBrowseIndex(index=>Math.max(0,Math.min(Math.min(index,filtered.length-1) + direction,filtered.length - 1)));
             event.currentTarget.focus({preventScroll:true});
           }
           if (event.key === "Enter") {
@@ -223,6 +296,7 @@ export function PerformanceBrowser({
             {previews&&<span>Preview</span>}
             <button onClick={()=>changeSort('title')}>Title {sort==='title'?(descending?'↓':'↑'):''}</button>
             <button className="rb-row-artist" onClick={()=>changeSort("artist")}>Artist {sort==="artist"?(descending?"↓":"↑"):""}</button>
+            {referenceLayout&&<button className="rb-album" onClick={()=>changeSort("album")}>Album {sort==="album"?(descending?"↓":"↑"):""}</button>}
             <button onClick={()=>changeSort("bpm")}>BPM {sort==="bpm"?(descending?"↓":"↑"):""}</button>
             <button onClick={()=>changeSort("key")}>Key {sort==="key"?(descending?"↓":"↑"):""}</button>
             <button onClick={()=>changeSort("time")}>Time {sort==="time"?(descending?"↓":"↑"):""}</button>
@@ -231,7 +305,8 @@ export function PerformanceBrowser({
           <VirtualTrackList
             count={filtered.length}
             getItemKey={index=>filtered[index].id}
-            rowHeight={referenceLayout ? 28 : 38}
+            key={rowSize}
+            rowHeight={rowSize}
             activeIndex={selectedBrowseIndex}
             renderRow={(index) => {
               const track = filtered[index];
@@ -261,6 +336,7 @@ export function PerformanceBrowser({
                     <b>{track.title}</b>
                   </div>
                   <span className="rb-row-artist" title={track.artist || track.sourceName}>{track.artist || track.sourceName}</span>
+                  {referenceLayout&&<span className="rb-album" title={track.album||""}>{track.album||"—"}</span>}
                   <span>{track.bpm || "—"}</span>
                   <span>{track.musicalKey || "—"}</span>
                   <span>
@@ -270,7 +346,7 @@ export function PerformanceBrowser({
                     ).padStart(2, "0")}
                   </span>
                   <div className="dj-row-load" onDoubleClick={event=>event.stopPropagation()}>
-                    {[0,1].map(deck=><button key={deck} title={`Load into Deck ${deck+1}`} aria-label={`Load ${track.title} into deck ${deck+1}`} data-target={selected===deck} disabled={!track.available} onClick={event=>{event.stopPropagation();setBrowseIndex(index);load(deck,track.id);}}>{deck+1}</button>)}
+                    {[0,1].map(deck=><button key={deck} title={`${loaded[deck]===track.id?"Loaded on":"Load into"} Deck ${deck+1} · ⌥${deck?"→":"←"}`} aria-label={`Load ${track.title} into deck ${deck+1}`} data-loaded={loaded[deck]===track.id} data-target={selected===deck} disabled={!track.available} onClick={event=>{event.stopPropagation();setBrowseIndex(index);load(deck,track.id);}}>{deck+1}</button>)}
                   </div>
                 </div>
               );
@@ -278,7 +354,7 @@ export function PerformanceBrowser({
           />
           {!filtered.length && (
             <p className="dj-empty">
-              {active
+              {active && !terms.length && !match
                 ? "No tracks in this playlist. Add tracks from the main library."
                 : "No matching tracks."}
             </p>
@@ -289,3 +365,10 @@ export function PerformanceBrowser({
     </section>
   );
 }
+
+// Audio-clock ticks must not rebuild virtual rows or playlist navigation.
+export const PerformanceBrowser = memo(Browser,(a,b)=>
+  a.loaded[0]===b.loaded[0] && a.loaded[1]===b.loaded[1] && a.targetBpm===b.targetBpm && a.tracks===b.tracks && a.selected===b.selected && a.saved===b.saved &&
+  a.referenceLayout===b.referenceLayout && a.load===b.load && a.save===b.save &&
+  a.recall===b.recall && a.playingTrackIds?.length===b.playingTrackIds?.length &&
+  (a.playingTrackIds?.every((id,i)=>id===b.playingTrackIds?.[i]) ?? true));

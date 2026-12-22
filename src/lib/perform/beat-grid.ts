@@ -17,7 +17,7 @@ export function drawBeatGrid(c:CanvasRenderingContext2D,anchor:number,beat:numbe
     const line=1/ratio;
     const center=Math.round((tick.time-start)/span*width*ratio)/ratio;
     const x=center;
-    c.fillStyle=tick.bar?'#ffffffb0':'#ffffff65';
+    c.fillStyle=tick.bar?'#ffffff68':'#ffffff30';
     c.fillRect(x,7,line,height-14);
     c.fillStyle=tick.bar?'#ff2028':'#ffffff90';
     const cap=tick.bar?3:1.5;
@@ -27,11 +27,11 @@ export function drawBeatGrid(c:CanvasRenderingContext2D,anchor:number,beat:numbe
   // Keep the current musical position beside the fixed center playhead.
   const currentBeat=Math.floor((start+span*.5-anchor)/beat);
   if(Number.isFinite(currentBeat)&&currentBeat>=0){
-    c.font='600 12px Arial, Helvetica, sans-serif';
-    const label=`${Math.floor(currentBeat/4)+1}.${currentBeat%4+1}Bars`;
+    c.font='600 10px Arial, Helvetica, sans-serif';
+    const label=`${Math.floor(currentBeat/4)+1}.${currentBeat%4+1}`;
     const textWidth=c.measureText(label).width;
     const x=Math.max(2,width*.5-textWidth-6);
     c.fillStyle='#000000cc';c.fillRect(x-2,0,textWidth+4,15);
-    c.fillStyle='#168ee8';c.fillText(label,x,12);
+    c.fillStyle='#68caff';c.fillText(label,x,12);
   }
 }

@@ -1,0 +1,264 @@
+/* Two-deck workspace. Keep alternate controller layouts independent. */
+main.perform-workspace.perform-dj[data-focus] {
+ --base:#0a0e13;--surface:#141a22;--edge:#2b3542;--ink:#ebf2fb;--muted:#97a8bc;--accent:#62bfff;
+ --wave:clamp(130px,21vh,300px);
+ background:var(--base)!important;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-variant-numeric:tabular-nums;
+ & button{cursor:pointer;transition:background-color 80ms,border-color 80ms}
+ & button:disabled{cursor:default}
+ & button:focus-visible,& select:focus-visible,& input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+ & .perform-header{background:#10151c!important;min-height:44px!important;padding:5px 10px!important;gap:6px!important;border-bottom:1px solid var(--edge)}
+ & .perform-header>select{width:116px!important;min-width:90px!important}
+ & .perform-header>button,& .perform-header select,& .dj-browser>header button,& .dj-crossfader button{background:#1a222e!important;color:#c6d5e7!important;border:1px solid #334152!important;border-radius:5px!important;font:550 11px system-ui!important;min-height:28px!important;padding:0 9px!important;white-space:nowrap}
+ & .perform-header>button[aria-pressed=true],& .dj-browser>header button[aria-pressed=true]{color:#8dd2ff!important;background:#153650!important;border-color:#2e75a4!important}
+ & .perform-header .perform-stop{color:#ff929b!important;background:#301d25!important;border-color:#69343d!important}
+ & .perform-header .perform-clock-role{font-size:11px;color:#65e6b5}
+ & .perform-header .perform-bpm input{font:650 21px system-ui!important;color:#fff;background:transparent!important}
+ & input[type=range]{accent-color:#62bcff}
+ & .perform-hardware>summary{background:#10151c!important;color:#bacadc;font-size:11px;padding:0 10px;min-height:23px}
+ & .perform-hardware>summary span{color:var(--muted);font-size:10px}
+ & .perform-split-layout:has(>.dj-browser[data-library-focus])>.perform-top .dj-mixing-waveforms{flex:0 0 var(--wave)!important;background:#04070b;border-block:1px solid #232e3c;margin-bottom:4px!important}
+ & .perform-split-layout:has(>.dj-browser[data-library-focus])>.perform-top .dj-mixing-waveforms .dj-mix-lane{height:calc(var(--wave) / 2 - 14px)!important;border-color:#273340!important}
+ & .dj-mixing-waveforms>header{height:26px!important;background:#111822!important;color:#8ea6c2;gap:8px;padding:0 9px;font-size:11px;border:0}
+ & .dj-mixing-waveforms>header b{letter-spacing:.12em;font-size:9px}
+ & .dj-mixing-waveforms>header :is(button,select){font-size:11px!important;height:21px!important;color:#cee4ff;background:#1d2937;border:1px solid #354459;border-radius:4px}
+ & .dj-mixing-waveforms>header button{width:30px;font-size:15px!important}
+ & .dj-mix-wave>p{color:#a0b1c4;font-size:12px}
+ & .dj-mix-track{background:#080e16e6!important;border-radius:3px;padding:2px 6px!important}
+ & .dj-mix-track strong,& .dj-mix-track output{font-size:11px!important}
+ & .perform-top>.perform-grid{gap:5px;min-height:218px!important;flex:1 0 218px!important}
+ & .perform-top .rb-deck{--deck:#ffbf56;grid-template-rows:42px 24px minmax(100px,1fr) 42px!important;border:1px solid var(--edge)!important;border-radius:5px!important;background:#0d1219!important;gap:2px}
+ & .perform-top .rb-deck:last-child{--deck:#5dc6ff}
+ & .perform-top .rb-deck.selected{border-color:var(--deck)!important}
+ & .perform-top .rb-deck>header.rb-deck-header{height:42px;min-height:42px;max-height:42px;background:#18212c!important;gap:7px;padding:3px 7px!important}
+ & .rb-deck-header>b{color:var(--deck);font-size:17px;font-weight:700}
+ & .rb-artwork{width:31px;height:31px;border-radius:4px;background:#0e151d}
+ & .rb-track-meta strong{font-size:13px;line-height:17px;color:white}
+ & .rb-track-meta small{font-size:11px;line-height:15px;color:var(--muted)}
+ & .rb-times b{color:white;font-size:17px;letter-spacing:-.04em}
+ & .rb-times small{font-size:10px;color:var(--muted)}
+ & .rb-sync{width:124px;gap:2px}
+ & .rb-sync button,& .double-track{height:17px!important;min-height:17px!important;border-radius:3px!important;border:1px solid #384658;background:#222e3b;color:#c6d5e7;font:600 9px system-ui!important}
+ & .double-track{height:25px!important;padding:0 5px!important;white-space:nowrap;color:#98cfff}
+ & .double-track:disabled{opacity:.4}
+ & .perform-top .rb-deck-body{background:#121922;grid-template-columns:minmax(0,1fr) 42px 136px;gap:8px;padding:0 8px}
+ & .perform-top .rb-deck .dj-pad-help{gap:4px}
+ & .perform-top .rb-deck .dj-pad-help button{border:0!important;background:#202c39;color:#a9bed2;padding:0 7px!important}
+ & .perform-top .rb-deck .perform-cues{grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:repeat(2,min(54px,calc(50cqh - 18px)))!important;grid-auto-flow:row!important;gap:5px!important}
+ & .perform-top .rb-deck .perform-cues button{background:#1b2531;border:1px solid #304051;border-top:2px solid var(--cue-color);border-radius:5px;justify-content:space-between;padding:0 7px!important;color:#b7cadf;font-size:11px!important}
+ & .perform-top .rb-deck .perform-cues button:disabled{opacity:.62}
+ & .perform-top .rb-deck .perform-cues b{font-size:13px;color:var(--cue-color)}
+ & .perform-top .rb-deck .perform-cues small{font-size:10px}
+ & .perform-top .rb-deck .perform-cues .dj-cue-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ & .rb-deck-transport :is(.dj-cue,.rb-play){height:min(39px,calc(50cqh - 13px))!important;width:min(39px,calc(50cqh - 13px))!important;min-height:0!important;background:#0a1016!important;font-size:10px!important;border-width:2px!important}
+ & .rb-deck-transport .rb-play[aria-label^=Pause]{color:#071810!important;background:#53e7ad!important;border-color:#53e7ad!important}
+ & .perform-top .rb-deck .dj-jog{border-color:var(--deck);box-shadow:inset 0 0 0 5px #0a1016,inset 0 0 0 6px #415267;background:#101720}
+ & .rb-deck-footer{background:#161e28;border:0;padding:2px 6px}
+ & .rb-deck-footer .dj-extras :is(button,select){font-size:10px!important;color:#c9d9eb;border-color:#354353;background:#202c39}
+ & .perform-mixer-pair .rb-channel{background:#151e28!important;border:1px solid #2a3541;grid-template-rows:10px repeat(4,29px) 20px minmax(32px,1fr);border-radius:4px}
+ & .rb-channel .perform-knob>span:not(.perform-knob-face){font:600 8px/9px system-ui;color:#abc0d7}
+ & .rb-channel .perform-knob-face{background:#2a394a!important;border-color:#415169}
+ & .rb-channel .perform-knob-face:before{background:#1b2431}
+ & .rb-channel .dj-vu{height:110px!important;max-height:110px;width:6px!important}
+ & .rb-channel .rb-channel-cue{height:20px!important;font-size:10px!important;background:#222f40;border:1px solid #42546a;border-radius:3px;color:#c9d9e7}
+ & .rb-channel .rb-channel-cue[aria-pressed=true]{background:#ffc259;color:#201405}
+ & .dj-crossfader{background:#101720;border:0;min-height:30px!important;color:#adbed0;font-size:10px}
+ & .dj-crossfader button{min-height:21px!important;font-size:10px!important}
+ & .perform-split-layout>.dj-browser{border:1px solid #293644;background:#101720;min-height:clamp(175px,31vh,480px)!important}
+ & .dj-browser>header{padding:4px 9px;gap:7px;background:#141c26;border-bottom:1px solid var(--edge);height:46px!important;min-height:46px!important;max-height:46px!important}
+ & .dj-browser>header label{background:#090e15!important;border:1px solid #344456;border-radius:5px;max-width:440px}
+ & .dj-browser>header label:focus-within{border-color:#62bfff}
+ & .dj-browser>header input{font-size:12px}
+ & .dj-browser>header h2{font-size:14px;color:white}
+ & .dj-browser>header span{font-size:10px;color:#9cb1c9}
+ & .dj-browser .dj-library-sidebar,& .rb-source-rail,& .dj-browser-body,& .rb-primary-table{background:#101720!important;border-color:var(--edge)}
+ & .dj-track-head{background:#1a2330!important;color:#a8bdd3;border-color:var(--edge);font-weight:600}
+ & .dj-browser .perform-library-row{background:#101720!important;color:#b6c6d8;border-color:#233040!important;font-size:11px!important}
+ & .dj-browser .perform-library-row[data-alternate=true]{background:#141e29!important}
+ & .dj-browser .perform-library-row:hover{background:#1b3347!important}
+ & .dj-browser .perform-library-row.controller-selected{background:#1a4162!important;box-shadow:inset 3px 0 #57baff}
+ & .dj-browser .perform-library-row[data-playing=true] .dj-track-name b{color:#65e6b5!important}
+ & .dj-browser .dj-track-name b{font:550 12px system-ui!important;color:#e3edf7}
+ & .perform-footer{background:#0a0e13;color:#9eb2c8;min-height:23px;font-size:10px}
+ & .perform-start>div{background:#141c26;border:1px solid #324457;border-radius:12px;padding:32px}
+ & button:enabled:hover{filter:brightness(1.28)}
+}
+main.perform-workspace.perform-dj[data-align=false] .perform-top .dj-alignment{display:none}
+main.perform-workspace.perform-dj[data-align=true] .perform-top .rb-deck{grid-template-rows:42px 24px 22px minmax(80px,1fr) 42px!important}
+main.perform-workspace.perform-dj[data-focus=true]{--wave:39vh}
+main.perform-workspace.perform-dj[data-focus=true] .perform-split-layout>.dj-browser{display:none!important}
+main.perform-workspace.perform-dj[data-focus=false] .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top{overflow:hidden!important;flex:0 0 224px!important}
+main.perform-workspace.perform-dj[data-focus=false] .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .perform-grid{display:none!important}
+main.perform-workspace.perform-dj[data-focus=false] .perform-split-layout:has(>.dj-browser[data-library-focus=true])>.perform-top .dj-mixing-waveforms{--wave:188px}
+@media(max-width:1180px){
+ main.perform-workspace.perform-dj[data-focus]{
+ & .perform-header>button,& .dj-browser>header button{padding:0 5px!important;font-size:10px!important}
+ & .perform-header>select{width:90px!important}
+ & .perform-top .rb-deck-body{gap:4px;grid-template-columns:minmax(0,1fr) 36px 130px;padding:0 4px}
+ & .perform-top .rb-deck .dj-pad-help button{padding:0 3px!important}
+ & .perform-top .rb-deck .perform-cues button{font-size:9px!important;padding:0 3px!important}
+ & .perform-top .rb-deck .perform-cues small{font-size:8px}
+ & .rb-times small,& .perform-header .perform-brand span:last-child{display:none}
+ & .rb-sync{width:108px}
+ & .rb-sync button{font-size:8px!important}
+ }}
+main.perform-workspace.perform-dj[data-focus] {
+ & .perform-top .rb-deck .rb-deck-header .double-track{width:76px!important;min-width:76px!important;flex:none!important;background:#152f45;color:#91d1ff;border-color:#305679}
+ & .rb-sync button{white-space:nowrap;line-height:12px!important;padding:0 2px!important}
+ & .rb-deck-footer .dj-grid-actions select{display:none!important}
+ & .rb-deck-footer .dj-grid-actions{width:auto!important;min-width:0!important;flex:none!important}
+ & .rb-deck-footer .dj-grid-actions button{font:550 10px system-ui!important;background:#202c39;border-color:#344357}
+ & .rb-deck-footer .dj-extras{min-width:206px!important}
+ & .rb-deck-footer .dj-extras :is(button,select){height:18px!important;min-height:18px!important;border-radius:3px}
+ & .dj-browser>header input{background:transparent!important;border:none!important;font-size:11px!important}
+ & .dj-browser>header input:focus{outline:none}
+ & .dj-browser>header label{flex:1 1 220px!important;max-width:360px;height:31px}
+ & .dj-browser>header div{margin-right:auto}
+ & .dj-sidebar-shortcuts{display:none!important}
+ & .perform-footer{height:26px!important;min-height:26px!important;max-height:26px!important;padding:0 9px!important}
+ & .perform-footer button{min-height:20px!important;height:20px!important}
+ & .dj-crossfader label input{width:clamp(220px,24vw,460px)!important}
+ & .dj-crossfader label input,& .rb-level{appearance:none;background:transparent!important;cursor:grab}
+ & .dj-crossfader label input::-webkit-slider-runnable-track{height:5px;background:#030608;box-shadow:0 1px #394859;border-radius:3px}
+ & .dj-crossfader label input::-webkit-slider-thumb{appearance:none;width:15px;height:20px;margin-top:-8px;border:1px solid #526272;border-radius:3px;background:linear-gradient(90deg,#1d2936,#3c4858 43%,#b9e4ff 44% 56%,#384251 57%,#1b2430);box-shadow:0 2px 4px #000}
+ & .rb-level::-webkit-slider-runnable-track{width:5px;background:#04080c;box-shadow:1px 0 #35485b}
+ & .rb-level::-webkit-slider-thumb{appearance:none;width:21px;height:13px;margin-left:-8px;border:1px solid #526272;border-radius:2px;background:linear-gradient(#1d2936,#3c4858 41%,#b9e4ff 42% 58%,#384251 59%,#1b2430);box-shadow:0 2px 3px #000}
+ & .perform-top .rb-deck .perform-cues button.beat-pad{justify-content:center;white-space:normal;text-align:center}
+}
+@media(max-height:800px){
+ main.perform-workspace.perform-dj[data-focus=false]{--wave:18vh}
+ main.perform-workspace.perform-dj[data-focus=false]:has(.rb-effects){--wave:14vh}
+}
+@media(max-width:1150px){
+ main.perform-workspace.perform-dj[data-focus] .rb-deck-header .rb-artwork{display:none}
+ main.perform-workspace.perform-dj[data-focus] .rb-deck-header .rb-track-meta strong{font-size:11px}
+ main.perform-workspace.perform-dj[data-focus] .perform-top .rb-deck .perform-cues button.beat-pad{font-size:8px!important;line-height:10px!important}
+}
+main.perform-workspace.perform-dj[data-focus] {
+ & .perform-top .rb-channel .rb-level{height:100%!important;max-height:136px!important;min-height:26px!important;align-self:stretch}
+ & .dj-alignment{background:#111922;border-color:#253344}
+ & .rb-effects{background:#141d28;border-color:#283747}
+ & .rb-effects button,& .rb-effects select{border-color:#334456;border-radius:4px}
+ & .perform-top .rb-deck .rb-times{font-variant-numeric:tabular-nums}
+}
+@media(min-height:790px) and (min-width:1150px){
+ main.perform-workspace.perform-dj[data-focus=true] {
+ & .perform-top .rb-deck-body{grid-template-columns:minmax(0,1fr) 50px 170px}
+ & .perform-top .rb-deck .dj-jog{width:112px!important;min-width:112px!important;height:112px!important}
+ & .perform-top .rb-deck .dj-jog-screen strong{font-size:23px}
+ & .perform-top .rb-deck .dj-jog-screen span,& .perform-top .rb-deck .dj-jog-screen b{font-size:10px}
+ & .perform-top .rb-deck .dj-tempo>input{height:104px!important}
+ & .perform-top .rb-deck .perform-cues{grid-template-rows:repeat(2,min(69px,calc(50cqh - 21px)))!important}
+ & .perform-top .rb-deck .dj-pad-help button{font-size:11px!important;height:26px!important}
+ & .rb-deck-transport :is(.dj-cue,.rb-play){width:48px!important;height:48px!important}
+ & .perform-mixer-pair .rb-channel{grid-template-rows:14px repeat(4,40px) 24px minmax(42px,1fr)}
+ & .perform-mixer-pair .rb-channel .perform-knob-face{height:27px!important;width:27px!important}
+ & .perform-mixer-pair .rb-channel .dj-vu{height:149px!important;max-height:149px!important}
+ }}
+/* Paired transports and a denser, resizable browser. */
+main.perform-workspace.perform-dj[data-focus] {
+ --overview:31px;
+ & .perform-top .rb-deck{grid-template-rows:38px var(--overview) minmax(91px,1fr) 42px!important;border-radius:2px!important}
+ & .perform-top .rb-deck>header.rb-deck-header{height:38px;min-height:38px;max-height:38px;background:#191e25!important}
+ & .perform-top .rb-deck .dj-mini-overview .dj-detailed-wave{height:var(--overview)!important;min-height:var(--overview)!important}
+ & .perform-top .rb-deck .dj-mini-overview .perform-playhead{width:1px!important;background:white;box-shadow:0 0 0 1px #0008}
+ & .perform-top .rb-deck:last-child .rb-deck-body{direction:rtl}
+ & .perform-top .rb-deck:last-child .rb-deck-body>*{direction:ltr}
+ & .perform-top .rb-deck:last-child .dj-jog-row{flex-direction:row-reverse}
+ & .rb-times{flex:none;font-variant-numeric:tabular-nums}
+ & .rb-times b{font-size:15px}
+ & .rb-deck .rb-track-meta{overflow:hidden;min-width:0}
+ & .rb-deck .rb-track-meta :is(strong,small){display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ & .perform-top .rb-deck .rb-track-meta small{font-size:10px}
+ & .perform-top .rb-deck .rb-deck-body{background:#13171d}
+ & .perform-top .rb-deck .perform-cues button{border-radius:3px;background:#1b222b}
+ & .perform-top .rb-deck .perform-cues button.has-cue{background:color-mix(in srgb,var(--cue-color) 13%,#0b1016);color:#fff}
+ & .perform-top .rb-deck .perform-cues button.has-cue small{color:#e0ebfa}
+ & .perform-top .rb-deck .perform-cues button[aria-pressed=true]{background:#ffc45f!important}
+ & .perform-top .rb-deck .perform-cues button:active{background:var(--cue-color)!important;color:#090f16!important}
+ & .dj-mix-needle{width:1px!important;background:#ff4549!important;box-shadow:0 0 0 1px #1003058c}
+ & .dj-mix-track{max-width:24%;background:#07090bd9!important;padding:0 4px!important}
+ & .dj-mix-track :is(strong,output){font-size:10px!important}
+ & .dj-mix-lane .dj-mix-lane-controls{opacity:0;transition:opacity .12s}
+ & .dj-mix-lane:is(:focus-within,:hover) .dj-mix-lane-controls{opacity:1}
+ & .dj-mixing-waveforms>header{height:22px!important;background:#11161d!important}
+ & .dj-mixing-waveforms>header span:last-of-type{font-size:10px;color:#a7bbcf}
+ & .dj-mixing-waveforms>header :is(button,select){height:18px!important;min-height:18px!important}
+ & .perform-split-layout:has(>.dj-browser[data-library-focus])>.perform-top .dj-mixing-waveforms .dj-mix-lane{height:calc(var(--wave) / 2 - 12px)!important}
+ & .dj-browser .dj-resize-y{height:7px!important;min-height:7px!important;background:#18212a!important}
+ & .dj-browser>header{height:39px!important;min-height:39px!important;max-height:39px!important;background:#171d25}
+ & .dj-browser>header button{min-height:24px!important;padding:0 6px!important;font-size:10px!important;border-radius:3px!important}
+ & .dj-browser>header label{height:27px}
+ & .dj-browser>header h2{font-size:12px;line-height:14px}
+ & .dj-browser>header span{font-size:10px;line-height:12px}
+ & .dj-browser .dj-track-head{height:21px!important;min-height:21px!important;background:#1a2028!important}
+ & .dj-browser .rb-primary-table{--preview-column:clamp(80px,17cqw,210px)}
+ & .dj-browser[data-previews][data-sub-browser] .rb-primary-table :is(.dj-track-head,.perform-library-row){
+   grid-template-columns:32px var(--preview-column) minmax(0,2fr) minmax(0,1.15fr) minmax(0,1fr) 52px 66px 45px 60px!important;
+   gap:0!important;padding:0!important;
+ }
+ & .dj-browser[data-previews=false][data-sub-browser] .rb-primary-table :is(.dj-track-head,.perform-library-row){grid-template-columns:32px minmax(0,2fr) minmax(0,1.15fr) minmax(0,1fr) 52px 66px 45px 60px!important}
+ & .dj-browser[data-compact=true][data-previews] .rb-primary-table .perform-library-row>*{line-height:19px;font-size:11px!important}
+ & .dj-browser[data-compact=true][data-previews] .rb-primary-table .perform-library-row .rb-track-preview{height:18px!important;background:#07090c}
+ & .dj-browser[data-compact=true] .dj-track-name b{font:500 11px system-ui!important}
+ & .dj-browser[data-compact=true][data-previews] .rb-primary-table .perform-library-row .dj-row-load button{height:17px!important;line-height:15px!important;font-size:10px!important;border-radius:3px!important}
+ & .dj-browser[data-compact=true] .perform-library-row .record-art{width:16px!important;height:16px!important;flex-basis:16px}
+ & .dj-browser .rb-primary-table .perform-library-row{background:#0b0f14!important;border-bottom:0!important}
+ & .dj-browser .rb-primary-table .perform-library-row[data-alternate=true]{background:#151a21!important}
+ & .dj-browser .rb-primary-table .perform-library-row:hover{background:#203342!important}
+ & .dj-browser .rb-primary-table .perform-library-row.controller-selected{background:#174269!important}
+ & .dj-browser .rb-primary-table .perform-library-row[data-playing=true] :is(.rb-row-artist,.dj-track-name b){color:#62e4ad!important}
+ & .dj-browser .rb-primary-table .dj-row-load button[data-loaded=true]{background:#f8b847!important;color:#13181f!important;border-color:#f8b847!important;font-weight:800}
+ & .dj-browser .rb-primary-table .dj-row-load button[data-loaded=true]:last-child{background:#53beff!important;border-color:#53beff!important}
+ & .dj-browser .dj-library-sidebar .rb-navigation-view button[aria-pressed=true]{background:#16476a!important}
+}
+main.perform-workspace.perform-dj[data-focus=false]{
+ --wave:clamp(115px,16vh,225px);
+ --reserve:calc(var(--wave) + 260px);
+ & .perform-split-layout>.dj-browser[data-library-focus=false]{min-height:150px!important}
+ & .perform-split-layout>.dj-browser[data-library-focus=false][data-auto-size=true]{min-height:clamp(156px,calc(100dvh - var(--reserve) - 98px),53vh)!important}
+}
+main.perform-workspace.perform-dj[data-focus=false]:has(>.rb-effects){--reserve:calc(var(--wave) + 295px)}
+main.perform-workspace.perform-dj[data-align=true] .perform-top .rb-deck{grid-template-rows:38px var(--overview) 21px minmax(78px,1fr) 40px!important}
+main.perform-workspace.perform-dj[data-align=true]{--overview:24px}
+main.perform-workspace.perform-dj[data-focus=true]{--overview:42px}
+@container track-browser (max-width:850px){
+ main.perform-workspace.perform-dj[data-focus] .dj-browser[data-previews][data-sub-browser] .rb-primary-table :is(.dj-track-head,.perform-library-row){
+ grid-template-columns:28px var(--preview-column) minmax(0,1.7fr) minmax(0,1fr) 48px 58px 41px 58px!important}
+ main.perform-workspace.perform-dj[data-focus] .dj-browser[data-previews=false][data-sub-browser] .rb-primary-table :is(.dj-track-head,.perform-library-row){grid-template-columns:28px minmax(0,1.7fr) minmax(0,1fr) 48px 58px 41px 58px!important}
+ main.perform-workspace.perform-dj[data-focus] .dj-browser[data-previews][data-sub-browser] .rb-primary-table :is(.dj-track-head,.perform-library-row)>.rb-album{display:none!important}
+}
+
+main.perform-workspace.perform-dj[data-focus] {
+ & .perform-top .rb-deck .dj-mini-overview .dj-cue-marker{
+   align-items:center;justify-content:center;color:#07101a!important;
+   background:var(--marker-color)!important;border:0!important;
+   width:13px;height:12px!important;font:750 9px/12px system-ui!important;
+   box-shadow:0 1px 2px #0009
+ }
+ & .perform-top .rb-deck .dj-mini-overview .dj-cue-marker.main{top:auto!important;bottom:0!important;width:23px;font-size:8px!important}
+ & .perform-top .rb-deck .dj-mini-overview .dj-cue-marker:not(.main)::after{content:"";position:absolute;left:0;top:100%;height:calc(var(--overview) - 12px);width:1px;background:var(--marker-color);pointer-events:none}
+ & .perform-top .rb-deck .dj-mini-overview .perform-playhead{background:#fff!important;box-shadow:0 0 0 1px #000b!important}
+ & .dj-browser[data-previews][data-sub-browser] .rb-primary-table .dj-track-head>*{line-height:18px!important;min-height:0!important;height:18px!important}
+ & .perform-split-layout>.dj-browser[data-auto-size=false]{min-height:150px!important}
+ & .perform-top .rb-deck .dj-alignment button:last-of-type{min-width:72px}
+}
+
+/* Phrase timeline and high-density browser */
+main.perform-workspace.perform-dj[data-focus] {
+ & .phrase-overview{min-width:0;display:grid;grid-template-rows:minmax(0,1fr) 11px;background:black}
+ & .perform-top .rb-deck .phrase-overview .dj-mini-overview .dj-detailed-wave{height:calc(var(--overview) - 11px)!important;min-height:0!important}
+ & .phrase-strip{display:flex;min-width:0;overflow:hidden;background:#0e151c;color:#8198ae;font:9px/11px system-ui}
+ & .perform-top .rb-deck .phrase-strip button{display:block;flex:none;border:0!important;border-right:1px solid #080d14!important;border-radius:0!important;min-width:0!important;height:11px!important;min-height:0!important;padding:0!important;font:750 8px/11px system-ui!important;color:#101217!important;overflow:hidden;white-space:nowrap;opacity:.8}
+ & .perform-top .rb-deck .phrase-strip button:is([aria-current=true],:hover,:focus-visible){opacity:1;box-shadow:inset 0 -2px white}
+ & .dj-browser>header select{font:11px system-ui;color:#daebfd;background:#1b2631;border:1px solid #354357;border-radius:3px;height:24px}
+ & .dj-browser[data-size="12"]{--pitch:12px;--text:10px}
+ & .dj-browser[data-size="16"]{--pitch:16px;--text:11px}
+ & .dj-browser:is([data-size="12"],[data-size="16"])[data-previews][data-sub-browser] .rb-primary-table .perform-library-row{
+  height:var(--pitch)!important;min-height:0!important;
+  & > *,& .dj-track-name b{height:var(--pitch)!important;min-height:0!important;font-size:var(--text)!important;line-height:var(--pitch)!important;padding-block:0!important}
+  & .dj-track-name :is(img,.record-art){height:var(--pitch)!important;width:var(--pitch)!important;flex:0 0 var(--pitch)!important}
+  & .dj-row-load button{min-height:0!important;height:var(--pitch)!important;line-height:calc(var(--pitch) - 2px)!important;font-size:9px!important;border-radius:0!important;padding:0!important}
+  & .rb-track-preview{height:var(--pitch)!important;min-height:0!important}
+  & .rb-track-preview svg{width:100%;height:100%!important;display:block}
+ }
+}

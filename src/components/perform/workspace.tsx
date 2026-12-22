@@ -2,6 +2,7 @@
 import "./rekordbox.css";
 import "./perform-polish.css";
 import "./track-browser.css";
+import "./console.css";
 import {FullMixSurface} from "./full-mix";
 import {A9FxPanel} from "./a9-fx-panel";
 import { DeckAlignment } from "./deck-alignment";
@@ -31,11 +32,13 @@ import { PerformanceBrowser } from "./track-browser";
 import { ResizeHandle } from "./resize-handle";
 
 import { CueAnalysisPanel } from "./cue-analysis-settings";
+import {PhraseStrip} from "./phrase-strip";
 import { DeckWaveform, TrackPreparation } from "./waveform";
 import { CueButton, HotPads, Jog, DjExtras } from "./dj-controls";
 const COLORS = ["#f3c65e", "#81bbf4", "#bc9cf0", "#71d9a5"];
 const time = (value: number) =>
   `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, "0")}`;
+const deckTime=(v:number)=>time(v)+"."+Math.floor(v*10)%10;
 function Knob({
   label,
   value,
@@ -212,8 +215,8 @@ function ReferenceEffects({engine}:{engine:PerformEngine}){
 function ReferenceDeck({index,engine,selected,onSelect,load}:{index:number;engine:PerformEngine;selected:boolean;onSelect:()=>void;load:(index:number,id:string)=>void}){
  const d=engine.decks[index],s=d.settings;
  return <section className={`perform-deck rb-deck ${selected?'selected':''}`} aria-label={`Deck ${index+1}`} onPointerDown={onSelect} onDragOver={e=>{if(e.dataTransfer.types.includes('application/x-womp-track'))e.preventDefault();}} onDrop={e=>{e.preventDefault();const id=e.dataTransfer.getData('application/x-womp-track');if(id)load(index,id);}}>
-  <header className="rb-deck-header"><b>{index+1}</b>{d.track?<TrackArtwork track={d.track} className="rb-artwork"/>:<div className="rb-artwork rb-artwork-empty"/>}<div className="rb-track-meta"><strong>{d.track?.title||`Load Deck ${index+1}`}</strong><small>{d.track?.artist||d.track?.sourceName||'Drop a track here'} <span>{d.track?.bpm||'—'} {d.track?.musicalKey||''}</span></small></div><div className="rb-times"><b>−{time(Math.max(0,(d.buffer?.duration||0)-engine.position(index)))}</b><small>{time(engine.position(index))}</small></div><div className="rb-sync"><button disabled={!d.buffer} onClick={()=>engine.keySync(index)}>KEY SYNC</button><button aria-pressed={s.sync} disabled={!d.track?.bpm||engine.clock.owner===index} onClick={()=>s.sync?engine.set(index,{sync:false}):engine.beatSync(index)}>BEAT SYNC</button><button aria-pressed={engine.clock.owner===index} disabled={!d.buffer||engine.clock.locked} onClick={()=>engine.setOwner(index)}>MASTER</button></div></header>
-  <DeckWaveform compact deck={d} engine={engine} index={index}/>
+  <header className="rb-deck-header"><b>{index+1}</b>{d.track?<TrackArtwork track={d.track} className="rb-artwork"/>:<div className="rb-artwork rb-artwork-empty"/>}<div className="rb-track-meta"><strong>{d.track?.title||`Load Deck ${index+1}`}</strong><small>{d.track?.artist||d.track?.sourceName||'Choose a track below'} <span>{d.track?.bpm||'—'} {d.track?.musicalKey||''}</span></small></div><button className="double-track" disabled={!engine.decks[1-index].buffer||engine.decks[1-index].pending||(engine.loadLock&&d.playing)} title="Instant Doubles · copy the other deck at its current position" onClick={()=>engine.instantDouble(index)}>Double {2-index} → {index+1}</button><div className="rb-times"><b>−{deckTime(Math.max(0,(d.buffer?.duration||0)-engine.position(index)))}</b><small>{deckTime(engine.position(index))}</small></div><div className="rb-sync"><button disabled={!d.buffer} onClick={()=>engine.keySync(index)}>KEY SYNC</button><button aria-pressed={s.sync} disabled={!d.track?.bpm||engine.clock.owner===index} onClick={()=>s.sync?engine.set(index,{sync:false}):engine.beatSync(index)}>BEAT SYNC</button><button aria-pressed={engine.clock.owner===index} disabled={!d.buffer||engine.clock.locked} onClick={()=>engine.setOwner(index)}>MASTER</button></div></header>
+  <div className="phrase-overview"><DeckWaveform compact deck={d} engine={engine} index={index}/><PhraseStrip engine={engine} index={index}/></div>
   <DeckAlignment engine={engine} index={index}/>
   <div className="rb-deck-body"><HotPads engine={engine} index={index}/><div className="rb-deck-transport"><CueButton engine={engine} index={index}/><button className="rb-play" disabled={!d.buffer} aria-label={`${d.playing?'Pause':'Play'} deck ${index+1}`} onClick={()=>engine.toggle(index)}>{d.playing?<Pause size={15}/>:<Play size={15}/>}</button><button aria-pressed={s.keyLock} onClick={()=>engine.set(index,{keyLock:!s.keyLock})}>MT</button></div><Jog engine={engine} index={index}/></div>
   <div className="rb-deck-footer"><DjExtras engine={engine} index={index}/><TrackPreparation engine={engine} index={index}/></div>
@@ -406,13 +409,16 @@ export function PerformWorkspace() {
   const { pause } = useLocalPlaybackControls();
   const [engine, setEngine] = useState<PerformEngine | null>(null),
     [, render] = useState(0);
+  const [focus,setFocus]=useState(false);
+  const [effects,setEffects]=useState(false);
+  const [align,setAlign]=useState(false);
   const [tracks, setTracks] = useState<LocalTrack[]>([]),
     [selected, setSelected] = useState(0),
     [mode, setMode] = useState("dj"),
     [master, setMaster] = useState(0.6),
     [message, setMessage] = useState(""),
     [saved, setSaved] = useState(false),
-    [mixerWidth, setMixerWidth] = useState(164);
+    [mixerWidth, setMixerWidth] = useState(132);
   const engineRef = useRef<PerformEngine | null>(null);
   const redraw = useCallback(() => render((n) => n + 1), []);
   useEffect(() => {
@@ -444,7 +450,7 @@ export function PerformWorkspace() {
     let frame = 0,
       last = 0;
     const tick = (now: number) => {
-      if (now - last > 65) {
+      if (now - last > (engine.decks.some(d=>d.playing) ? 65 : 240)) {
         last = now;
         redraw();
       }
@@ -464,7 +470,7 @@ export function PerformWorkspace() {
       e.setDjMode(mode === "dj");
       e.setFullMixMode(mode === "fullmix");
       const width = Number(localStorage.getItem("womp-dj-mixer-width"));
-      if (width) setMixerWidth(Math.max(156, Math.min(210, width)));
+      if (width) setMixerWidth(Math.max(120, Math.min(210, width)));
     } catch {
       const failed = engineRef.current;
       engineRef.current = null;
@@ -474,11 +480,12 @@ export function PerformWorkspace() {
       );
     }
   }
-  function load(index: number, id: string) {
+  const load = useCallback((index: number, id: string) => {
+    if(engine?.loadLock && engine.decks[index].playing){setMessage(`Deck ${index+1} locked · pause before loading`);return;}
     const track = tracks.find((t) => t.id === id);
-    if (track && engine) void engine.load(index, track);
-  }
-  function saveState() {
+    if (track && engine) {setMessage("");void engine.load(index, track);}
+  }, [tracks,engine]);
+  const saveState = useCallback(() => {
     if (!engine) return;
     try {
       localStorage.setItem(
@@ -502,8 +509,8 @@ export function PerformWorkspace() {
     } catch {
       setMessage("Could not save this State.");
     }
-  }
-  async function restoreState() {
+  }, [engine,master]);
+  const restoreState = useCallback(async () => {
     if (!engine) return;
     try {
       const value = JSON.parse(
@@ -538,7 +545,34 @@ export function PerformWorkspace() {
     } catch {
       setMessage("Could not restore that State.");
     }
-  }
+  }, [engine,tracks]);
+  useEffect(() => {
+    if (!engine || mode!=="dj") return;
+    const held = new Set<number>();
+    const down=(e:KeyboardEvent)=>{
+      if((e.ctrlKey||e.metaKey)&&e.code==="KeyF")setFocus(false);
+      if(e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.repeat ||
+        document.querySelector("dialog[open]") || (e.target as HTMLElement)?.closest?.("input,textarea,select,[contenteditable=true]")) return;
+      if(e.code==="KeyF"){e.preventDefault();setFocus(value=>!value);return}
+      const i=["KeyW","KeyS","KeyX"].includes(e.code)?1:0;
+      if(!["KeyQ","KeyW","KeyA","KeyS","KeyZ","KeyX"].includes(e.code)||!engine.decks[i].buffer)return;
+      e.preventDefault();
+      setSelected(i);
+      if(["KeyQ","KeyW"].includes(e.code)) engine.toggle(i);
+      else if(["KeyA","KeyS"].includes(e.code)){held.add(i);engine.cueDown(i)}
+      else if(engine.decks[i].settings.loop)engine.set(i,{loop:false});
+      else engine.autoLoop(i,4);
+    };
+    const up=(e:KeyboardEvent)=>{
+      const i=e.code==="KeyA"?0:e.code==="KeyS"?1:-1;
+      if(held.delete(i))engine.cueUp(i);
+    };
+    const releaseKeys=()=>{held.forEach(i=>engine.cueUp(i));held.clear()};
+    window.addEventListener("keydown",down);
+    window.addEventListener("keyup",up);
+    window.addEventListener("blur",releaseKeys);
+    return ()=>{releaseKeys();window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",releaseKeys)};
+  },[engine,mode]);
   useEffect(() => {
     if (!engine) return;
     const release = () => engine.releaseCues();
@@ -547,7 +581,7 @@ export function PerformWorkspace() {
   }, [engine]);
   const beat = engine?.beat() || 0;
   return (
-    <main
+    <main data-focus={focus} data-align={align}
       className={`perform-workspace ${mode === "controller" ? "perform-controller" : mode === "fullmix" ? "perform-fullmix" : mode === "dj" ? "perform-dj" : ""}`}
     >
       <header className="perform-header">
@@ -570,18 +604,23 @@ export function PerformWorkspace() {
               engine.decks.forEach((_, i) => engine.set(i, { loop: true }));
           }}
         >
-          <option value="dj">DJ controller · 2 decks</option>
+          <option value="dj">2 decks</option>
           <option value="fullmix">Full Mix · CDJ + 4-channel mixer</option>
           <option value="perform">Perform · 4 decks</option>
           <option value="loop">Perform Loop</option>
           <option value="controller">Controller view</option>
         </select>
+        {mode==="dj" && engine && <>
+          <button aria-pressed={effects} onClick={()=>setEffects(!effects)} title="Show echo and filter controls">FX{engine.decks.slice(0,2).some(d=>d.settings.echo||d.settings.filter)?" •":""}</button>
+          <button aria-pressed={align} onClick={()=>setAlign(!align)} title="Nudge and match phase">Align</button>
+          <button aria-pressed={focus} onClick={()=>setFocus(!focus)} title="Toggle a larger mixing surface (F)">{focus?"Library":"Focus"}</button>
+        </>}
         <CueAnalysisPanel engine={engine} index={selected}/>
         <div className="perform-clock-role" title="Local clock · Link / NET disconnected">
           <Radio size={14} />
           <b>
             {engine?.clock.owner === "header"
-              ? "HEADER MASTER"
+              ? "MASTER"
               : engine
                 ? `DECK ${Number(engine.clock.owner) + 1} MASTER`
                 : "CLOCK OFF"}
@@ -677,26 +716,22 @@ export function PerformWorkspace() {
           <Square size={13} /> Stop all
         </button>
       </header>
-      {engine && mode==="dj" && <ReferenceEffects engine={engine}/>}
+      {engine && mode==="dj" && effects && <ReferenceEffects engine={engine}/>}
       {engine && <HardwarePanel engine={engine} onSelect={index=>{setSelected(index);if(index>1){setMode("perform");engine.setDjMode(false);}}}/>}
       <div className="perform-split-layout">
         {!engine ? (
           <section className="perform-start">
             <div>
               <Music2 size={40} />
-              <h1>Four decks. One musical clock.</h1>
+              <h1>Ready to mix?</h1>
               <p>
-                Load music from your USB, launch on the beat, and mix with live
-                EQ and filters.
+                Enable audio to open the decks and your music library.
               </p>
               <button onClick={() => void start()} className="perform-enable-audio">
                 <Play size={17} fill="currentColor" /> Enable audio engine
               </button>
               <small>
-                This first build uses local Web Audio playback. Master Tempo
-                preserves key during tempo changes. Connect FLX10 MIDI and select separate master / headphone outputs
-                in Controller & audio after enabling the engine. Ableton Link,
-                network sync, and FLX10 HID displays are not implemented.
+                Use Controller & audio to set up headphones or connect an FLX10.
               </small>
             </div>
           </section>
@@ -726,7 +761,7 @@ export function PerformWorkspace() {
                     axis="x"
                     label="Mixer width"
                     value={mixerWidth}
-                    min={156}
+                    min={120}
                     max={210}
                     onChange={(value) => {
                       setMixerWidth(value);
@@ -800,13 +835,15 @@ export function PerformWorkspace() {
             </>}
             </div>
             <PerformanceBrowser
+              loaded={[engine.decks[0].track?.id,engine.decks[1].track?.id]}
+              targetBpm={Math.round(engine.clock.bpm)}
               referenceLayout={mode==="dj"}
               playingTrackIds={engine.decks.flatMap(deck=>deck.playing&&deck.track?[deck.track.id]:[])}
               tracks={tracks}
               selected={selected}
               load={load}
               save={saveState}
-              recall={() => void restoreState()}
+              recall={restoreState}
               saved={saved}
             />
           </>
@@ -814,12 +851,12 @@ export function PerformWorkspace() {
       </div>
       <footer className="perform-footer">
         <span role="status">
-          {message || "Local performance engine · Save a State before leaving"}
+          {message || "Q/W  Play    ·    A/S  Cue    ·    Z/X  Loop    ·    F  Focus    ·    ⌘F  Search"}
         </span>
         <span>
           <Headphones size={12} /> {engine?.nativeOutput ? "Separate master + headphone outputs" : engine?.defaultOutputConnected ? "Default stereo · cue output inactive" : "Output stopped · choose audio device"}
         </span>
-        <span>Master Tempo · Independent key shift</span>
+        {engine && <button aria-pressed={engine.loadLock} onClick={()=>{engine.loadLock=!engine.loadLock;setMessage("");redraw()}}>Load lock {engine.loadLock?"ON":"OFF"}</button>}
       </footer>
     </main>
   );

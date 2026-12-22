@@ -67,13 +67,17 @@ export function HotPads({
   index: number;
 }) {
   const d = engine.decks[index];
+  const [bank,setBank] = useState("Hot Cue");
+  const lengths = bank==="Jump" ? [-1,-4,-8,-16,1,4,8,16] : [.25,.5,1,2,4,8,16,32];
   const [setting, setSetting] = useState(false);
   const [clearing,setClearing]=useState(false);
   const trigger=(slot:number,shift:boolean)=>(shift||clearing)?engine.hotCue(index,slot,true):setting?engine.setHotCue(index,slot):engine.hotCue(index,slot);
   return (
     <div className="dj-pad-bank">
       <div className="dj-pad-help">
-        HOT CUES{" "}
+        {["Hot Cue","Jump","Loop"].map(name=><button key={name} aria-pressed={bank===name}
+          onClick={()=>{setBank(name);setClearing(false);setSetting(false)}}>{name}</button>)}
+        {bank==="Hot Cue" && <>
         <button
           aria-label={`Deck ${index + 1} cue set mode`}
           aria-pressed={setting}
@@ -90,10 +94,19 @@ export function HotPads({
           Fill
         </button>
         <button aria-label={`Deck ${index+1} clear hot cues mode`} aria-pressed={clearing} onClick={()=>{setClearing(!clearing);setSetting(false);}}>CLR</button>
-        <span>Empty: set · Saved: play · Shift-click: clear</span>
+        <span>Empty: set · Saved: play · Shift-click: clear</span></>}
       </div>
       <div className="perform-cues">
-        {d.hotCues.map((cue, slot) => (
+        {bank!=="Hot Cue" ? lengths.map(beats=>{
+          const active=bank==="Loop" && d.settings.loop && Math.abs(d.settings.loopBars*4-beats)<.001;
+          const fire=()=>bank==="Jump" ? engine.beatJump(index,beats) : active ? engine.set(index,{loop:false}) : engine.autoLoop(index,beats);
+          return <button key={beats} disabled={!d.buffer} aria-pressed={active} className="beat-pad"
+            style={{"--cue-color":bank==="Jump"?"#56bbff":"#ffb444"} as React.CSSProperties}
+            onPointerDown={e=>{if(e.button===0){e.preventDefault();fire()}}}
+            onClick={e=>{if(!e.detail)fire()}}>
+            {active?"Exit ":bank==="Jump"?(beats<0?"◀ ":"▶ "):"↻ "}{Math.abs(beats)} {Math.abs(beats)===1?"beat":"beats"}
+          </button>
+        }) : d.hotCues.map((cue, slot) => (
           <button
             key={slot}
             disabled={!d.buffer}

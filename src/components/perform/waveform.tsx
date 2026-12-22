@@ -56,7 +56,7 @@ export function DeckWaveform({
       if(width>0&&height>0){
         if(frameStart!==lastStart||lastBands!==deck.bands){
           c.clearRect(0,0,width,height);
-          if(deck.buffer)drawWaveform(c,deck.buffer,deck.bands,frameStart,span,["#e0b952","#77b4ec","#ac8adf","#65c892"][index],width,height,ratio,waveStyle,deck.peaks);
+          if(deck.buffer)drawWaveform(c,deck.buffer,deck.bands,frameStart,span,["#e0b952","#77b4ec","#ac8adf","#65c892"][index],width,height,ratio,waveStyle,deck.peaks,compact && zoom===1);
           lastStart=frameStart;lastBands=deck.bands;
         }
         if(overlays.current){
