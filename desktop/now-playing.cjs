@@ -40,12 +40,17 @@ function identify(player, processes) {
 }
 
 function observe(root, publish) {
-  let processes = [], player = null, last = '', watcher;
+  let processes = [], player = null, last = '', watcher, pending;
   function update() {
     const info = identify(player, processes);
     const key = JSON.stringify(info);
-    if (last !== key) publish({nowPlaying: info});
+    if (last === key) return;
     last = key;
+    // Chrome can deliver the next title with the previous artist first.
+    // Coalesce only song updates. Pauses and source loss clear immediately.
+    clearTimeout(pending);
+    if (info.title) pending = setTimeout(() => publish({nowPlaying: info}), 350);
+    else publish({nowPlaying: info});
   }
   const executable = [join(root, 'desktop/media-control/bin/media-control'),
     '/opt/homebrew/bin/media-control', '/usr/local/bin/media-control'].find(existsSync);
@@ -68,7 +73,7 @@ function observe(root, publish) {
       } catch { processes = []; }
       update();
     },
-    stop() { watcher?.kill('SIGTERM'); }
+    stop() { clearTimeout(pending); watcher?.kill('SIGTERM'); }
   };
 }
 module.exports = { observe, identify };
