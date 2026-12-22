@@ -43,8 +43,12 @@ module.exports = function registerSystemAudio(ipcMain, root, origin, getWindow) 
       if (details.isMainFrame && !details.isSameDocument) stop();
     };
     const metadata = require('./now-playing.cjs').observe(root, publish);
-    capture = { child, metadata, sender, onNavigate, timeout: setTimeout(() =>
-      fail('No audio arrived. Allow .womp in macOS System Audio Recording, then try again.'), 45000) };
+    // Core Audio can be idle indefinitely before the first song. The
+    // native helper reports sources only after AudioDeviceStart succeeds.
+    const watchdog = () => setTimeout(() =>
+      fail('No audio arrived. Allow .womp in macOS System Audio Recording, then try again.'), 45000);
+    capture = { child, metadata, sender, onNavigate, timeout: watchdog() };
+    let receivedWindows = false;
     sender.on('did-start-navigation', onNavigate);
     sender.once('destroyed', stop);
     let stderr = '';
@@ -54,10 +58,24 @@ module.exports = function registerSystemAudio(ipcMain, root, origin, getWindow) 
     child.on('close', () => fail(stderr.trim() || 'Mac audio input stopped. Try connecting again.'));
     createInterface({ input: child.stdout }).on('line', line => {
       if (capture?.child !== child) return;
-      if (line.startsWith('sources ')) return metadata.sources(line.slice(8));
+      if (line.startsWith('sources ')) {
+        const sources = line.slice(8);
+        if (!receivedWindows) {
+          if (sources === '[]') {
+            clearTimeout(capture.timeout);
+            capture.timeout = null;
+          } else if (!capture.timeout) {
+            capture.timeout = watchdog();
+          }
+        }
+        return metadata.sources(sources);
+      }
       const windows = line.trim().split(' ').map(Number);
       if (!windows.length || windows.length > 160 || windows.length % 5 || !windows.every(Number.isFinite)) return;
-      clearTimeout(capture.timeout);
+      if (!receivedWindows) {
+        receivedWindows = true;
+        clearTimeout(capture.timeout);
+      }
       publish({ windows });
       probe('bands', windows);
     });

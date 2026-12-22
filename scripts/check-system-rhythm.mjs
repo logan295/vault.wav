@@ -231,3 +231,50 @@ function verifyRelease(switchAway) {
 assert(verifyRelease(false), "keep a corroborated release");
 assert.equal(verifyRelease(true), null, "discard the release when the current audio no longer agrees");
 console.log("PASS: verify live audio before firing an indexed release.");
+
+// A bright pickup can precede the sub by a few frames. A lone kick with
+// the same transient must not consume the next drop's cooldown.
+for (const gain of [1, 0.2]) {
+  const detector = new SystemRhythm();
+  let tick = 0;
+  function feed(count, ...bands) {
+    let result;
+    for (let i = 0; i < count; i++) result = detector.push(++tick / 100, ...bands.map(v => v * gain), 180);
+    return result;
+  }
+  feed(2000, 0.36, 0.19, 0.23, 0.13);
+  for (const bright of [false, true]) {
+    feed(150, 0.36, 0.19, 0.23, 0.13);
+    feed(50, 0.31, 0.08, 0.2, 0.16);
+    const onset = (tick + 1) / 100;
+    feed(1, 0.71, 0.25, 0.53, 0.28);
+    feed(1, 0.72, 0.45, 0.48, 0.17);
+    feed(2, 0.75, 0.6, 0.36, 0.13);
+    const result = feed(4, 0.75, 0.68, 0.26, bright ? 0.15 : 0.07);
+    assert.equal(result.impacts, Number(bright));
+    if (bright) assert.equal(result.impactAt, onset);
+  }
+}
+
+// A short shared drum passage after unrelated music must not take over
+// the show. The same noisy passage after a matching intro is valid.
+function sharedGroove(sameIntro) {
+  let seed = 993;
+  const sample = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const low = Array.from({ length: 500 }, sample);
+  const high = Array.from({ length: 500 }, sample);
+  const follower = new StageMatcher();
+  follower.load([{ low, high, bpm: 125, anchor: 0, drops: [] }]);
+  let locked = false;
+  for (let bin = 0; bin < 225; bin++) {
+    const gain = sameIntro || bin >= 100 ? 0.58 : 0;
+    const bass = low[bin] * gain + (1 - gain) * sample();
+    const treble = high[bin] * gain + (1 - gain) * sample();
+    for (let i = 1; i <= 4; i++) {
+      if (follower.push((4 * bin + i) / 100, bass, treble)) locked = true;
+    }
+  }
+  return locked;
+}
+assert.equal(sharedGroove(true), true);
+assert.equal(sharedGroove(false), false);

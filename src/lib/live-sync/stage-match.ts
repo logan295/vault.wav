@@ -93,8 +93,8 @@ export class StageMatcher {
     );
   }
   private search(time: number) {
-    const l = signature(this.low, span),
-      h = signature(this.high, span);
+    const l = signature(this.low, this.low.length),
+      h = signature(this.high, this.high.length);
     let best = 0,
       runner = 0,
       found: StageLocation | null = null;
@@ -116,6 +116,16 @@ export class StageMatcher {
     }
     if (!found || best < 0.69 || best - runner < 0.045) return null;
     const i = Math.round((time - found.start) * 25);
+    // Adjacent scans overlap almost completely. Shared drum loops can win
+    // both scans on unrelated tracks, suppressing live drops. Check a
+    // disjoint earlier passage when a match is less than decisive.
+    const past = Math.min(this.low.length, i) - span;
+    if (past >= span / 2 && best < 0.88) {
+      const bass = correlation(this.low.slice(0, -span), found.ref.low, i - span, past);
+      const highs = correlation(this.high.slice(0, -span), found.ref.high, i - span, past);
+      const agreement = (bass + highs) / 2;
+      if (agreement < (best < 0.78 ? 0.5 : 0.24)) return null;
+    }
     if (i > span) {
       const left = this.score(found.ref, i - 1),
         right = this.score(found.ref, i + 1);
@@ -142,7 +152,7 @@ export class StageMatcher {
     this.low.push(this.sumLow / 4);
     this.high.push(this.sumHigh / 4);
     this.sumLow = this.sumHigh = this.count = 0;
-    if (this.low.length > span) {
+    if (this.low.length > span * 2) {
       this.low.shift();
       this.high.shift();
     }

@@ -365,6 +365,23 @@ export class SystemRhythm {
     const quiet = unit(1.25 - (prior / Math.max(0.01, this.bassPeak)) * 2);
     this.build += (quiet * unit(energy / mean - 0.4) - this.build) * (1 - Math.exp(-dt * 2));
     if (this.impactAt !== null && onset.time - this.impactAt < 5.5) return null;
+    // Some drops start with a bright impact and ramp up to full bass over
+    // the following beat subdivision. Keep the fast path for instant hits.
+    if (bass > energy * 0.78 && bass > 0.016 && time - this.start > 18) {
+      const start = this.history.length - 7;
+      const transient = this.history[start];
+      if (time - transient.time <= 0.075 && transient.mid > transient.energy * 0.55 &&
+          transient.high > transient.energy * 0.24 && transient.bass < bass * 0.65 &&
+          this.history[start - 1].energy < transient.energy * 0.72 &&
+          transient.energy > loud * 0.85 && loud > maxEnergy * 0.85 &&
+          treble > loud * samples * 0.17 && body > loud * 0.8 && cut < body * 0.24 &&
+          recent > loud * 0.25 && recent < loud * 0.55 &&
+          prior < body * 0.32 && older / olderCount < body * 0.4) {
+        let floor = 0;
+        for (let i = start - 50; i < start; i++) floor += this.history[i].bass;
+        if (floor < body * 0.18 * 50 && (this.impactAt === null || transient.time - this.impactAt >= 5.5)) return transient.time;
+      }
+    }
     // A sharp stop can lead into a predominantly sub-bass release. A
     // treble transient and a strong return across the full band distinguish
     // it from the next kick of an ongoing groove.
@@ -399,6 +416,11 @@ export class SystemRhythm {
       peak > body * 0.2 && peak < body * 0.5 && middle / samples >= loud * 0.38;
     if (!risingReturn && prior > body * 0.04 && treble / samples < loud * 0.08 &&
         (middle + treble) / samples < body * 0.9) return null;
+
+    // A lone kick over a rising, nearly bass-free intro can dwarf every
+    // previous bass peak. Keep a clean stop or a full-band attack.
+    if (maxBass < body * 0.23 && prior < body * 0.04 && recent > loud * 0.18 &&
+        recent > mean && treble / samples < loud * 0.13) return null;
 
     // During startup, a first kick or the next part of a drum intro can
     // dominate the short history. Keep clear breaks and strong early builds.
