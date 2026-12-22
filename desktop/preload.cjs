@@ -35,3 +35,19 @@ contextBridge.exposeInMainWorld('wompSystemAudio', {
     return () => ipcRenderer.removeListener('womp:system-audio:frame', listener);
   }
 });
+
+ipcRenderer.on('womp:mode', (_event,mode)=>{
+  window.dispatchEvent(new CustomEvent('womp-mode',{detail:mode}));
+});
+// Preserve normal browser navigation in the web edition. In the desktop
+// app, keep the decks and controller alive when moving between the two.
+window.addEventListener('click',event=>{
+  if (event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link=event.target.closest?.('a[href]');
+  if(!link || link.origin!==location.origin) return;
+  const toDecks=location.pathname==='/' && link.pathname==='/perform';
+  const fromDecks=location.pathname==='/perform' && link.classList.contains('perform-brand');
+  if(!toDecks && !fromDecks) return;
+  event.preventDefault();
+  ipcRenderer.send('womp:workspace',toDecks?'perform':'return');
+},true);

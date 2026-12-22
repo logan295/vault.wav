@@ -97,9 +97,9 @@ function PlaybackWaveform({ trackId, onAnalysis }: { trackId: string; onAnalysis
   const player = useLocalPlayback();
   return <RealWaveform trackId={trackId} progress={player.duration ? player.currentTime / player.duration : 0} duration={player.duration} playing={player.playing} onSeek={value => player.seek(value * player.duration)} onAnalysis={onAnalysis} />;
 }
-function PlaybackLaser({ visible, bpm }: { visible: boolean; bpm: number | null }) {
+function PlaybackLaser({ visible, bpm, onBrowse }: { onBrowse:()=>void; visible: boolean; bpm: number | null }) {
   const player = useLocalPlayback();
-  return <LaserShowRenderer visible={visible} trackId={player.currentTrack?.id ?? null} progress={player.duration ? player.currentTime / player.duration : 0} duration={player.duration} playing={player.playing} bpm={bpm} onToggle={() => void player.toggle()} />;
+  return <LaserShowRenderer onBrowse={onBrowse} visible={visible} trackId={player.currentTrack?.id ?? null} progress={player.duration ? player.currentTime / player.duration : 0} duration={player.duration} playing={player.playing} bpm={bpm} onToggle={() => void player.toggle()} />;
 }
 
 export function RealLibraryDashboard() {
@@ -149,6 +149,14 @@ export function RealLibraryDashboard() {
     return () => cancelAnimationFrame(frame);
   }, [surface]);
 
+  useEffect(()=>{
+    function onMode(event:Event){
+      const mode = (event as CustomEvent<string>).detail;
+      if(mode==="home"||mode==="laser")changeSurface(mode);
+    }
+    window.addEventListener("womp-mode",onMode);
+    return ()=>window.removeEventListener("womp-mode",onMode);
+  },[changeSurface]);
   const openTracks = () => { setActivePlaylistId(null); setArtistKey(null); setArtistAlbum(null); setQuery(""); changeSurface("tracks"); };
   const openArtists = () => { setArtistKey(null); setArtistFilter(""); changeSurface("artists"); };
   function openArtist(key: string) {
@@ -160,17 +168,22 @@ export function RealLibraryDashboard() {
     window.scrollTo(0, 0);
   }
 
+  const searchLibrary = useCallback(() => {
+    if(surface==="laser") changeSurface("tracks");
+    requestAnimationFrame(()=>searchRef.current?.focus());
+  },[surface,changeSurface]);
+
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
       if (document.querySelector('[role="dialog"],dialog[open]')) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        searchRef.current?.focus();
+        searchLibrary();
       }
     };
     window.addEventListener("keydown", focusSearch);
     return () => window.removeEventListener("keydown", focusSearch);
-  }, []);
+  }, [searchLibrary]);
 
   async function refresh() {
     const snapshot = await fetchLibrarySnapshot(); setTracks(snapshot.tracks); setPlaylists(snapshot.playlists); setMessage("");
@@ -328,7 +341,7 @@ export function RealLibraryDashboard() {
   const allDisplayedSelected = displayed.length > 0 && displayed.every((track) => selected.has(track.id));
   function playTrack(track: LocalTrack) { player.openTrackDetails(track); return player.currentTrack?.id === track.id ? player.toggle() : player.playSequence(track, displayed); }
   return <div className={`library-dashboard grid h-dvh overflow-hidden grid-cols-[clamp(205px,19vw,272px)_minmax(0,1fr)] gap-2 bg-black p-2 ${player.currentTrack?"pb-[96px] max-[640px]:pb-[84px]":"pb-2"} text-foreground max-[760px]:block `}>
-    <LibrarySidebar surface={surface} activePlaylistId={activePlaylistId} artistSelected={!!artist} playlists={playlists} trackCount={tracks.length} onNavigate={next=>{if(next!=="tracks"){setActivePlaylistId(null);setArtistKey(null);}changeSurface(next);}} onTracks={openTracks} onArtists={openArtists} onPlaylist={openPlaylist} onCreate={()=>setCreating(true)} onSearch={()=>searchRef.current?.focus()}/>
+    <LibrarySidebar surface={surface} activePlaylistId={activePlaylistId} artistSelected={!!artist} playlists={playlists} trackCount={tracks.length} onNavigate={next=>{if(next!=="tracks"){setActivePlaylistId(null);setArtistKey(null);}changeSurface(next);}} onTracks={openTracks} onArtists={openArtists} onPlaylist={openPlaylist} onCreate={()=>setCreating(true)} onSearch={searchLibrary}/>
 
     <main className="womp-library-main col-start-2 flex min-h-0 flex-col overflow-hidden min-w-0 rounded-xl bg-[linear-gradient(180deg,#232323_0,#141414_22rem)] px-3 pb-0 sm:px-6 xl:px-9">
       <nav className="womp-mobile-nav" aria-label="Mobile workspace navigation"><Link href="/perform">Perform</Link><button onClick={()=>changeSurface("laser")} aria-current={surface==="laser"?"page":undefined}>Visuals & lighting</button><button onClick={openTracks} aria-current={surface==="tracks"?"page":undefined}>Music</button><button onClick={()=>changeSurface("playlists")}>Playlists</button><Link href="/local-library">USB drives</Link></nav>
@@ -386,11 +399,7 @@ export function RealLibraryDashboard() {
       </section>}
 
       {showOpened && <section hidden={surface !== "laser"} className="library-show">
-        <div className="flex items-center justify-between gap-4 py-2">
-          <h1 className="text-lg font-semibold">Laser show</h1>
-          <button type="button" onClick={openTracks} className="min-h-9 rounded-full bg-white/10 px-4 text-sm font-semibold text-white hover:bg-white/20">Browse tracks</button>
-        </div>
-        <PlaybackLaser visible={surface === "laser"} bpm={currentAnalysis?.bpm || player.currentTrack?.bpm || null} />
+        <PlaybackLaser onBrowse={openTracks} visible={surface === "laser"} bpm={currentAnalysis?.bpm || player.currentTrack?.bpm || null} />
       </section>}
 
       {surface === "artists" && <section className="womp-artists py-7">

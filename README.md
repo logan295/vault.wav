@@ -1,6 +1,6 @@
 # vault.wav
 
-**.womp 0.1.30 source** · [Red Rocks show guide](docs/RED_ROCKS.md) · [0.1.28 Apple Silicon installer and six VJ loops](https://github.com/logan295/vault.wav/releases/tag/v0.1.28) · [Project media skills](.agents/skills/README.md)
+**.womp 0.1.32 source** · [Red Rocks show guide](docs/RED_ROCKS.md) · [0.1.28 Apple Silicon installer and six VJ loops](https://github.com/logan295/vault.wav/releases/tag/v0.1.28) · [Project media skills](.agents/skills/README.md)
 
 Choose **Red Rocks 3D** in Visuals & lighting for the 3D Panorama stage, paired lasers and song-driven lights. Use **Mix & camera → Beam weight** to adjust the projected line width. Pause and select **Preview drop** for a silent test.
 

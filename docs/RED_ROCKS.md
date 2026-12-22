@@ -1,4 +1,20 @@
-# Red Rocks • .womp 0.1.30
+# Red Rocks • .womp 0.1.32
+
+## Live Mac audio
+
+Choose **Visuals & lighting → Input → Mac System Audio**, then **Red Rocks 3D**.
+Play music from another app or open **Perform** in the desktop app. The internal
+library deck pauses while the external input is active. The Low, Mid and High
+meters show what the controller receives. The Impact light marks a strong bass
+return. Switch back to **.womp library** to stop listening to Mac audio.
+
+Set the manual tempo or tap along to the beat. The starting value is 140 BPM.
+Mac audio reacts to the incoming signal without access to a song’s future cues.
+Use **Follow song** for continuous movement or **Drops only** for detected impacts.
+**Open stage** sends the picture to a separate window. The status changes from
+Preview to On stage when the second window acknowledges the connection.
+
+## Library playback
 
 Open **Visuals & lighting** and press **Red Rocks 3D**. This sets Concert,
 Panorama, the arena camera, a four-bar drop hold and Follow song. Start the
@@ -21,7 +37,7 @@ eight bars leading into each mapped drop or go straight to the hit.
 Use **Lasers → Follow song** for the build and drop sequence, or **Drops only**
 to hold the beams until the drop. **Off** mutes lasers. **Blackout** cuts
 the full output. Previously programmed laser cues and manual pattern or color
-choices take priority. Use **Open stage window** to send the picture to a
+choices take priority. Use **Open stage** to send the picture to a
 second display.
 
 Auto starts at a repeatable point for each song and advances at each detected

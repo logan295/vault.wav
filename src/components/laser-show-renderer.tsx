@@ -44,7 +44,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { AdaptiveDpr, PerspectiveCamera, Sparkles } from "@react-three/drei";
 import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
 import { useReducedMotion } from "framer-motion";
-import { Camera, ExternalLink, Gauge, Lightbulb, Monitor, ScanLine, Sparkles as SparklesIcon } from "lucide-react";
+import { AudioLines, Mountain, SlidersHorizontal, Maximize2, Minimize2, Power, Music2, PanelsTopLeft, Orbit, Zap, Radio, Camera, ExternalLink, Gauge, Lightbulb, Monitor, ScanLine, Sparkles as SparklesIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, Suspense } from "react";
 import * as THREE from "three";
 import { useLiveShow } from "./use-live-show";
@@ -500,8 +500,8 @@ function useStageClock(props: StageProps) {
     const attack = Math.exp(-attackAge * 4);
     const currentCue = songCueAt(songProgram, time);
     const manualLook=laserPreview?{...laserPreview,power:laserPreview.on?laserPreview.power:0}:(patternOverride!==null||Object.values(zonePatterns).some(value=>value!==null))?null:laserCueAt(laserTimeline,time);
-    const releaseLevel = blackout ? 0 : deskFlash ? 1 : signal && laserRelease !== "off" && playing
-      ? laserRelease === "open" ? 1 : dropBeat !== null ? .68 + .32 * signal.bass : laserRelease === "arrangement" ? signal.bass * .55 : 0
+    const releaseLevel = blackout ? 0 : deskFlash ? 1 : signal && laserRelease !== "off"
+      ? !playing ? 0 : laserRelease === "open" ? 1 : dropBeat !== null ? .68 + .32 * signal.bass : laserRelease === "arrangement" ? signal.bass * .55 : 0
       : laserReleaseAt(laserRelease, time, bpm, arenaDropTimes, currentCue?.section, dropBars);
     const laserLevel = (manualLook?(blackout||laserRelease==="off"?0:manualLook.power):releaseLevel) * (1 + Math.exp(-attackAge * 2) * dropPunch);
     const scanner=scannerMotionAt(time,bpm,arenaDropTimes,manualLook?.speed??laserSpeed,scannerProfile,dropSway);
@@ -739,19 +739,19 @@ export function DetachedLaserStage() {
   </main>;
 }
 
-export function LaserShowRenderer({ trackId: localTrackId, progress: localProgress, duration: localDuration, playing: localPlaying, bpm: localBpm, onToggle, visible }: { visible: boolean; trackId: string | null; progress: number; duration: number; playing: boolean; bpm: number | null; onToggle: () => void }) {
+export function LaserShowRenderer({ onBrowse, trackId: localTrackId, progress: localProgress, duration: localDuration, playing: localPlaying, bpm: localBpm, onToggle, visible }: { onBrowse?:()=>void; visible: boolean; trackId: string | null; progress: number; duration: number; playing: boolean; bpm: number | null; onToggle: () => void }) {
   const localPlayer = useLocalPlayback();
   const live=useLiveShow();
   const system=useSystemShowAudio();
   const external=live.enabled||system.enabled;
   const {playing: localIsPlaying,pause: pauseLocal}=localPlayer;
   useEffect(()=>{if(external&&localIsPlaying)pauseLocal();},[external,localIsPlaying,pauseLocal]);
-  const player={...localPlayer,currentTrack:external?live.track:localPlayer.currentTrack,queue:external?[]:localPlayer.queue,canGoPrevious:external?false:localPlayer.canGoPrevious,samplePlayback:system.enabled?system.samplePlayback:external?live.samplePlayback:localPlayer.samplePlayback};
-  const trackId=external?live.track?.id??null:localTrackId;
-  const duration=external?live.duration:localDuration;
+  const player={...localPlayer,currentTrack:system.enabled?null:external?live.track:localPlayer.currentTrack,queue:external?[]:localPlayer.queue,canGoPrevious:external?false:localPlayer.canGoPrevious,samplePlayback:system.enabled?system.samplePlayback:external?live.samplePlayback:localPlayer.samplePlayback};
+  const trackId=system.enabled?null:external?live.track?.id??null:localTrackId;
+  const duration=system.enabled?0:external?live.duration:localDuration;
   const progress=external?(duration?Math.min(1,Math.max(0,live.time/duration)):0):localProgress;
   const playing=system.enabled?system.playing:external?live.playing:localPlaying;
-  const bpm=external?live.originalBpm:localBpm;
+  const bpm=system.enabled?system.tempo:external?live.originalBpm:localBpm;
   const [laserCueSheet,setLaserCueSheet]=useState<{trackId:string;data:LaserTimeline}|null>(null);
   const [laserPreview,setLaserPreview]=useState<LaserShowCue|null>(null);
   const [laserSaveStatus,setLaserSaveStatus]=useState('');
@@ -831,7 +831,7 @@ export function LaserShowRenderer({ trackId: localTrackId, progress: localProgre
   const holdFlash = useCallback((active: boolean) => setDeskFlash(active), []);
   const [timingTrim, setTimingTrim] = useState(0);
   const consoleToggle = useRef<HTMLButtonElement>(null);
-  const reducedMotion = useReducedMotion(); const [analysis, setAnalysis] = useState<{ trackId: string; bands: Bands; bpm: number; beatOffset: number; stageCues?:{bpm:number;anchor:number;drops:number[]}|null } | null>(null); const bands = analysis?.trackId === trackId ? analysis.bands : EMPTY; const importedBeat = player.currentTrack?.id === trackId ? player.currentTrack.rekordbox?.firstBeatMs : null; const preparedBeat = player.currentTrack?.id === trackId ? player.currentTrack.performance?.firstBeatSecs : undefined; const rawOffset = preparedBeat !== undefined ? preparedBeat : importedBeat !== null && importedBeat !== undefined ? importedBeat / 1000 : analysis?.trackId === trackId ? analysis.beatOffset : external ? live.liveBeatOffset : 0; const [preset, setPreset] = useState<CameraPreset>("arena"); const [rigChoice, setRigChoice] = useState<RigChoice>("auto"); const [screenChoice, setScreenChoice] = useState<ScreenChoice>("auto"); const [screenContent, setScreenContent] = useState<ScreenContent>("auto"); const [selectedVj, setSelectedVj] = useState<string | null>(null); const [laserColors, setLaserColors] = useState<string[]>([]); const [lightColors, setLightColors] = useState<string[]>([]); const [stagePreset, setStagePreset] = useState<StagePreset>("mainstage"); const [rhythmStyle, setRhythmStyle] = useState<RhythmStyle>("auto"); const [patternOverride, setPatternOverride] = useState<number | null>(null); const [blackout, setBlackout] = useState(false); const [motionAmount, setMotionAmount] = useState(1); const [fixtureDensity, setFixtureDensity] = useState(1); const [layer, setLayer] = useState<ShowLayer>("all"); const [expanded, setExpanded] = useState(false); const [intensity, setIntensity] = useState(.82); const [lighting, setLighting] = useState(.76); const [spread, setSpread] = useState(.68); const [haze, setHaze] = useState(.55); const [ledPower, setLedPower] = useState(.86); const [error, setError] = useState("");
+  const reducedMotion = useReducedMotion(); const [analysis, setAnalysis] = useState<{ trackId: string; bands: Bands; bpm: number; beatOffset: number; stageCues?:{bpm:number;anchor:number;drops:number[]}|null } | null>(null); const bands = analysis?.trackId === trackId ? analysis.bands : EMPTY; const importedBeat = player.currentTrack?.id === trackId ? player.currentTrack.rekordbox?.firstBeatMs : null; const preparedBeat = player.currentTrack?.id === trackId ? player.currentTrack.performance?.firstBeatSecs : undefined; const rawOffset = system.enabled ? 0 : preparedBeat !== undefined ? preparedBeat : importedBeat !== null && importedBeat !== undefined ? importedBeat / 1000 : analysis?.trackId === trackId ? analysis.beatOffset : external ? live.liveBeatOffset : 0; const [preset, setPreset] = useState<CameraPreset>("arena"); const [rigChoice, setRigChoice] = useState<RigChoice>("auto"); const [screenChoice, setScreenChoice] = useState<ScreenChoice>("auto"); const [screenContent, setScreenContent] = useState<ScreenContent>("auto"); const [selectedVj, setSelectedVj] = useState<string | null>(null); const [laserColors, setLaserColors] = useState<string[]>([]); const [lightColors, setLightColors] = useState<string[]>([]); const [stagePreset, setStagePreset] = useState<StagePreset>("mainstage"); const [rhythmStyle, setRhythmStyle] = useState<RhythmStyle>("auto"); const [patternOverride, setPatternOverride] = useState<number | null>(null); const [blackout, setBlackout] = useState(false); const [motionAmount, setMotionAmount] = useState(1); const [fixtureDensity, setFixtureDensity] = useState(1); const [layer, setLayer] = useState<ShowLayer>("all"); const [expanded, setExpanded] = useState(false); const [intensity, setIntensity] = useState(.82); const [lighting, setLighting] = useState(.76); const [spread, setSpread] = useState(.68); const [haze, setHaze] = useState(.55); const [ledPower, setLedPower] = useState(.86); const [error, setError] = useState("");
   const [beamWidth, setBeamWidth] = useState(1); const [beamShape, setBeamShape] = useState<BeamShape>("straight");
   const [floorPattern, setFloorPattern] = useState<FloorPattern>("grid"); const [floorPower, setFloorPower] = useState(.72); const [floorDepth, setFloorDepth] = useState(.65); const [lightMovement, setLightMovement] = useState(1.1); const [renderQuality, setRenderQuality] = useState<RenderQuality>("balanced"); const [zonePatterns, setZonePatterns] = useState<Record<LaserZone, number | null>>({ left: null, right: null, floor: null });
   useEffect(() => { if (!trackId) return; let active = true; void fetch(`/api/local/tracks/${trackId}/waveform`, { cache: "no-store" }).then(async (response) => { const body = await response.json(); if (!response.ok) throw new Error(body.error); if (active) { setError(""); setAnalysis({ trackId, stageCues:body.stageCues, bpm: Number(body.bpm) || 0, beatOffset: Number(body.beatOffsetSecs) || 0, bands: Array.isArray(body.peaks) ? { full: body.peaks, low: body.peaks, mid: body.peaks, high: body.peaks } : body.peaks }); } }).catch((reason: Error) => { if (active) setError(reason.message); }); return () => { active = false; }; }, [trackId]);
@@ -1089,30 +1089,58 @@ export function LaserShowRenderer({ trackId: localTrackId, progress: localProgre
   const nextHit=arenaDropTimes.find(t=>t>elapsed+.05);
   const dropping=activeDropAt(elapsed,tempo,arenaDropTimes,dropBars)!==undefined;
   const previewing=dropPreviewStartedAt!==null;
-  const status=blackout?"Blackout":master===0?"Output muted":previewing?"Silent preview":dropping?(playing?"Drop active":"Paused on drop"):
+  const status=blackout?"Blackout":master===0?"Output muted":previewing?"Silent preview":system.enabled?(playing?"Live audio":"No signal"):live.enabled?(playing?"Live deck":"Waiting for deck"):dropping?(playing?"Drop active":"Paused on drop"):
     nextHit!==undefined?`Next drop in ${Math.ceil(nextHit-elapsed)}s`:arenaDropTimes.length?"Last drop passed":trackId?"No drops mapped":"Select a track";
-  const cameraChoice=<label>Camera<select aria-label="Camera view" value={preset} onChange={e=>setPreset(e.target.value as CameraPreset)}>{STAGE_CAMERAS.map(view=><option key={view.value} value={view.value}>{view.label}</option>)}</select></label>;
   const previewDrop=()=>{if(!playing || previewing)setDropPreviewStartedAt(previewing?null:Date.now());};
   const quickFaders=[
     ["Lasers",intensity,setIntensity,1.25],["Lights",lighting,setLighting,1],["Wall",ledPower,setLedPower,1],
     ["Haze",haze,setHaze,1],["Spread",spread,setSpread,1],["Drop punch",dropPunch,setDropPunch,1]
   ] as const;
-  return <section className={`${expanded ? "stage-expanded fixed inset-0 z-[100] flex flex-col overflow-hidden rounded-none" : "stage-inline overflow-clip rounded-xl"} border border-white/10 bg-[#020405] shadow-[0_30px_100px_rgba(0,0,0,.5)]`}>
+  return <section data-source={system.enabled?"mac":live.enabled?"deck":"library"} className={`stage-desk ${expanded ? "stage-expanded fixed inset-0 z-[100] flex flex-col overflow-hidden rounded-none" : "stage-inline overflow-clip rounded-xl"} border border-white/10 bg-[#020405] shadow-[0_30px_100px_rgba(0,0,0,.5)]`}>
     <NativeStageFeed scene={{...display.scene,getPlayback:samplePlayback}} camera={preset}/>
-    <div className="stage-sticky-transport"><StagePlaybackBar external={external}/></div>
+    {!external && (expanded||consoleOpen) && <div className="stage-sticky-transport"><StagePlaybackBar/></div>}
+    {!consoleOpen && <div className="stage-head">
+      <div className="stage-titlebar">
+        <h1><AudioLines size={20}/>Visuals &amp; lighting</h1>
+        <span className="stage-connection" data-on={!!displaySession && stageConnected && !blackout} role="status">
+          {blackout?"Blackout":master===0?"Muted":displaySession?(stageConnected?"On stage":"Connecting…"):"Preview"}
+        </span>
+        <div className="stage-actions">
+          <button className="show-native" aria-label={displaySession?"Close stage window":"Open stage window"} aria-pressed={!!displaySession} onClick={()=>{
+          if(displaySession){displayWindow.current?.close();displayWindow.current=null;setDisplaySession(null);}
+          else openStageDisplay();
+        }}><Monitor size={16}/>{displaySession?"Close output":"Open stage"}</button>
+          <button className="show-black" aria-pressed={blackout} onClick={()=>setBlackout(!blackout)}><Power size={15}/>{blackout?"Restore output":"Blackout"}</button>
+          <button aria-label={expanded?"Collapse":"Expand"} title={expanded?"Collapse":"Expand"} onClick={()=>setExpanded(!expanded)}>{expanded?<Minimize2 size={16}/>:<Maximize2 size={16}/>}</button>
+        </div>
+      </div>
+      <div className="stage-source">
+        <LiveInputControls live={live} system={system}/>
+        {!external && <>
+          <div className="source-summary">{player.currentTrack?<><strong>{player.currentTrack.title}</strong><span>{player.currentTrack.artist}</span></>:"Choose a track or preview a drop"}</div>
+          {onBrowse && <button onClick={()=>{setExpanded(false);onBrowse()}}><Music2 size={15}/>Browse tracks</button>}
+        </>}
+      </div>
+      {displayError && <p role="alert">{displayError}</p>}
+    </div>}
+    <div ref={stageCanvasRef} className={`stage-canvas relative flex-1 min-h-0 bg-[radial-gradient(circle_at_50%_15%,rgba(23,57,52,.18),transparent_45%),#010203]`}>
+      {visible && !consoleOpen && <StageCanvas {...display} inlineSample={inlineSample} getPlayback={samplePlayback} />}
+      <div className="stage-readout">
+        <ScanLine size={14} className="text-emerald-300"/>{liveVisual==="trippy" && isRocks(trippyMotif) ? "Red Rocks · "+(ROCKS_LOOKS[trippyMotif-ROCKS_AUTO-1]?.name??"Auto") : VENUE_SCORES[STAGE_CHOICES.indexOf(stagePreset)][0]}<span>{status}</span>{(trackId||external||previewing)&&<span>{Math.round(tempo)} BPM</span>}
+      </div>
+    </div>
     {!consoleOpen && <div className="show-strip">
-      <LiveInputControls live={live} system={system}/>
-      <div className="show-line">
-        <label>Venue<select aria-label="Preview venue" value={stagePreset} onChange={e=>applyStagePreset(e.target.value as StagePreset)}>
+      <div className="show-line show-scenes">
+        <label><span><PanelsTopLeft size={14}/>Venue</span><select aria-label="Preview venue" value={stagePreset} onChange={e=>applyStagePreset(e.target.value as StagePreset)}>
           {STAGE_CHOICES.map(key=><option key={key} value={key}>{STAGE_PRESETS[key].label}</option>)}
         </select></label>
-        <label>Lasers<select aria-label="Lasers" value={laserRelease} onChange={e=>setLaserRelease(e.target.value as LaserRelease)}>
+        <label><span><Radio size={14}/>Lasers</span><select aria-label="Lasers" value={laserRelease} onChange={e=>setLaserRelease(e.target.value as LaserRelease)}>
           <option value="drops">Drops only</option><option value="arrangement">Follow song</option><option value="open">Always on</option><option value="off">Off</option>
         </select></label>
-        <label>Laser shape<select aria-label="Laser shape" value={scanMode} onChange={e=>setScanMode(e.target.value as ScanMode)}>
+        <label><span><Zap size={14}/>Laser shape</span><select aria-label="Laser shape" value={scanMode} onChange={e=>setScanMode(e.target.value as ScanMode)}>
           <option value="auto">Music sync</option><option value="fans">Fan sheets</option><option value="rays">Rays only</option>
         </select></label>
-        <label>Visuals<select aria-label="Visuals" value={screenContent==="auto" && dropVfxBank==="trippy"?trippyMotif:-2} onChange={e=>{
+        <label><span><Orbit size={14}/>Visuals</span><select aria-label="Visuals" value={screenContent==="auto" && dropVfxBank==="trippy"?trippyMotif:-2} onChange={e=>{
           chooseMotif(Number(e.target.value));
         }}>
           <option value={-2} disabled>Custom mix</option><option value={-1}>Auto · song sync</option>
@@ -1120,32 +1148,27 @@ export function LaserShowRenderer({ trackId: localTrackId, progress: localProgre
           <optgroup label="Concert artwork">{CONCERT_LOOKS.map((name,i)=><option key={name} value={i+TRIPPY_LOOPS.length}>{name}</option>)}</optgroup>
           <optgroup label="Original loops">{TRIPPY_LOOPS.map((name,i)=><option key={name} value={i}>{name}</option>)}</optgroup>
         </select></label>
-        <button className="show-native" aria-pressed={!!displaySession} onClick={()=>{
-          if(displaySession){displayWindow.current?.close();displayWindow.current=null;setDisplaySession(null);}
-          else openStageDisplay();
-        }}>{displaySession?"Close stage window":"Open stage window"}</button>
-        <button className="show-black" aria-pressed={blackout} onClick={()=>setBlackout(!blackout)}>{blackout?"Restore output":"Blackout"}</button>
+        <label><span><Camera size={14}/>Camera</span><select aria-label="Camera view" value={preset} onChange={e=>setPreset(e.target.value as CameraPreset)}>{STAGE_CAMERAS.map(view=><option key={view.value} value={view.value}>{view.label}</option>)}</select></label>
       </div>
       <div className="show-line show-tools">
+        <button className="rocks-trigger" data-active={liveVisual==="trippy" && isRocks(trippyMotif) && !originalLayout} title="Panorama · 3D wall · Follow song" onClick={()=>runAutomaticShow(true)}><Mountain size={16}/>Red Rocks 3D</button>
         <label>Master<input aria-label="Quick master output" type="range" min={0} max={1} step={.01} value={master} onChange={e=>setMaster(+e.target.value)}/><output>{Math.round(master*100)}%</output></label>
-        <button title="Concert · 3D wall · Follow song" onClick={()=>runAutomaticShow(true)}>Red Rocks 3D</button>
         {liveVisual==="trippy" && isRocks(trippyMotif) && !originalLayout &&
           <label>Wonk<input aria-label="Wonk" type="range" min={0} max={1} step={.01} value={adaptiveWildness} onChange={e=>setAdaptiveWildness(+e.target.value)}/><output>{Math.round(adaptiveWildness*100)}%</output></label>}
-        <button onClick={previewDrop} disabled={playing&&!previewing} title="Pause playback to preview a silent build and drop" aria-pressed={previewing}>{previewing?"Stop preview":"Preview drop"}</button>
-        {!external && trackId && arenaDropTimes.length>0 && <label>Jump to<select aria-label="Jump to" disabled={previewing} value="" onChange={e=>{if(e.target.value)player.seek(Number(e.target.value))}}>
-          <option value="" disabled>Cue point</option><option value="0">Intro</option>
+        {(!playing || previewing) && <button onClick={previewDrop} disabled={playing&&!previewing} title="Pause playback to preview a silent build and drop" aria-pressed={previewing}>{previewing?"Stop preview":"Preview drop"}</button>}
+        {!external && trackId && arenaDropTimes.length>0 && <label className="cue-jump"><select aria-label="Jump to" disabled={previewing} value="" onChange={e=>{if(e.target.value)player.seek(Number(e.target.value))}}>
+          <option value="" disabled>Jump to…</option><option value="0">Intro</option>
           {arenaDropTimes.map((time,i)=><optgroup key={i} label={"Drop "+(i+1)}>
             <option value={Math.max(0,time-1920/tempo)}>8 bars before {i+1}</option>
             <option value={time}>Drop {i+1}</option>
           </optgroup>)}
         </select></label>}
-        {!external && <button disabled={nextHit===undefined||previewing} title="Seek to four beats before the next drop" onClick={()=>nextHit!==undefined && player.seek(Math.max(0,nextHit-240/tempo))}>Next drop</button>}
-        <button aria-expanded={mixOpen} onClick={()=>setMixOpen(!mixOpen)}>{mixOpen?"Hide mix":"Mix & camera"}</button>
-        <button onClick={()=>setExpanded(!expanded)}>{expanded?"Collapse":"Expand"}</button>
+        {!external && nextHit!==undefined && <button disabled={nextHit===undefined||previewing} title="Seek to four beats before the next drop" onClick={()=>nextHit!==undefined && player.seek(Math.max(0,nextHit-240/tempo))}>Next drop</button>}
+        <button className="mix-toggle" aria-expanded={mixOpen} onClick={()=>setMixOpen(!mixOpen)}><SlidersHorizontal size={15}/>{mixOpen?"Hide mix":"Mix & camera"}</button>
       </div>
       {mixOpen && <div className="show-mix">
         <div className="show-levels">{quickFaders.map(([name,value,setValue,max])=><label key={name}>{name}<input type="range" min="0" step=".01" max={max} value={value} onChange={e=>setValue(+e.target.value)}/><output>{Math.round(value*100)}%</output></label>)}</div>
-        <div className="show-line">{cameraChoice}
+        <div className="show-line">
           <label>Beam weight · {beamWidth.toFixed(2)}×<input aria-label="Beam weight" type="range" min=".3" step=".05" max="4" value={beamWidth} onChange={e=>setBeamWidth(+e.target.value)}/></label><label>Laser hold<select value={dropBars} onChange={e=>setDropBars(+e.target.value)}>{[1,2,4,8].map(n=><option key={n} value={n}>{n} {n===1?"bar":"bars"}</option>)}</select></label>
           <button onClick={()=>runAutomaticShow()}>Auto show</button>
           <button ref={consoleToggle} onClick={()=>setConsoleOpen(true)}>Advanced</button>
@@ -1156,14 +1179,7 @@ export function LaserShowRenderer({ trackId: localTrackId, progress: localProgre
         {displaySession && <button onClick={openStageDisplay}><ExternalLink size={14}/>{stageConnected?"Focus stage window":"Connecting…"}</button>}
         {(originalLayout||nativeStage)&&nativeStage!==null&&<button aria-pressed={nativeStage} onClick={()=>void toggleNative()}>{nativeStage?"Close classic Godot":"Classic Godot output"}</button>}
       </div>}
-      {displayError && <p role="status">{displayError}</p>}
     </div>}
-    <div ref={stageCanvasRef} className={`stage-canvas relative flex-1 min-h-0 bg-[radial-gradient(circle_at_50%_15%,rgba(23,57,52,.18),transparent_45%),#010203]`}>
-      {visible && !consoleOpen && <StageCanvas {...display} inlineSample={inlineSample} getPlayback={samplePlayback} />}
-      <div className="pointer-events-none absolute bottom-2 left-3 flex items-center gap-2 rounded-full border border-white/15 bg-black/70 px-3 py-2 text-xs tabular-nums text-white">
-        <ScanLine size={14} className="text-emerald-300"/>{liveVisual==="trippy" && isRocks(trippyMotif) ? "Red Rocks · "+(ROCKS_LOOKS[trippyMotif-ROCKS_AUTO-1]?.name??"Auto") : VENUE_SCORES[STAGE_CHOICES.indexOf(stagePreset)][0]} · {status} · {Math.round(tempo)} BPM
-      </div>
-    </div>
     {consoleOpen && <CompactShowConsole preview={visible?<StageCanvas {...display} inlineSample={inlineSample} getPlayback={samplePlayback} preview/>:undefined} monitorControls={<div className="desk-camera-controls"><label className="desk-select desk-camera-select">View<select aria-label="Camera view" value={preset} onChange={event=>setPreset(event.target.value as CameraPreset)}>{STAGE_CAMERAS.map(view=><option key={view.value} value={view.value}>{view.label}</option>)}</select></label></div>} outputNotice={blackout?"Blackout is on":master===0?"Master output is muted":layer!=="all"?`Showing only ${layer}${layer==="lasers"&&laserRelease==="drops"?" · lasers wait for a drop":""}`:undefined} onRestoreOutput={()=>{setBlackout(false);if(master===0)setMaster(1);setLayer("all");setPreset("arena");}} connection={displaySession ? stageConnected ? "Stage connected" : "Reconnecting stage…" : "Local stage"} source={<LiveInputControls live={live} system={system} />} external={external}
       venue={<label className="desk-select desk-venue">Venue<select aria-label="Venue" value={stagePreset} onChange={(event) => applyStagePreset(event.target.value as StagePreset)}>{STAGE_CHOICES.map((key) => <option key={key} value={key}>{STAGE_PRESETS[key].label}</option>)}</select></label>}
       title={system.enabled ? "Mac System Audio" : external ? live.deck?.title||"Waiting for rekordbox" : player.currentTrack?.title ?? "Stage preview"} status={system.enabled ? system.status : external && !live.track ? `${live.deck?.bpm.toFixed(1) ?? "—"} BPM · Live timing only` : `${tempo} BPM · ${songCueAt(songProgram, progress * duration)?.section ?? "Ready"} · ${automaticShow ? "Song show" : "Manual cues"}`}

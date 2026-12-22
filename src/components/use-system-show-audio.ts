@@ -25,6 +25,7 @@ export type SystemShowFrame = {
 };
 
 export function useSystemShowAudio() {
+  const [tempo,setTempo] = useState(140);
   const [enabled, setEnabled] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [status, setStatus] = useState("Connecting to Mac audio…");
@@ -111,5 +112,5 @@ export function useSystemShowAudio() {
     setStatus("Connecting to Mac audio…");
     setEnabled(selected);
   }, []);
-  return { enabled, playing, status, select, samplePlayback };
+  return { enabled, playing, status, select, samplePlayback, tempo, setTempo };
 }
