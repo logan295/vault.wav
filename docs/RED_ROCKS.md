@@ -1,4 +1,4 @@
-# Red Rocks • .womp 0.1.36
+# Red Rocks • .womp
 
 ## Live Mac audio
 
@@ -7,6 +7,14 @@ Play music from another app or open **Perform** in the desktop app. The internal
 library deck pauses while the external input is active. The Low, Mid and High
 meters show what the controller receives. The Drop light marks a strong bass
 return. Switch back to **.womp library** to stop listening to Mac audio.
+
+The Mac input monitor shows the app sending audio and the song and artist
+reported by macOS. Browser playback may show the browser name alone above
+the song. If several apps are playing, pause the others to isolate one source.
+When the player supplies no title, Womp can still name a recognized recording
+from your prepared library. The meters and beat detector use the audio signal
+independently of this text. Use **Reconnect Mac audio** if the meters stay
+idle while music is playing.
 
 **Auto** listens for a repeating beat when you select Mac System Audio.
 **Finding beat** changes to **Beat locked** once a rhythm is clear. Allow a few
@@ -97,6 +105,15 @@ Set a VJ deck to 16 beats per loop at 120 BPM. The built-in menu adds live
 lighting and laser cues and follows the track tempo without importing files.
 
 ## Development
+
+To bundle the optional macOS Now Playing reader, set
+`WOMP_MEDIA_CONTROL_ROOT` to the extracted Homebrew media-control 0.9.1
+prefix containing `bin`, `lib` and `Frameworks` before desktop packaging.
+Keep its license in `desktop/media-control-LICENSE.txt`. Without the bundled
+reader, the desktop app checks the usual Homebrew paths, then falls back
+to Core Audio process names and local waveform matches. Run
+`node scripts/check-now-playing.mjs` and `node scripts/check-system-rhythm.mjs`
+to test song changes and timing.
 
 The Concert meshes live in `src/lib/vfx/rocks-sculpture.ts` and render through
 `src/components/rocks-wall.tsx`. Test the geometry and scanner paths with
