@@ -299,3 +299,28 @@ assert.equal(sharedGroove(false), false);
   }
   assert.equal(lock?.ref, ref);
 }
+
+// A quiet vocal pickup can precede the release by four bars. An
+// off-phrase kick in the same build should leave the stage alone.
+for (const gain of [1, 0.22]) {
+  for (const beats of [14, 16, 32]) {
+    const detector = new SystemRhythm();
+    let tick = 0;
+    function feed(count, ...bands) {
+      const [energy, bass, mid, high] = bands.map((value) => value * gain);
+      let result;
+      for (let i = 0; i < count; i++) result = detector.push(++tick / 100, energy, bass, mid, high, 120);
+      return result;
+    }
+    feed(2100, 0.22, 0.055, 0.16, 0.08);
+    const pickup = feed(4, 0.68, 0.56, 0.31, 0.06);
+    assert.equal(pickup.impacts, 0, "an isolated intro kick should not fire the show");
+    feed(beats * 50 - 390, 0.3, 0.18, 0.2, 0.07);
+    feed(10, 0.68, 0.6, 0.3, 0.1);
+    feed(341, 0.28, 0.19, 0.16, 0.05);
+    feed(35, 0.15, 0.07, 0.09, 0.04);
+    const release = feed(4, 0.68, 0.57, 0.3, 0.08);
+    assert.equal(release.impacts, beats === 14 ? 0 : 1);
+    assert.equal(release.impactAt, beats === 14 ? null : (2101 + beats * 50) / 100);
+  }
+}

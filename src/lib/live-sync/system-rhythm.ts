@@ -103,6 +103,7 @@ export class SystemRhythm {
   private build = 0;
   private start = 0;
   private hit = 0;
+  private pickupAt = -Infinity;
   private impactAt: number | null = null;
   private impacts = 0;
   private beat = 0;
@@ -187,6 +188,7 @@ export class SystemRhythm {
       this.coast = 140;
       this.lastEstimate = this.confirmed = -Infinity;
       this.lastMatch = null;
+      this.pickupAt = -Infinity;
       this.resumeDetectionAt = -Infinity;
       this.build = this.lastCue = 0;
       this.history = [];
@@ -228,6 +230,7 @@ export class SystemRhythm {
     const changed =
       match && (this.lastMatch?.ref !== match.ref || Math.abs(this.lastMatch.start - match.start) > 0.15);
     if (changed || (this.lastMatch && !match)) {
+      this.pickupAt = -Infinity;
       this.finishSurge();
       this.impactAt = null;
       this.lastCue = this.build = 0;
@@ -270,6 +273,7 @@ export class SystemRhythm {
     }
     if (release !== null && (this.impactAt === null || release - this.impactAt > 0.25)) {
       this.finishSurge();
+      this.pickupAt = -Infinity;
       this.impactAt = release;
       this.impactBeat = this.beat - ((time - release) * bpm) / 60;
       this.impacts++;
@@ -399,6 +403,20 @@ export class SystemRhythm {
       bass < body * 0.5
     )
       return null;
+    // A bass line under the build can mask a release. Require a break
+    // and a fresh attack, either on a phrase boundary after a pickup
+    // or after a sharper stop in a bass-heavy mix.
+    const beatsSincePickup = (onset.time - this.pickupAt) / interval;
+    const phraseReturn = Math.abs(beatsSincePickup - 16) < 0.25 || Math.abs(beatsSincePickup - 32) < 0.32;
+    const bassReturn =
+      prior > body * 0.22 && edge / edgeCount < body * 0.17 &&
+      recent < loud * 0.24 && treble / samples < loud * 0.1;
+    if (
+      (phraseReturn || bassReturn) && maxBass > body * 0.8 && peak < body * 0.8 &&
+      recent < loud * 0.28 && mean < loud * 0.48 && cut < body * 0.2 &&
+      edge / edgeCount < body * 0.22 && middle / samples > loud * 0.37 && treble / samples > loud * 0.045
+    ) return onset.time;
+
     // Sparse kicks have low average bass. Reject repeated peaks unless
     // there was a substantial cut or a bass-light breakdown.
     if (peak > body * 1.17 || (!subRelease && peak > body * 0.8 && (prior > mean * 0.47 || cut > body * 0.23))) return null;
@@ -421,6 +439,15 @@ export class SystemRhythm {
     // previous bass peak. Keep a clean stop or a full-band attack.
     if (maxBass < body * 0.23 && prior < body * 0.04 && recent > loud * 0.18 &&
         recent > mean && treble / samples < loud * 0.13) return null;
+
+    // A lone kick under vocals can dominate a quiet intro. Remember the
+    // pickup for phrase timing, but wait for the bass line to arrive.
+    if (cut <= prior * 1.1 && maxBass < body * 0.7 && recent < loud * 0.34 &&
+        ((middle / samples > loud * 0.5 && treble / samples < loud * 0.17 && peak > body * 0.35) ||
+         treble / samples < loud * 0.1)) {
+      this.pickupAt = onset.time;
+      return null;
+    }
 
     // During startup, a first kick or the next part of a drum intro can
     // dominate the short history. Keep clear breaks and strong early builds.
