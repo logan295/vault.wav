@@ -96,6 +96,27 @@ for (const attack of [false, true]) {
   if (attack) assert.equal(frame.impactAt, 12.01);
 }
 
+// A continuing riser can mask the high frequencies of a new bass line.
+// Compare with the same attack after a fading fill, and with an intro kick.
+for (const gain of [1, 0.22]) {
+  for (const [kind, expected] of [["rising", 1], ["fading", 0], ["intro", 0], ["early", 1]]) {
+    const detector = new SystemRhythm();
+    const start = kind === "intro" || kind === "early" ? 1100 : 2200;
+    let result;
+    for (let tick = 1; tick <= start + 4; tick++) {
+      const left = start - tick;
+      const bands = left >= 155 ? [0.44, 0.21, 0.17, 0.08]
+        : left >= 30 ? [0.16, left === 80 ? 0.20 : 0.05, 0.11, 0.04]
+        : left >= 0 ? (kind === "fading" ? [0.07, 0.025, 0.05, 0.01] : [0.19, 0.08, 0.12, 0.04])
+        : kind === "intro" ? [0.7, 0.6, 0.25, 0.12]
+        : [0.7, 0.6, 0.31, kind === "early" ? 0.12 : 0.025];
+      result = detector.push(tick / 100, ...bands.map(v => v * gain), 135);
+    }
+    assert.equal(result.impacts, expected, kind + " at gain " + gain);
+    if (expected) assert.equal(result.impactAt, (start + 1) / 100);
+  }
+}
+
 const flat = new SystemRhythm();
 for (let n = 0; n < 1600; n++) {
   const result = flat.push(n / 100, 0.15, 0.045, 0.08, 0.03);

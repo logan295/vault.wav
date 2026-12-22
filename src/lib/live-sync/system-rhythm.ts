@@ -391,11 +391,21 @@ export class SystemRhythm {
     // deep breakdown even a sparse kick can carry the release.
     const minMidRatio = mean > loud * 0.28 ? 0.37 : 0.31;
     if ((!subRelease && middle / samples < loud * minMidRatio) || edge / edgeCount > body * 0.31) return null;
-    // Isolated bass notes often have no attack above the low band. Keep
-    // dark but mid-rich attacks. Require a clean break during startup and
-    // reject loops where most of the recent bars were already heavy.
-    if (prior > body * 0.04 && treble / samples < loud * 0.08 && (middle + treble) / samples < body * 0.9) return null;
-    if (time - this.start < 10 && recent > loud * 0.43 && peak > body * 0.22) return null;
+    // A bass-heavy mix can hide the treble attack. Accept a mid-rich
+    // return over a continuing riser if the bass more than doubles.
+    // A fading tail followed by a lone sub note still needs a clear attack.
+    const risingReturn =
+      recent >= mean * 0.8 && mean <= loud * 0.52 && recent <= loud * 0.46 &&
+      peak > body * 0.2 && peak < body * 0.5 && middle / samples >= loud * 0.38;
+    if (!risingReturn && prior > body * 0.04 && treble / samples < loud * 0.08 &&
+        (middle + treble) / samples < body * 0.9) return null;
+
+    // During startup, a first kick or the next part of a drum intro can
+    // dominate the short history. Keep clear breaks and strong early builds.
+    if (!subRelease && time - this.start < 18 && peak > body * 0.09 && mean > loud * 0.09) {
+      if (peak >= body * 0.45 || mean >= loud * 0.4 ||
+          recent >= loud * 0.38 || middle / samples <= loud * 0.4) return null;
+    }
     let heavy = 0;
     let active = 0;
     for (let i = this.history.length - 4; i >= 0; i--) {
