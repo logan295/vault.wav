@@ -1,4 +1,7 @@
-// Original vector masters. Coordinates are centred on a 1000 x 562.5 artboard.
+import {readFileSync} from 'node:fs';
+// Original stage wordmark, cleaned monochrome master from Ketamind.png.
+const original=readFileSync(new URL('./ketamind-wordmark.png',import.meta.url)).toString('base64');
+const wordmark=(w,y)=>'<image x="'+(-w/2)+'" y="'+(y-w/6)+'" width="'+w+'" height="'+(w/3)+'" xlink:href="data:image/png;base64,'+original+'"/>';
 // No installed typeface, font download, or external artwork required.
 const W='white',B='black';
 const path=(d,c=W)=>'<path d="'+d+'" fill="'+c+'"/>';
@@ -25,7 +28,7 @@ export const marks=[
  path('M-113 83L-61 -119 -12 -148 -44 -40 67 -156 27 -57 128 -100 76 89 36 105 69 -31 4 32 -8 1 -24 21 28 148 -64 54Z')+star(134,-129,32)+type(184,406,11,'KETAMIND',41),
  // Bolt: racing stripe, cut stencil and lightning tail.
  group(path('M-404 -115H-74L-11 -188 97 -188 31 -115H403L360 -92H-346ZM361 98H35L-94 201 -55 125H-397L-345 98Z')+
- type(0,698,16,'KETAMIND',130,'miter')+path('M-400 -8H400V4H-400Z',B)+mirror(line('M230 -135H327M294 -154H374',8)),'skewX(-18)'),
+ wordmark(640,0)+mirror(line('M230 -135H327M294 -154H374',8)),'skewX(-14)'),
  // Observatory seal: lashes and an all-seeing mechanical eye.
  arc(202,121,33)+mirror(path('M-147 -55L-249 -81 -176 -12 -293 -22 -184 24 -252 51 -161 58 -219 118 -84 76Z'))+
  group(eye(168),'translate(0 2)')+path('M-116 94L0 215 116 94 0 161Z')+star(0,117,27)+mirror(star(307,-50,28)),
@@ -38,14 +41,14 @@ export const marks=[
  mirror(line('M-16 -117Q-93 -68 -65 21M-50 -114Q-132 -62 -112 20',8,B)+
  line('M-126 23C-202 102 -60 116 -164 188M-52 14C-155 118 19 119 -60 211',13)+line('M-89 31C-151 83 -57 111 -106 154M-13 23Q-47 64 -12 94T-12 192',6)+circle(-212,96,13)+circle(-244,64,6))+circle(0,-42,21,B),
  // Press: brutal split-block magazine mark with registration crosses.
- group(type(-88,486,15,'KETA',107,'miter')+type(88,486,15,'MIND',107,'miter')+line('M-271 3H271',9)+mirror(line('M-341 -179V-105M-378 -142H-304 M-341 107V181M-378 144H-304',10)),'rotate(-9) skewX(-12)'),
+ group(wordmark(678,0)+mirror(line('M-341 -179V-105M-378 -142H-304 M-341 107V181M-378 144H-304',10))+line('M-245 -138H245M-245 138H245',5),'rotate(-9)'),
  // Day moth. Spear-shaped hindwings and eyespots.
  wheel(26,path('M-4 -183L0 -224 4 -183Z'))+
  mirror(path('M-16 -15Q-163 -172 -315 -151Q-249 -107 -253 -66Q-250 -11 -139 9Q-201 63 -122 103L-174 187 -73 114Q-38 97 -21 34Z')+
  path('M-66 -27Q-169 -110 -242 -115Q-176 -42 -66 -27Z',B)+circle(-99,50,31,B)+circle(-99,50,17)+line('M-17 -36Q-28 -104 -90 -132',7))+
  path('M0 -94L17 -17 0 116 -17 -17Z')+circle(0,-117,30)+path('M-156 144H156V201H-156Z',B)+type(171,258,12,'KETAMIND',34),
  // Tidal: brush lettering riding an orbital wave.
- group(type(-12,689,13,'KETAMIND',132,'round',-24)+path('M-363 142Q-173 42 133 95Q220 109 385 28Q263 159 74 131Q-147 94 -363 142Z M-311 -77Q-245 -173 -17 -124Q125 -93 336 -143Q187 -61 -36 -97Q-197 -127 -311 -77Z')+star(314,-143,49)+star(-355,73,35),'rotate(-8)'),
+ group(wordmark(606,-3)+path('M-363 169Q-173 91 133 120Q220 109 385 28Q263 159 74 131Q-147 94 -363 142Z M-311 -98Q-245 -173 -17 -155Q125 -145 336 -143Q187 -61 -36 -134Q-197 -150 -311 -98Z')+star(314,-143,49)+star(-355,73,35),'rotate(-8)'),
  // Serpentine heart with twin snake heads.
  mirror(line('M0 145C-45 66 -245 -7 -175 -140C-120 -221 25 -153 -44 -68C-80 -28 -136 -88 -97 -108',31)+
  path('M-79 -120Q-125 -147 -142 -88Q-122 -56 -77 -79L-55 -105Z')+circle(-108,-103,8,B)+line('M-86 -70L-56 -33 -51 -14M-56 -33L-37 -29',6)+star(246,-59,48))+
@@ -62,9 +65,9 @@ export const marks=[
  group(circle(0,-23,136)+path('M-71 -91H-32V-37L32 -94H85L4 -20 73 57H18L-32 3V61H-71Z',B)+
  line('M-144 -43C-474 6 -211 94 120 47Q376 9 137 -38',25,B)+line('M-147 -45C-469 4 -207 93 120 47Q369 12 144 -36',12)+star(182,-93,43)+star(-248,73,24),'rotate(-18)')+type(182,400,10,'KETAMIND',45),
  // Frequency: custom KM barcode with component traces.
- group(path('M-221 96V-98H-179V-24L-94 -98H-36L-142 -5 -42 96H-104L-179 20V96Z M-14 96V-98H25L91 7 160 -98H202V96H159V-23L91 79 27 -21V96Z')+
+ group(wordmark(510,0)+
  mirror(line('M-245 -41H-318L-371 12M-244 1H-292L-339 48M-244 42H-268L-300 81',11)+circle(-371,12,14)+circle(-339,48,14)+circle(-300,81,14))+
- line('M-208 -131H-106L-75 -163H63L94 -131H195',11)+type(156,435,11,'KETAMIND',49),'skewX(-8)'),
+ line('M-208 -131H-106L-75 -163H63L94 -131H195',11)+mirror(line('M-219 107H-139L-93 153H-46',9)+circle(-46,153,12))+star(0,153,33),'skewX(-8)'),
  // Cathedral: ornate spires and stained-glass rosette.
  mirror(path('M0 -229L44 -116 97 -169 102 -62 220 -134 164 58 107 85 129 5 67 74 0 99Z')+
  path('M-177 -69L-153 16 -117 -37Z',B)+star(239,-164,29)+line('M-171 100L-241 121 -268 187 -222 146H-209',8))+
@@ -133,5 +136,5 @@ export const marks=[
  group(eye(48),'translate(0 -95)')+star(0,36,34)+type(191,469,16,'KETAMIND',56,'round',-6)
 ];
 export function markSvg(i,width=2048){
- return '<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+width*9/16+'" viewBox="-500 -281.25 1000 562.5"><rect x="-500" y="-282" width="1000" height="564" fill="black"/>'+marks[i]+'</svg>';
+ return '<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+width*9/16+'" viewBox="-500 -281.25 1000 562.5"><rect x="-500" y="-282" width="1000" height="564" fill="black"/>'+marks[i]+'</svg>';
 }
