@@ -755,16 +755,31 @@ function StageCanvas({ preset, renderQuality, scene, inlineSample, getPlayback, 
 export function DetachedLaserStage() {
   const [display, setDisplay] = useState<StageDisplay | null>(null);
   const [connectionLost, setConnectionLost] = useState(false);
+  // The audio clock cannot wait for React to reconcile a whole Three.js
+  // scene. The canvas reads this packet directly on every animation frame.
+  const outputSample=useRef<PlaybackSample|null>(null);
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("session");
     if (!id || typeof BroadcastChannel === "undefined") return;
     const channel = new BroadcastChannel(`vault-stage-${id}`);
     let lastUpdate = 0;
     channel.onmessage = ({ data }: MessageEvent) => {
-      if (data?.type === "tick") { lastUpdate = Date.now(); setConnectionLost(false); setDisplay(previous => previous ? { ...previous, scene: { ...previous.scene, ...data.scene } } : null); channel.postMessage({ type: "stage-alive" }); return; }
+      if (data?.type === "tick") {
+        lastUpdate=Date.now();
+        outputSample.current=data.scene.playbackSample;
+        setConnectionLost(false);
+        setDisplay(previous => {
+          if(!previous) return null;
+          if(data.scene.playbackSample?.systemAudio && data.scene.playing===previous.scene.playing) return previous;
+          return {...previous,scene:{...previous.scene,...data.scene}};
+        });
+        channel.postMessage({type:"stage-alive"});
+        return;
+      }
       // Other viewers announce readiness on this channel too.
       if (data === "ready" || data?.type === "stage-alive" || (data !== null && (typeof data !== "object" || !data.scene))) return;
       lastUpdate = Date.now();
+      outputSample.current=data?.scene?.playbackSample??null;
       setDisplay(data); setConnectionLost(false);
       channel.postMessage({ type: "stage-alive" });
     };
@@ -780,7 +795,7 @@ export function DetachedLaserStage() {
 
   return <main className="fixed inset-0 bg-[#010203]" aria-label=".womp stage display">
     {connectionLost && <div role="status" className="absolute inset-x-0 top-0 z-10 bg-black/75 p-3 text-center text-xs text-amber-200">Controller connection interrupted. Return to the control window to reconnect.</div>}
-    {display ? <StageCanvas {...display} /> : <div className="grid h-full place-items-center px-6 text-center text-sm text-white/75" role="status">Waiting for the .womp laser show. Open the Laser Show in the control tab.</div>}
+    {display ? <StageCanvas {...display} inlineSample={outputSample} /> : <div className="grid h-full place-items-center px-6 text-center text-sm text-white/75" role="status">Waiting for the .womp laser show. Open the Laser Show in the control tab.</div>}
   </main>;
 }
 
