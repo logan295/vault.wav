@@ -88,7 +88,7 @@ export function createSculpture(){
    place(bar,r*Math.cos(a),r*Math.sin(a),z,j%4===0?len:len*.42,.039,.06,0,0,a,tint,j%4===0?2:.34);
   }
  }
- function update(id:number,time:number,bass:number,pulse:number,build:number,opening:number,wonk=0,beat=time,high=0){
+ function update(id:number,time:number,bass:number,pulse:number,build:number,opening:number,wonk=0,beat=time,high=0,variation=0){
   for(const mesh of batches)mesh.count=0;
   const t=time,drive=.6*bass+.4*pulse;
   const w=wonk,step=beat*Math.PI/4,roll=Math.sin(step*.5),snap=Math.tanh(2.4*Math.sin(step));
@@ -96,6 +96,13 @@ export function createSculpture(){
   uniforms.wonk.value=w;
   uniforms.accent.value.set(["#ff148d","#ffe72f","#ff32ae","#bf00ff","#2afaff","#ec3eff"][id]);
   uniforms.key.value.set(paints[id][0]);uniforms.fill.value.set(paints[id][1]);uniforms.clock.value=t;
+  // New colour washes develop over phrases without reallocating materials.
+  if(variation){
+   const shift=.07*Math.sin(beat*.013)+.137*variation;
+   uniforms.key.value.offsetHSL(shift,0,0);
+   uniforms.fill.value.offsetHSL(shift,0,0);
+   uniforms.accent.value.offsetHSL(shift,0,0);
+  }
   const yaw=.24*Math.sin(t*.23)+shake*roll,pitch=.14*Math.sin(t*.36)+shake*.44*snap;
   camera.position.set(1.18*Math.sin(t*.19)+w*1.07*roll,.65*Math.sin(t*.32)+w*.44*Math.sin(step*.64),11.9+build*2.9-.63*opening+.56*Math.cos(t*.37)+w*(.85-.52*snap-.52*drive));
   camera.lookAt(0,0,0);
@@ -140,7 +147,67 @@ export function createSculpture(){
     place(crystal,r*1.68*Math.cos(a),r*Math.sin(a),q*15-11,k,k*(1+opening*6),k,a,t,a,i%2,1.73);
    }
   }
-  if(id===0){
+  if(variation && id===0){
+   // Corrugated bass turbine. Vanes follow a helix around each driver.
+   for(const hand of [-1,1]){
+    group(hand*3.28,.6*Math.sin(t*.5+hand),0,pitch,-hand*.54+yaw,hand*t*.3);
+    place(speaker,0,0,.45,2.21,2.21,2.1,0,0,0,.25,.05);
+    for(let j=0;j<36;j++){
+     const a=j*tau/36,r=2.4+.38*Math.cos(a*6+step)+opening;
+     place(panel,r*Math.cos(a),r*Math.sin(a),Math.sin(a*3+t),1.4,.29,.57,step*.31,a,a+.4,j%2,.18+drive*.45);
+    }
+    ring(hoop,1.98,.82,1,2);
+   }
+  }else if(variation && id===1){
+   // An aperture of curved, overlapping articulated scales.
+   group(0,0,-.7,yaw*.67,pitch,t*.27);
+   for(let k=0;k<7;k++)for(let j=0;j<23;j++){
+    const a=(j+k*.36)*tau/23,r=1.9+.44*k+.42*Math.cos(step-k*.57+3*a);
+    const z=1.15*Math.sin(a*5+t-k*.48)-k*.41;
+    place(panel,r*Math.cos(a),r*Math.sin(a),z,.98,.44+k*.11,.38,.55+drive,.34,a+.67,k%2,.08+.36*Math.pow(.5+.5*Math.cos(k-step),4));
+   }
+  }else if(variation && id===2){
+   // Three counter-rotating flywheels with suspended chrome bearings.
+   group(0,0,0,t*.34,t*.27,.37);
+   for(let k=0;k<3;k++){
+    const angle=k*tau/3+t*.33;
+    const r=2.7+k*.52+opening*.35;
+    ring(rim,r,0,k%2,.37,angle,0);
+    for(let j=0;j<12;j++){
+     const a=tau*j/12+t*(k===1?-.67:.53),y=r*Math.sin(a),q=.23+.15*drive;
+     place(core,r*Math.cos(a),y*Math.cos(angle),y*Math.sin(angle),q,q,q,0,a,0,j%2,.09);
+    }
+   }
+   place(helix,0,0,0,1.55,1.55,1.55,t,t*.54,0,1,1);
+  }else if(variation && id===3){
+   // A folded stack of independently rotating square frames.
+   group(0,0,0,.45+yaw,t*.29,.35);
+   for(let i=-9;i<=9;i++)for(let j=0;j<4;j++){
+    const a=j*tau/4+.35*Math.sin(i*.42+t)+i*.11;
+    const r=2.72+.36*Math.sin(i*.57+step)+opening*.46;
+    const x=r*Math.cos(a),y=r*Math.sin(a),z=i*(.33+.1*build);
+    place(panel,x,y,z,.47,r*2,.26,0,0,a,j%2,.04);
+    place(bar,x*1.095,y*1.095,z,.05,r*2,.12,0,0,a,j%2,.25+1.4*Math.pow(.5+.5*Math.cos(i*.5+step),5));
+   }
+  }else if(variation && id===4){
+   // Optical carousel with a planetary train of polished knots.
+   group(0,0,0,pitch,yaw,t*.32);
+   for(let j=0;j<6;j++){
+    const a=j*tau/6,r=3.18+.43*Math.sin(step+a*2);
+    place(helix,r*Math.cos(a),r*Math.sin(a),1.35*Math.cos(a*3+t),1,1,1,a+t*.6,a,t*.23,j%2,.41+drive);
+   }
+   ring(rim,2.07,0,1,.23);
+  }else if(variation && id===5){
+   // Double helix unfurls into faceted wings on each accent.
+   group(0,0,0,pitch,yaw,roll*.2);
+   for(let j=0;j<32;j++){
+    const x=(j-15.5)*.49,a=x*.86+t*1.2,r=1.84+drive+.76*opening;
+    place(bar,x,0,0,.1,2*r,.1,a,0,0,.5,.56);
+    for(const sign of [-1,1]){
+     place(panel,x,sign*r*Math.cos(a),sign*r*Math.sin(a),.37,1.3+.6*Math.sin(x+step),.53,a,0,sign*.32,Number(sign>0),.3+.37*drive);
+    }
+   }
+  }else if(id===0){
    // Four independent lathed drivers, floating dust caps and moving surrounds.
    for(const side of [-1,1]) for(const row of [-1,1]){
     const pump=drive*(row>0?.25:.48)+w*drive*.25;

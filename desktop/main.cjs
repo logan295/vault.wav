@@ -112,6 +112,23 @@ else {
       ? (existsSync(join(versioned, 'server.js')) ? versioned : join(root, 'runtime'))
       : root;
     expectedBuildId=readFileSync(join(serverRoot,'.next','BUILD_ID'),'utf8').trim();
+    // Local, opt-in rehearsal trace. Accept numeric cue transitions alone.
+    const trace = join(app.getPath('logs'), 'stage-timing.log');
+    if (existsSync(trace)) {
+      const {appendFile} = require('node:fs');
+      const until = Date.now() + 15 * 60_000;
+      let remaining = 512;
+      app.on('web-contents-created', (_, contents) => {
+        contents.on('console-message', event => {
+          if (!remaining || Date.now() > until || !existsSync(trace)) return;
+          const message = event.message;
+          if (!/^\[stage-timing\] (build|rise|cut|drop)( -?\d+){7}$/.test(message)) return;
+          const view = contents === mainWindow?.webContents ? 'preview' : 'stage';
+          remaining--;
+          appendFile(trace, Date.now()+' '+view+' '+message+'\n', () => {});
+        });
+      });
+    }
     stopAudio = require('./audio-bridge.cjs')(ipcMain,root,origin);
     const stopSystemAudio = require('./system-audio.cjs')(ipcMain,root,origin,()=>mainWindow);
     app.on('before-quit',stopSystemAudio);

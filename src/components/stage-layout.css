@@ -128,6 +128,9 @@ body:has(.library-show:not([hidden]) .stage-desk:not([data-source="library"])) .
   .stage-desk .show-tools {margin-top:6px}
 }
 
+.cue-readout {display:grid;min-width:126px;color:var(--mint);font-size:11px;line-height:1.35}
+.audio-impact[data-build=true] {color:#99d7ff}
+.audio-impact[data-active=true] {color:#ffd594}
 .audio-impact {display:flex; align-items:center; gap:6px; color:var(--quiet);font-size:11px}
 .audio-impact:before {content:"";width:8px;height:8px;border-radius:50%;background:#495553}
 .audio-impact[data-active=true]:before {background:#ffd594;box-shadow:0 0 9px #ffbd67ab}
@@ -136,7 +139,8 @@ body:has(.library-show:not([hidden]) .stage-desk:not([data-source="library"])) .
 .stage-desk .tempo-tools label {gap:2px;margin:0;min-width:0}
 .system-monitor .input-state {min-width:104px}
 @container show (max-width:960px) {
-  .audio-impact {font-size:0;gap:0}
+  .system-monitor .audio-bands {min-width:116px}
+  .audio-bands span {font-size:0;gap:0}
 }
 @container show (min-width:738px) and (max-width:910px) {
   .show-strip .show-scenes {grid-template-columns:1.34fr .83fr .9fr 1.12fr 1fr}

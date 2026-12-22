@@ -1,4 +1,4 @@
-# Red Rocks • .womp 0.1.33
+# Red Rocks • .womp 0.1.35
 
 ## Live Mac audio
 
@@ -15,11 +15,26 @@ drums can take longer or produce a half-speed or double-speed reading.
 Enter a BPM or use **Tap** to hold a manual tempo. Press **Auto** to follow
 the music again. Drop detection continues in both modes.
 
-The show responds to bass returning after a quieter passage. Live input has
-no advance cues, so a drop can be missed or a strong transition can trigger one.
+**Cues** and a running track time mean the local waveform matcher has recognized
+a prepared recording. The show starts building up to 32 beats before each saved
+cue and briefly darkens the rig before the reveal. The counter shows the beats
+remaining, then the most recent drop number and time. A different edit, a
+tempo change or a layered mix can interrupt the match. Without a match, the
+live detector estimates the buildup and responds to bass returning after a
+quieter passage. It can miss a drop or trigger on a strong transition.
 Use **Follow song** for continuous movement or **Drops only** for detected impacts.
 **Open stage** sends the picture to a separate window. The status changes from
 Preview to On stage when the second window acknowledges the connection.
+
+## Long reel
+
+Pause the music and choose **Long reel** in Visuals & lighting to run a silent
+Red Rocks show. Each 64-beat chapter has an eight-bar rise, four-bar release
+and four bars of space. Auto rotates through the original six sculptures and
+six alternate 3D arrangements with varying colour and motion. The six named
+looks keep their original geometry. Choose **Stop reel** to end the loop.
+Starting playback on the selected input returns control to the music.
+Use **Open stage** for a clean output window. Keep the Mac awake during a set.
 
 ## Library playback
 

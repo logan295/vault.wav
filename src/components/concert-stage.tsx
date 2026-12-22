@@ -79,7 +79,11 @@ const floorShader=`
 varying vec2 vUv;uniform vec3 ink,fire;uniform float beat,power,punch,sweep,form;
 void main(){
  vec2 p=(vUv-.5)*vec2(38.,-25.);
- float sheen=.53+.32*sin(p.y*116.+sin(p.x*3.)*3.)+.14*sin(p.y*250.);
+ // Uneven brushed panels break up the pools of reflected light.
+ float grain=fract(sin(dot(floor(p*vec2(13.,83.)),vec2(15.74,37.19)))*12723.1);
+ float sheen=.49+.17*sin(p.y*116.+sin(p.x*3.)*3.)+.34*grain;
+ float ripple=.055*sin(p.y*21.+p.x)+.09*(grain-.5);
+ p.x+=ripple;
  float beams=0.;
  for(int i=0;i<5;i++){
   float x=abs(p.x)-(float(i)*2.9+.65+sin(beat*.26+float(i))*.46+sweep);
@@ -94,7 +98,10 @@ void main(){
  if(form>2.5)r=abs(uv.y)+1.65*sin(abs(uv.x)*1.42+beat*.785);
  float front=abs(r-18.*(1.-punch));
  float shock=punch*(.7*exp(-front*5.)+.21*exp(-abs(front-.65)*7.));
- float reflected=(.018+.32*beams*sheen+(.026+.1*beams)*exp(-g*120.))*(1.-smoothstep(.04,.54,abs(vUv.y-.5)));
+ float roughness=.48+.34*grain;
+ float falloff=1.-smoothstep(.04,.54,abs(vUv.y-.5));
+ float pool=exp(-abs(p.y+4.)*.19)*exp(-abs(p.x)*.071);
+ float reflected=(.011+.37*beams*sheen+(.012+.048*beams)*exp(-g*120.)+pool*roughness*.19)*falloff;
  gl_FragColor=vec4(col*power*(shock+reflected),1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>

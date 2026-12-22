@@ -8,6 +8,7 @@ type SystemInput = ReturnType<typeof useSystemShowAudio>;
 export function SystemAudioMonitor({ system }: { system: SystemInput }) {
   const bars = useRef<HTMLDivElement>(null);
   const impact = useRef<HTMLSpanElement>(null);
+  const clock = useRef<HTMLSpanElement>(null);
   const taps = useRef<number[]>([]);
   const [draft, setDraft] = useState<string | null>(null);
   const [tapCount, setTapCount] = useState(0);
@@ -37,10 +38,25 @@ export function SystemAudioMonitor({ system }: { system: SystemInput }) {
     const id = window.setInterval(() => {
       const sample = system.samplePlayback();
       const s = sample.systemAudio;
-      if (impact.current)
-        impact.current.dataset.active = String(
-          system.playing && s?.impactAt != null && sample.time - s.impactAt < 0.65,
-        );
+      if (impact.current && clock.current) {
+        const live = system.playing && s;
+        const age = live && s.impactAt != null ? sample.time - s.impactAt : Infinity;
+        const count = live ? (s.matched ? s.cueOrdinal : s.impacts) : 0;
+        const left = live && s.nextDropAt != null ? s.nextDropAt - sample.time : Infinity;
+        const pos = live ? s.trackTime ?? sample.time : 0;
+        const stamp = (secs: number) => Math.floor(secs / 60) + ":" + String(Math.floor(secs % 60)).padStart(2,"0");
+        const active = age >= 0 && age < 0.65;
+        impact.current.dataset.active = String(active);
+        impact.current.dataset.build = String(!!live && s.build > 0);
+        const label = active ? "Drop " + count : live && left > 0 && left <= 32 * 60 / s.bpm
+          ? "Drop " + (count + 1) + " in " + Math.ceil(left * s.bpm / 60) + (left * s.bpm <= 60 ? " beat" : " beats")
+          : count && Number.isFinite(age) ? "Drop " + count + " · " + stamp(Math.max(0,pos-age))
+          : live && s.build > 0 ? "Building" : "Listening";
+        const text = live ? label : "Waiting";
+        if (impact.current.textContent !== text) impact.current.textContent = text;
+        const value = live && s.matched ? "Cues · " + stamp(pos) : "";
+        if (clock.current.textContent !== value) clock.current.textContent = value;
+      }
       const levels = system.playing && s ? [s.bass, s.mids, s.highs] : [0, 0, 0];
       bars.current?.querySelectorAll("i").forEach((bar, i) => {
         bar.style.transform = "scaleX(" + levels[i] + ")";
@@ -68,9 +84,12 @@ export function SystemAudioMonitor({ system }: { system: SystemInput }) {
           </span>
         ))}
       </div>
-      <span ref={impact} className="audio-impact" title="Strong bass returning after a quieter passage">
+      <div className="cue-readout">
+      <span ref={clock} title="Matched against a prepared track on this Mac" />
+      <span ref={impact} className="audio-impact" title="Next scheduled cue or most recent drop">
         Drop
       </span>
+      </div>
       <div className="tempo-tools">
         <button
           type="button"

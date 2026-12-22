@@ -25,21 +25,28 @@ export function roofHeight(venue:number,x:number,depth:number){
 }
 
 const houseVertex=`
-varying vec3 color,normalV;varying vec2 uv0;
+varying vec3 color,normalV,viewPos;varying vec2 uv0;
 void main(){
  color=instanceColor;uv0=uv;
- normalV=normalize(normalMatrix*mat3(instanceMatrix)*normal);
- gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+ mat3 axes=mat3(instanceMatrix);
+ normalV=normalize(normalMatrix*axes*(normal/vec3(dot(axes[0],axes[0]),dot(axes[1],axes[1]),dot(axes[2],axes[2]))));
+ viewPos=(modelViewMatrix*instanceMatrix*vec4(position,1.)).xyz;
+ gl_Position=projectionMatrix*vec4(viewPos,1.);
 }`;
 const houseFragment=`
-varying vec3 color,normalV;varying vec2 uv0;
+varying vec3 color,normalV,viewPos;varying vec2 uv0;
 void main(){
  vec3 n=normalize(normalV);
- float rim=pow(1.-abs(n.z),3.);
+ vec3 v=normalize(-viewPos);
+ float rim=pow(1.-clamp(abs(dot(n,v)),0.,1.),3.);
+ vec3 refl=reflect(-v,n);
+ float strip=exp(-abs(abs(refl.x)-.68)*32.)+.7*exp(-abs(refl.y-.42)*26.);
+ float air=exp(-.016*max(0.,-viewPos.z-12.));
  float shade=.45+.36*n.z+.23*n.y+.12*n.x;
  vec2 edge=min(uv0,1.-uv0);
  float trim=1.-smoothstep(.004,.024,min(edge.x,edge.y));
- gl_FragColor=vec4(color*(shade+trim*.28)+vec3(.011,.016,.025)*(rim+.18*trim),1.);
+ vec3 metal=color*(shade+trim*.38)+vec3(.027,.034,.044)*(rim+.24*trim+strip*(.4+rim));
+ gl_FragColor=vec4(mix(vec3(.006,.009,.017),metal,air),1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`;
@@ -166,9 +173,66 @@ export function ConcertHouse({venue,frame,power,colors,backgroundOnly=false}:{ba
   if(m.instanceColor)m.instanceColor.needsUpdate=true;
  });
  return <>
+  {venue===2 && !backgroundOnly && <Sandstone uniforms={uniforms}/>}
   <mesh position={[0,8,-15]}><planeGeometry args={[78,44]}/><shaderMaterial ref={air} vertexShader={airVertex} fragmentShader={airFragment} uniforms={uniforms}/></mesh>
   {!backgroundOnly && <instancedMesh key={venue} ref={steel} args={[undefined,undefined,parts.length]} frustumCulled={false}>
    <boxGeometry/><shaderMaterial vertexShader={houseVertex} fragmentShader={houseFragment}/>
   </instancedMesh>}
  </>;
+}
+
+// Two eroded sandstone shoulders outside the Panorama proscenium.
+// The camera can move past the ridge, so the relief is real geometry.
+const ridgeVertex=`
+varying vec3 rock,face;
+void main(){
+ rock=position;face=normal;
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+}`;
+const ridgeFragment=`
+uniform vec3 a,b;uniform float power,clock;
+varying vec3 rock,face;
+void main(){
+ vec3 n=normalize(face);
+ float x=abs(rock.x),y=rock.y;
+ float bed=y-.46*x+.16*sin(x*1.1)+.052*sin(rock.z*3.);
+ float grain=fract(sin(dot(floor(rock*43.),vec3(31.17,78.14,43.83)))*4391.);
+ float layer=.61+.17*sin(bed*14.)+.11*cos(bed*31.)+.11*grain;
+ float crease=smoothstep(.015,.125,abs(fract(bed*1.12)-.48));
+ vec3 clay=mix(vec3(.13,.045,.022),vec3(.58,.221,.088),layer)*(.46+.54*crease);
+ vec3 fromFoot=vec3(sign(rock.x)*19.,-.5,2.)-rock;
+ float front=.16+.84*max(0.,dot(n,normalize(fromFoot)));
+ float light=.19+2.7/(1.+dot(fromFoot,fromFoot)*.019);
+ float sweep=.5+.5*sin(.39*clock+x*.83+y*.23);
+ vec3 wash=mix(a,b,sweep)*vec3(.32,.29,.24);
+ gl_FragColor=vec4((clay+wash)*power*light*front+clay*.037,1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+}`;
+function Sandstone({uniforms}:{uniforms:Record<string,T.IUniform>}){
+ const geometry=useMemo(()=>{
+  const vertices:number[]=[],indices:number[]=[];
+  for(const hand of [-1,1]){
+   const start=vertices.length/3;
+   for(let i=0;i<=96;i++){
+    const x=11+i*.255;
+    const peak=6.5+10*Math.exp(-(((x-21.6)/5.3)**2))+2.4*Math.cos(x*1.08+hand)+1.1*Math.cos(x*2.7)+.53*Math.sin(i*2.53);
+    for(let j=0;j<=52;j++){
+     const y=-1+(peak+1)*j/52;
+     const bed=y-.46*x+.22*Math.sin(x);
+     const z=-11+Math.min(13,Math.max(0,x-16)*1.64)+1.05*Math.sin(x*2.38-y*.43)+.4*Math.cos(bed*5.7)+.19*Math.cos(8*x+j*7);
+     vertices.push(hand*x,y,z);
+     if(i && j){
+      const k=start+i*53+j;
+      if(hand>0)indices.push(k-54,k-1,k,k-54,k,k-53);
+      else indices.push(k-54,k,k-1,k-54,k-53,k);
+     }
+    }
+   }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  g.setIndex(indices);g.computeVertexNormals();return g;
+ },[]);
+ return <mesh geometry={geometry}><shaderMaterial uniforms={uniforms} vertexShader={ridgeVertex} fragmentShader={ridgeFragment} side={T.DoubleSide}/></mesh>;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { StageMatcher } from "@/lib/live-sync/stage-match";
 import { SystemRhythm } from "@/lib/live-sync/system-rhythm";
 import type { PlaybackSample } from "./local-playback-provider";
 
@@ -21,6 +22,7 @@ export type SystemShowFrame = ReturnType<SystemRhythm["push"]> & {
   mids: number;
   highs: number;
   automatic: boolean;
+  scanLift: number;
 };
 
 export function useSystemShowAudio() {
@@ -40,6 +42,16 @@ export function useSystemShowAudio() {
     const capture = window.wompSystemAudio;
     if (!enabled || !capture) return;
     let rhythm = new SystemRhythm();
+    let matcher = new StageMatcher();
+    const abort = new AbortController();
+    // Only the active Mac input needs the local rehearsal index. A missing
+    // cache or offline USB must never block the real-time audio path.
+    void fetch("/api/local/stage-references", { signal: abort.signal, cache: "no-store" })
+      .then(response => response.ok ? response.json() : [])
+      .then(refs => { if (!abort.signal.aborted && Array.isArray(refs)) matcher.load(refs); })
+      .catch(() => {});
+    let scanLift = 0;
+    let lastTime = 0;
     const levels = [0, 0, 0, 0];
     const gains = [2.7, 3.2, 4, 6];
     let active = true;
@@ -52,6 +64,8 @@ export function useSystemShowAudio() {
       audible = false;
       epoch = Infinity;
       rhythm = new SystemRhythm();
+      matcher = new StageMatcher();
+      scanLift = 0;
       published = null;
       setDetected(null);
       setPlaying(false);
@@ -72,7 +86,14 @@ export function useSystemShowAudio() {
           windows[i + 3],
           windows[i + 4],
           manual.current,
+          matcher.push(time, windows[i + 2], windows[i + 4]),
         );
+        // Integrate the final two bars once per audio window. Keeping the
+        // integral after the release avoids a scanner phase jump on the hit.
+        const ramp = Math.min(1, Math.max(0, frame.build * 4 - 3));
+        if (!frame.playing || time - lastTime > 0.5 || time <= lastTime) scanLift = 0;
+        else scanLift += ramp * ramp * (3 - 2 * ramp) * (time - lastTime) * frame.bpm / 60;
+        lastTime = time;
         for (let j = 0; j < 4; j++) {
           const level = Math.sqrt(Math.max(0, windows[i + j + 1] * gains[j]));
           levels[j] = Math.min(1, Math.max(level, levels[j] * 0.9));
@@ -100,6 +121,7 @@ export function useSystemShowAudio() {
         advancing: audible,
         systemAudio: {
           ...frame,
+          scanLift,
           automatic: manual.current === null,
           energy: levels[0],
           bass: levels[1],
@@ -117,6 +139,7 @@ export function useSystemShowAudio() {
     }, 500);
     return () => {
       active = false;
+      abort.abort();
       unsubscribe();
       window.clearInterval(watchdog);
       void capture.stop().catch(() => {});
